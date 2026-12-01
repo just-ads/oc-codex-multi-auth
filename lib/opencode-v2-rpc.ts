@@ -12,7 +12,12 @@ export const CodexStatusRpc = Rpc.define({
 				// Configured glyph mode, sent unresolved so a remote TUI answers
 				// `auto` against ITS environment, not the service's.
 				glyphMode: z.enum(["ascii", "unicode", "auto"]).optional(),
-				accounts: z.array(z.object({ index: z.number().int(), label: z.string(), active: z.boolean(), enabled: z.boolean() })),
+				accounts: z.array(z.object({
+					index: z.number().int(), label: z.string(), active: z.boolean(), enabled: z.boolean(),
+					activeStartAt: z.number().nullable().optional(),
+					activeUntilAt: z.number().nullable().optional(),
+					gracePeriodEndAt: z.number().nullable().optional(),
+				})),
 			}),
 		},
 	},
