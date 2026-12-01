@@ -971,6 +971,94 @@ export async function fetchCodexUsage(params: {
 	}
 }
 
+
+export type CodexSubscriptionDates = {
+	activeStartAt: number | null;
+	activeUntilAt: number | null;
+	gracePeriodEndAt: number | null;
+};
+
+function parseSubscriptionTimestamp(value: unknown): number | null {
+	if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+		return value < 100_000_000_000 ? Math.trunc(value * 1000) : Math.trunc(value);
+	}
+	if (typeof value === "string" && value.trim()) {
+		const numeric = Number(value);
+		if (Number.isFinite(numeric) && numeric > 0) {
+			return numeric < 100_000_000_000 ? Math.trunc(numeric * 1000) : Math.trunc(numeric);
+		}
+		const parsed = Date.parse(value);
+		return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+	}
+	return null;
+}
+
+/** Read current subscription dates while tolerating minor response-shape changes. */
+export function parseCodexSubscriptionDates(payload: unknown): CodexSubscriptionDates {
+	const candidates: Record<string, unknown>[] = [];
+	const visit = (value: unknown, depth = 0): void => {
+		if (depth > 4 || typeof value !== "object" || value === null) return;
+		if (Array.isArray(value)) {
+			for (const item of value) visit(item, depth + 1);
+			return;
+		}
+		const record = value as Record<string, unknown>;
+		candidates.push(record);
+		for (const key of ["subscription", "subscriptions", "data", "current_subscription"]) {
+			if (key in record) visit(record[key], depth + 1);
+		}
+	};
+	visit(payload);
+	const record = candidates.find((candidate) =>
+		"active_start" in candidate || "active_until" in candidate ||
+		"grace_period_end_timestamp" in candidate,
+	);
+	return {
+		activeStartAt: parseSubscriptionTimestamp(record?.active_start),
+		activeUntilAt: parseSubscriptionTimestamp(record?.active_until),
+		gracePeriodEndAt: parseSubscriptionTimestamp(record?.grace_period_end_timestamp),
+	};
+}
+
+export async function fetchCodexSubscriptionDates(params: {
+	accountId: string;
+	accessToken: string;
+	organizationId?: string;
+	timeoutMs?: number;
+	signal?: AbortSignal;
+}): Promise<CodexSubscriptionDates> {
+	const headers = createCodexHeaders(undefined, params.accountId, params.accessToken, {
+		organizationId: params.organizationId,
+	});
+	headers.set("accept", "application/json");
+	const controller = new AbortController();
+	const abort = (): void => controller.abort();
+	params.signal?.addEventListener("abort", abort, { once: true });
+	if (params.signal?.aborted) abort();
+	const timeout = setTimeout(
+		() => controller.abort(),
+		params.timeoutMs ?? getFetchTimeoutMs(loadPluginConfig()),
+	);
+	try {
+		const url = new URL("/backend-api/subscriptions", CODEX_BASE_URL);
+		url.searchParams.set("account_id", params.accountId);
+		const response = await fetch(url, { method: "GET", headers, signal: controller.signal });
+		if (!response.ok) {
+			const bodyText = (await response.text()).slice(0, usageErrorBodyMaxChars);
+			throw new Error(sanitizeCodexApiErrorMessage(response.status, bodyText));
+		}
+		return parseCodexSubscriptionDates(await response.json());
+	} catch (error) {
+		if (isCodexAbortError(error) || controller.signal.aborted) {
+			throw createUsageRequestTimeoutError();
+		}
+		throw error;
+	} finally {
+		clearTimeout(timeout);
+		params.signal?.removeEventListener("abort", abort);
+	}
+}
+
 const MAX_WORKSPACE_NAME_LENGTH = 64;
 
 /**
