@@ -976,6 +976,10 @@ export type CodexSubscriptionDates = {
 	activeStartAt: number | null;
 	activeUntilAt: number | null;
 	gracePeriodEndAt: number | null;
+	willRenew: boolean | null;
+	isDelinquent: boolean | null;
+	billingPeriod: string | null;
+	planType: string | null;
 };
 
 function parseSubscriptionTimestamp(value: unknown): number | null {
@@ -1013,10 +1017,18 @@ export function parseCodexSubscriptionDates(payload: unknown): CodexSubscription
 		"active_start" in candidate || "active_until" in candidate ||
 		"grace_period_end_timestamp" in candidate,
 	);
+	const readBoolean = (value: unknown): boolean | null =>
+		typeof value === "boolean" ? value : null;
+	const readString = (value: unknown): string | null =>
+		typeof value === "string" && value.trim() ? value.trim() : null;
 	return {
 		activeStartAt: parseSubscriptionTimestamp(record?.active_start),
 		activeUntilAt: parseSubscriptionTimestamp(record?.active_until),
 		gracePeriodEndAt: parseSubscriptionTimestamp(record?.grace_period_end_timestamp),
+		willRenew: readBoolean(record?.will_renew),
+		isDelinquent: readBoolean(record?.is_delinquent),
+		billingPeriod: readString(record?.billing_period),
+		planType: readString(record?.plan_type),
 	};
 }
 
