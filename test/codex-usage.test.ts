@@ -58,6 +58,26 @@ describe("Codex subscription dates", () => {
 		});
 	});
 
+	it("parses the observed subscription status fields and ISO date strings", () => {
+		expect(parseCodexSubscriptionDates({
+			active_start: "2026-10-28T17:32:18Z",
+			active_until: "2026-12-28T17:32:18Z",
+			grace_period_end_timestamp: "2026-12-05T18:33:38Z",
+			will_renew: true,
+			is_delinquent: true,
+			billing_period: "monthly",
+			plan_type: "plus",
+		})).toEqual({
+			activeStartAt: Date.parse("2026-10-28T17:32:18Z"),
+			activeUntilAt: Date.parse("2026-12-28T17:32:18Z"),
+			gracePeriodEndAt: Date.parse("2026-12-05T18:33:38Z"),
+			willRenew: true,
+			isDelinquent: true,
+			billingPeriod: "monthly",
+			planType: "plus",
+		});
+	});
+
 	it("returns unknown dates for malformed or unrelated payloads", () => {
 		expect(parseCodexSubscriptionDates(null)).toEqual({
 			activeStartAt: null,
