@@ -41,6 +41,10 @@ describe("Codex subscription dates", () => {
 			activeStartAt: 1_798_761_600_000,
 			activeUntilAt: 1_801_440_000_000,
 			gracePeriodEndAt: null,
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
 		});
 	});
 
@@ -55,6 +59,10 @@ describe("Codex subscription dates", () => {
 			activeStartAt: Date.parse("2026-11-01T00:00:00Z"),
 			activeUntilAt: 1_801_440_000_000,
 			gracePeriodEndAt: Date.parse("2026-12-05T00:00:00Z"),
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
 		});
 	});
 
@@ -83,6 +91,10 @@ describe("Codex subscription dates", () => {
 			activeStartAt: null,
 			activeUntilAt: null,
 			gracePeriodEndAt: null,
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
 		});
 		expect(parseCodexSubscriptionDates({ active_start: "not-a-date" }).activeStartAt).toBeNull();
 	});
