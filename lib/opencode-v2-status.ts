@@ -22,29 +22,49 @@ const lastOverviewAttempt = new Map<string, { at: number; snapshot: PoolOverview
 
 const SUBSCRIPTION_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const subscriptionDateCache = new Map<string, { fetchedAt: number; dates: CodexSubscriptionDates }>();
+const subscriptionDateRequests = new Map<string, Promise<CodexSubscriptionDates | null>>();
 
 async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof loadAccounts>>>) {
-	return await Promise.all(pool.accounts.map(async (account) => {
-		const fingerprint = createUsageAccountFingerprint(account);
-		const cached = subscriptionDateCache.get(fingerprint);
-		if (cached && Date.now() - cached.fetchedAt < SUBSCRIPTION_REFRESH_INTERVAL_MS) {
-			return cached.dates;
+	const results: (CodexSubscriptionDates | null)[] = Array(pool.accounts.length).fill(null);
+	let nextIndex = 0;
+	const worker = async () => {
+		while (nextIndex < pool.accounts.length) {
+			const index = nextIndex++;
+			const account = pool.accounts[index];
+			if (!account) continue;
+			const fingerprint = createUsageAccountFingerprint(account);
+			const cached = subscriptionDateCache.get(fingerprint);
+			if (cached && Date.now() - cached.fetchedAt < SUBSCRIPTION_REFRESH_INTERVAL_MS) {
+				results[index] = cached.dates;
+				continue;
+			}
+			let request = subscriptionDateRequests.get(fingerprint);
+			if (!request) {
+				request = (async () => {
+					try {
+						const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
+						const accountId = resolveCodexUsageAccountId({ account, accessToken: credentials.accessToken });
+						if (!accountId) return cached?.dates ?? null;
+						const dates = await fetchCodexSubscriptionDates({
+							accountId,
+							accessToken: credentials.accessToken,
+							organizationId: account.organizationId,
+						});
+						subscriptionDateCache.set(fingerprint, { fetchedAt: Date.now(), dates });
+						return dates;
+					} catch {
+						return cached?.dates ?? null;
+					} finally {
+						subscriptionDateRequests.delete(fingerprint);
+					}
+				})();
+				subscriptionDateRequests.set(fingerprint, request);
+			}
+			results[index] = await request;
 		}
-		try {
-			const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
-			const accountId = resolveCodexUsageAccountId({ account, accessToken: credentials.accessToken });
-			if (!accountId) return cached?.dates ?? null;
-			const dates = await fetchCodexSubscriptionDates({
-				accountId,
-				accessToken: credentials.accessToken,
-				organizationId: account.organizationId,
-			});
-			subscriptionDateCache.set(fingerprint, { fetchedAt: Date.now(), dates });
-			return dates;
-		} catch {
-			return cached?.dates ?? null;
-		}
-	}));
+	};
+	await Promise.all(Array.from({ length: Math.min(2, pool.accounts.length) }, () => worker()));
+	return results;
 }
 
 
@@ -52,6 +72,7 @@ async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof
 export function resetV2StatusThrottle(): void {
 	lastOverviewAttempt.clear();
 	subscriptionDateCache.clear();
+	subscriptionDateRequests.clear();
 }
 
 /**
