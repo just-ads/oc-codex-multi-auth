@@ -56,6 +56,10 @@ export function setupV2Tui(context: Plugin.Context) {
 						`   Subscription period start: ${formatSubscriptionDate(account.activeStartAt)}`,
 						`   Subscription period end: ${formatSubscriptionDate(account.activeUntilAt)}`,
 						`   Grace period end: ${formatSubscriptionDate(account.gracePeriodEndAt)}`,
+						`   Plan: ${account.planType ?? "—"}`,
+						`   Billing period: ${account.billingPeriod ?? "—"}`,
+						`   Auto renew: ${account.willRenew === null || account.willRenew === undefined ? "—" : account.willRenew ? "Enabled" : "Disabled"}`,
+						`   Payment status: ${account.isDelinquent === null || account.isDelinquent === undefined ? "Unknown" : account.isDelinquent ? "Delinquent" : "Not delinquent"}`,
 					].join("\n")).join("\n") : "No Codex accounts in this pool.");
 					details = sanitizeDisplayBlock(result.details, { maxLength: 2048 }) ?? "Quota unavailable.";
 				} catch {
