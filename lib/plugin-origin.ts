@@ -43,7 +43,7 @@ const HISTORY_LOCK_RETRIES = {
 	randomize: true,
 } as const;
 
-const MANAGED_PACKAGE_NAMES = new Set(["oc-codex-multi-auth", "oc-chatgpt-multi-auth"]);
+const MANAGED_PACKAGE_NAMES = new Set(["@ads/oc-codex-multi-auth", "oc-codex-multi-auth", "oc-chatgpt-multi-auth"]);
 
 function isManagedPackageName(name: string): boolean {
 	return MANAGED_PACKAGE_NAMES.has(name.toLowerCase());

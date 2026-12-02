@@ -189,7 +189,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		};
 
 		expect(saved.customSetting).toBe(true);
-		expect(saved.plugin).toEqual(["existing-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.provider.anthropic).toEqual({ baseURL: "https://example.invalid" });
 		const modernTemplate = JSON.parse(
 			await readFile(new URL("../config/opencode-modern.json", import.meta.url), "utf-8"),
@@ -255,7 +255,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin: string[];
 			provider: { openai: typeof openai };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.provider.openai).toEqual(openai);
 	});
 
@@ -352,7 +352,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin_enabled: Record<string, boolean>;
 		};
 		expect(saved.$schema).toBe("https://opencode.ai/tui.json");
-		expect(saved.plugin).toEqual(["other-tui-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-tui-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.plugin_enabled).toEqual({ "other.id": false });
 		const configEntries = await readdir(configDir);
 		expect(configEntries).toEqual(
@@ -409,7 +409,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			};
 		};
 
-		expect(saved.plugin).toEqual(expect.arrayContaining(["some-other-plugin", "oc-codex-multi-auth"]));
+		expect(saved.plugin).toEqual(expect.arrayContaining(["some-other-plugin", "@ads/oc-codex-multi-auth"]));
 		expect(saved.provider.openai.myCustomKey).toBe("preserve-me");
 		expect(saved.provider.openai.models["user-only-model"]).toBeDefined();
 		expect(saved.provider.openai.models["gpt-5.5"]).toBeDefined();
@@ -678,11 +678,11 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin: string[];
 			provider: { openai: typeof openai };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.provider.openai).toEqual(openai);
 	});
 
-	it("does not rewrite or back up semantically unchanged plugin-only config", async () => {
+	it("migrates unscoped plugin-only config once without rewriting or backing it up again", async () => {
 		vi.resetModules();
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
@@ -702,11 +702,22 @@ describe("install-oc-codex-multi-auth script", () => {
 			runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
+		).resolves.toMatchObject({ wrote: true, pluginOnly: true, exitCode: 0 });
+		const migratedConfig = await readFile(configPath, "utf-8");
+		const migratedTui = await readFile(tuiConfigPath, "utf-8");
+		expect(JSON.parse(migratedConfig).plugin).toEqual(["@ads/oc-codex-multi-auth"]);
+		expect(JSON.parse(migratedTui).plugin).toEqual(["@ads/oc-codex-multi-auth"]);
+		const filesAfterMigration = await readdir(configDir);
+
+		await expect(
+			runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
+				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
+			}),
 		).resolves.toMatchObject({ wrote: false, pluginOnly: true, exitCode: 0 });
 
-		await expect(readFile(configPath, "utf-8")).resolves.toBe(configText);
-		await expect(readFile(tuiConfigPath, "utf-8")).resolves.toBe(tuiText);
-		await expect(readdir(configDir)).resolves.toEqual(["opencode.json", "tui.json"]);
+		await expect(readFile(configPath, "utf-8")).resolves.toBe(migratedConfig);
+		await expect(readFile(tuiConfigPath, "utf-8")).resolves.toBe(migratedTui);
+		await expect(readdir(configDir)).resolves.toEqual(filesAfterMigration);
 	});
 
 	it("install --plugin-only refuses to replace malformed config", async () => {
@@ -1184,7 +1195,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			}
 		});
 
-		it("retires package-manager references while leaving a published-name entry in place", async () => {
+		it("migrates old package-manager references to the scoped published name", async () => {
 			vi.resetModules();
 			const { __test } = await import("../scripts/install-oc-codex-multi-auth-core.js");
 
@@ -1198,7 +1209,7 @@ describe("install-oc-codex-multi-auth script", () => {
 					pathToFileURL(resolve("/absent/node_modules/oc-chatgpt-multi-auth/dist")).href,
 					"/absent/.cache/opencode/packages/oc-codex-multi-auth@latest",
 				]),
-			).toEqual(["oc-codex-multi-auth", "other-plugin"]);
+			).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
 		});
 
 		it("preserves a path it cannot resolve unless the path is package-manager output", async () => {
@@ -1222,7 +1233,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			expect(__test.normalizePluginList([configuredCheckout])).toEqual([configuredCheckout]);
 			expect(__test.normalizePluginList([configuredUnrelated])).toEqual([
 				configuredUnrelated,
-				"oc-codex-multi-auth",
+				"@ads/oc-codex-multi-auth",
 			]);
 		});
 
@@ -1234,7 +1245,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			const { __test } = await import("../scripts/install-oc-codex-multi-auth-core.js");
 			const unrelated = await createCheckout(tempHome, "some-other-plugin", "some-other-plugin");
 
-			expect(__test.normalizePluginList([unrelated])).toEqual([unrelated, "oc-codex-multi-auth"]);
+			expect(__test.normalizePluginList([unrelated])).toEqual([unrelated, "@ads/oc-codex-multi-auth"]);
 		});
 
 		it("leaves a config that already registers a local checkout untouched", async () => {
@@ -1376,7 +1387,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			expect(stdout).toContain("last loaded from a checkout");
 
 			const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-			expect(saved.plugin).toEqual(["oc-codex-multi-auth"]);
+			expect(saved.plugin).toEqual(["@ads/oc-codex-multi-auth"]);
 		});
 
 		it("keeps a local checkout when a catalog mode rewrites provider.openai", async () => {
@@ -1427,7 +1438,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			// particular, so it stays put rather than being retired on a guess.
 			expect(__test.normalizePluginList([relativeEntry])).toEqual([
 				relativeEntry,
-				"oc-codex-multi-auth",
+				"@ads/oc-codex-multi-auth",
 			]);
 		});
 
@@ -1444,6 +1455,10 @@ describe("install-oc-codex-multi-auth script", () => {
 			).toEqual(["other-plugin", checkout]);
 			expect(
 				__test.normalizePluginList(["oc-codex-multi-auth", "other-plugin", checkout]),
+			).toEqual(["other-plugin", checkout]);
+			// A pre-scope checkout must suppress the new published package too.
+			expect(
+				__test.normalizePluginList(["@ads/oc-codex-multi-auth", "other-plugin", checkout]),
 			).toEqual(["other-plugin", checkout]);
 		});
 
@@ -1473,7 +1488,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 			expect(__test.normalizePluginList([legacyCheckout])).toEqual([
 				legacyCheckout,
-				"oc-codex-multi-auth",
+				"@ads/oc-codex-multi-auth",
 			]);
 		});
 
@@ -1544,7 +1559,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 			for (const entry of [unversioned, versioned]) {
 				expect(__test.normalizePluginList([entry], undefined, { cacheDirectory })).toEqual([
-					"oc-codex-multi-auth",
+					"@ads/oc-codex-multi-auth",
 				]);
 			}
 		});
@@ -1595,7 +1610,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			).resolves.toMatchObject({ action: "install", exitCode: 0 });
 
 			const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-			expect(saved.plugin).toEqual(["oc-codex-multi-auth"]);
+			expect(saved.plugin).toEqual(["@ads/oc-codex-multi-auth"]);
 			await expect(readdir(cachePackage)).rejects.toMatchObject({ code: "ENOENT" });
 		});
 
@@ -1607,13 +1622,13 @@ describe("install-oc-codex-multi-auth script", () => {
 			// compare by exact canonical name, never by their last segment.
 			expect(
 				__test.normalizePluginList(["oc-codex-multi-auth", "@evil/oc-codex-multi-auth"]),
-			).toEqual(["oc-codex-multi-auth", "@evil/oc-codex-multi-auth"]);
+			).toEqual(["@evil/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
 			expect(
 				__test.normalizePluginList(["https://github.com/example/oc-codex-multi-auth"]),
-			).toEqual(["https://github.com/example/oc-codex-multi-auth", "oc-codex-multi-auth"]);
+			).toEqual(["https://github.com/example/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
 			expect(
 				__test.normalizePluginList(["oc-codex-multi-auth", "npm:oc-codex-multi-auth"]),
-			).toEqual(["oc-codex-multi-auth", "npm:oc-codex-multi-auth"]);
+			).toEqual(["npm:oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
 		});
 
 		it("treats a slash-bearing specifier as a checkout only when it resolves on disk", async () => {
@@ -1637,7 +1652,7 @@ describe("install-oc-codex-multi-auth script", () => {
 				__test.normalizePluginList(["vendor/oc-codex-multi-auth"], undefined, {
 					baseDirectory: emptyDir,
 				}),
-			).toEqual(["vendor/oc-codex-multi-auth", "oc-codex-multi-auth"]);
+			).toEqual(["vendor/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
 		});
 
 		it("warns that a preserved checkout path does not resolve on disk", async () => {

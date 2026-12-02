@@ -5,8 +5,9 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const PACKAGE_NAME = "oc-codex-multi-auth";
-const LEGACY_PACKAGE_NAMES = ["oc-chatgpt-multi-auth"];
+const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
+const BINARY_NAME = "oc-codex-multi-auth";
+const LEGACY_PACKAGE_NAMES = ["oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
 const ORIGIN_HISTORY_FILE_NAME = "oc-codex-multi-auth-origin.json";
 const WINDOWS_RENAME_RETRY_ATTEMPTS = 5;
 const WINDOWS_RENAME_RETRY_BASE_DELAY_MS = 10;
@@ -144,7 +145,7 @@ export function isDirectRunPath(argvPath, modulePath, resolveRealPath = realpath
 }
 
 function printHelp(write = console.log) {
-	write(`Usage: ${PACKAGE_NAME} [command] [options]\n\n` +
+	write(`Usage: ${BINARY_NAME} [command] [options]\n\n` +
 		"Commands:\n" +
 		"  install             Register plugin entries (default with no command)\n" +
 		"  update              Refresh the cached package without changing OpenCode config\n" +
@@ -161,8 +162,8 @@ function printHelp(write = console.log) {
 		"  --sort account|usage|reset  Order accounts by number, by usage, or by next reset\n" +
 		"  --asc, --desc               Direction (default --asc: lowest number, least used, earliest reset)\n" +
 		"  --refresh                   Read every account live instead of the plugin's last readings\n\n" +
-		`Installer usage: ${PACKAGE_NAME} install [--plugin-only|--modern|--full|--legacy] [--dry-run] [--no-cache-clear]\n` +
-		`Updater usage:   ${PACKAGE_NAME} update [--dry-run]\n\n` +
+		`Installer usage: ${BINARY_NAME} install [--plugin-only|--modern|--full|--legacy] [--dry-run] [--no-cache-clear]\n` +
+		`Updater usage:   ${BINARY_NAME} update [--dry-run]\n\n` +
 		"Default behavior:\n" +
 		"  - Registers plugin entries without changing provider.openai\n" +
 		"  - Enables the prompt status bar TUI plugin at ~/.config/opencode/tui.json\n" +
@@ -588,12 +589,12 @@ function normalizePluginList(list, onNotice, options = {}) {
 	// entry beside it is a second copy of the same plugin for OpenCode to load.
 	// `options.checkoutRegistered` carries the same fact across config files: a
 	// checkout registered only in opencode.json still suppresses the published
-	// name in tui.json, and vice versa. Only a checkout of the CURRENT package
-	// counts: the former name is valid for cleanup, never as the registration
-	// the installer exists to ensure.
+	// name in tui.json, and vice versa. The unscoped predecessor is also a
+	// working registration; changing the npm scope must not load a second copy.
 	const checkoutRegistered = options.checkoutRegistered === true || classifications.some(
 		(classification) =>
-			classification.kind === LOCAL_CHECKOUT_ENTRY && classification.name === PACKAGE_NAME,
+			classification.kind === LOCAL_CHECKOUT_ENTRY &&
+			(classification.name === PACKAGE_NAME || classification.name === BINARY_NAME),
 	);
 	const kept = [];
 	let keptPublishedName = false;
@@ -3370,18 +3371,29 @@ function isEvictableCachePath(cachePath, cacheRoot) {
  * to pass the same resolve-inside-cache check as the other targets.
  */
 async function collectManagedNpmCacheTargets(paths) {
-	let names;
-	try {
-		names = await readdir(paths.cacheNpmDir);
-	} catch {
-		return [];
-	}
 	const managed = getManagedPackageNames();
-	return names
-		.filter((name) =>
-			managed.some((pkg) => name === pkg || name.startsWith(`${pkg}@`)),
-		)
-		.map((name) => join(paths.cacheNpmDir, name));
+	const targets = [];
+	// Scoped specifiers occupy npm/@scope/<name>@<spec>, not one directory
+	// directly under npm/. Only inspect scopes belonging to this package.
+	for (const scope of new Set(managed.map((name) => name.startsWith("@") ? name.split("/")[0] : ""))) {
+		const directory = join(paths.cacheNpmDir, scope);
+		let names;
+		try {
+			names = await readdir(directory);
+		} catch (error) {
+			if (error?.code !== "ENOENT") {
+				log(`Warning: could not inspect plugin npm cache ${directory}: ${formatErrorForLog(error)}`);
+			}
+			continue;
+		}
+		for (const name of names) {
+			const specifier = scope ? `${scope}/${name}` : name;
+			if (managed.some((pkg) => specifier === pkg || specifier.startsWith(`${pkg}@`))) {
+				targets.push(join(directory, name));
+			}
+		}
+	}
+	return targets;
 }
 
 async function clearCache(paths, dryRun, skipCacheClear) {
@@ -3613,7 +3625,7 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 			const classification = classifyPluginEntry(entry, pluginListOptions);
 			return (
 				classification.kind === LOCAL_CHECKOUT_ENTRY &&
-				classification.name === PACKAGE_NAME
+				(classification.name === PACKAGE_NAME || classification.name === BINARY_NAME)
 			);
 		});
 	const normalizeOptions = { ...pluginListOptions, checkoutRegistered };

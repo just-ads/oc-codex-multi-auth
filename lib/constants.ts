@@ -4,13 +4,13 @@
  */
 
 /** Published package identifier used across runtime messages and install flows */
-export const PACKAGE_NAME = "oc-codex-multi-auth";
+export const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
 
 /** Previous published package identifier kept for installer and storage migration */
 export const LEGACY_PACKAGE_NAME = "oc-chatgpt-multi-auth";
 
 /** Plugin identifier for logging and error messages */
-export const PLUGIN_NAME = PACKAGE_NAME;
+export const PLUGIN_NAME = "oc-codex-multi-auth";
 
 /** Storage file names for active and legacy account data */
 export const ACCOUNTS_FILE_NAME = "oc-codex-multi-auth-accounts.json";

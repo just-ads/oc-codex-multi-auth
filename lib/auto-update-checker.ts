@@ -5,9 +5,9 @@ import { createLogger } from "./logger.js";
 
 const log = createLogger("update-checker");
 
-const PACKAGE_NAME = "oc-codex-multi-auth";
-const LEGACY_PACKAGE_NAMES = ["oc-chatgpt-multi-auth"];
-const NPM_REGISTRY_URL = `https://registry.npmjs.org/${PACKAGE_NAME}/latest`;
+const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
+const LEGACY_PACKAGE_NAMES = ["oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
+const NPM_REGISTRY_URL = `https://registry.npmjs.org/${encodeURIComponent(PACKAGE_NAME)}/latest`;
 const CACHE_DIR = join(homedir(), ".opencode", "cache");
 const CACHE_FILE = join(CACHE_DIR, "update-check-cache.json");
 const OPENCODE_CACHE_DIR = join(homedir(), ".cache", "opencode");

@@ -233,7 +233,7 @@ describe("installer JSONC support and config safety", () => {
 			plugin: string[];
 			provider: { openai: { myCustomKey?: string; models: Record<string, unknown> } };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.provider.openai.myCustomKey).toBe("keep-me");
 		expect(saved.provider.openai.models["user-only"]).toBeDefined();
 		expect(saved.provider.openai.models["gpt-5.5"]).toBeDefined();
@@ -322,7 +322,7 @@ describe("installer JSONC support and config safety", () => {
 			plugin: string[];
 			theme: string;
 		};
-		expect(saved.plugin).toEqual(["other-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(saved.theme).toBe("dark");
 		expect(gatherStdout(logSpy)).toContain("opencode.jsonc");
 	});
@@ -406,7 +406,7 @@ describe("installer JSONC support and config safety", () => {
 		const { lstatSync } = await import("node:fs");
 		expect(lstatSync(configPath).isSymbolicLink()).toBe(false);
 		const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-		expect(saved.plugin).toEqual(["other-plugin", "oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
 		expect(await readFile(realTarget, "utf-8")).toContain("other-plugin");
 	});
 

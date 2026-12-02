@@ -86,7 +86,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 			const merged = __test.normalizePluginList(pluginValue, (m: string) => notices.push(m));
 
 			expect(merged).toContain(pluginValue);
-			expect(merged).toContain("oc-codex-multi-auth");
+			expect(merged).toContain("@ads/oc-codex-multi-auth");
 			expect(notices.join("\n")).toContain(description);
 			expect(notices.join("\n")).toMatch(/not a list/i);
 		},
@@ -102,7 +102,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		expect(Object.hasOwn(merged, "constructor")).toBe(false);
 		expect(Object.hasOwn(merged, "prototype")).toBe(false);
 		expect(merged.theme).toBe("dark");
-		expect(merged.plugin).toContain("oc-codex-multi-auth");
+		expect(merged.plugin).toContain("@ads/oc-codex-multi-auth");
 	});
 
 	it("install --v2 drops unsafe merge keys from the written config", async () => {
@@ -128,7 +128,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		expect(Object.hasOwn(saved, "__proto__")).toBe(false);
 		expect(Object.hasOwn(saved, "constructor")).toBe(false);
 		expect(saved.keep).toBe("yes");
-		expect(saved.plugins).toContain("oc-codex-multi-auth");
+		expect(saved.plugins).toContain("@ads/oc-codex-multi-auth");
 		expect(gatherStdout(logSpy)).toContain("V2 plugin registered");
 	});
 
@@ -199,6 +199,10 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		await mkdir(join(npmDir, "oc-codex-multi-auth@latest", "20260101000000"), { recursive: true });
 		await writeFile(join(npmDir, "oc-codex-multi-auth@latest", "20260101000000", "marker.txt"), "x");
 		await mkdir(join(npmDir, "oc-chatgpt-multi-auth@latest", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth@latest", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth@6.34.2", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "unrelated-pkg@latest", "ts"), { recursive: true });
+		await writeFile(join(npmDir, "@ads", "unrelated-pkg@latest", "ts", "keep.txt"), "keep");
 		await mkdir(join(npmDir, "unrelated-pkg@latest", "ts"), { recursive: true });
 		await writeFile(join(npmDir, "unrelated-pkg@latest", "ts", "keep.txt"), "keep");
 		vi.spyOn(console, "log").mockImplementation(() => {});
@@ -210,7 +214,11 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		).resolves.toMatchObject({ exitCode: 0, action: "update" });
 
 		const remaining = await readdir(npmDir);
-		expect(remaining).toEqual(["unrelated-pkg@latest"]);
+		expect(remaining.sort()).toEqual(["@ads", "unrelated-pkg@latest"]);
+		await expect(readdir(join(npmDir, "@ads"))).resolves.toEqual(["unrelated-pkg@latest"]);
+		await expect(
+			readFile(join(npmDir, "@ads", "unrelated-pkg@latest", "ts", "keep.txt"), "utf-8"),
+		).resolves.toBe("keep");
 		await expect(
 			readFile(join(npmDir, "unrelated-pkg@latest", "ts", "keep.txt"), "utf-8"),
 		).resolves.toBe("keep");
@@ -302,7 +310,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		const tui = JSON.parse(await readFile(join(configDir, "tui.json"), "utf-8")) as {
 			plugin: string[];
 		};
-		expect(tui.plugin).toContain("oc-codex-multi-auth");
+		expect(tui.plugin).toContain("@ads/oc-codex-multi-auth");
 	});
 
 	it("a FIFO opencode.json fails fast instead of blocking the installer", async () => {
