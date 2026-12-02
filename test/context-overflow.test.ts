@@ -3,7 +3,7 @@ import {
 	isContextOverflowError,
 	createContextOverflowResponse,
 	handleContextOverflow,
-} from "../lib/context-overflow.js";
+} from "../packages/core/lib/context-overflow.js";
 
 describe("Context Overflow Handler", () => {
 	describe("isContextOverflowError", () => {

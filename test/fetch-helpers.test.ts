@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import * as authModule from '../lib/auth/auth.js';
+import * as authModule from '../packages/core/lib/auth/auth.js';
 import {
     shouldRefreshToken,
     refreshAndUpdateToken,
@@ -19,26 +19,26 @@ import {
 	pickFallbackChainTarget,
 	extractUnsupportedCodexModelFromText,
 	shouldFallbackToGpt52OnUnsupportedGpt53,
-} from '../lib/request/fetch-helpers.js';
-import * as codexPrompts from '../lib/prompts/codex.js';
-import * as loggerModule from '../lib/logger.js';
-import type { Auth } from '../lib/types.js';
-import { OPENAI_HEADERS, OPENAI_HEADER_VALUES, CODEX_BASE_URL } from '../lib/constants.js';
-import { StorageTransactionContentionError } from '../lib/errors.js';
-import { clearRateLimitBackoffState } from '../lib/request/rate-limit-backoff.js';
+} from '../packages/core/lib/request/fetch-helpers.js';
+import * as codexPrompts from '../packages/core/lib/prompts/codex.js';
+import * as loggerModule from '../packages/core/lib/logger.js';
+import type { Auth } from '../packages/core/lib/types.js';
+import { OPENAI_HEADERS, OPENAI_HEADER_VALUES, CODEX_BASE_URL } from '../packages/core/lib/constants.js';
+import { StorageTransactionContentionError } from '../packages/core/lib/errors.js';
+import { clearRateLimitBackoffState } from '../packages/core/lib/request/rate-limit-backoff.js';
 import {
 	DEFAULT_CODEX_CLIENT_VERSION,
 	buildCodexUserAgent,
-} from '../lib/request/helpers/user-agent.js';
+} from '../packages/core/lib/request/helpers/user-agent.js';
 
 const { coordinatePersistedRefreshMock } = vi.hoisted(() => ({
 	coordinatePersistedRefreshMock: vi.fn(async (identity: { refreshToken: string }) => {
-		const { refreshAccessToken } = await import('../lib/auth/auth.js');
+		const { refreshAccessToken } = await import('../packages/core/lib/auth/auth.js');
 		return refreshAccessToken(identity.refreshToken);
 	}),
 }));
 
-vi.mock('../lib/storage/coordinated-refresh.js', () => ({
+vi.mock('../packages/core/lib/storage/coordinated-refresh.js', () => ({
 	coordinatePersistedRefresh: coordinatePersistedRefreshMock,
 }));
 
@@ -1819,7 +1819,7 @@ describe('Fetch Helpers Module', () => {
 
 		describe('transformRequestForCodex', () => {
 			it('preserves an unknown backend selector in the serialized native request', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const result = await transformRequestForCodex(
 					{ body: JSON.stringify({ model: 'openai/Gpt-6.3-Unreleased-fast-high', input: [] }) },
 					'https://example.com',
@@ -1834,7 +1834,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('normalizes the model in native mode without loading codex instructions', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const getInstructionsSpy = vi.spyOn(codexPrompts, 'getCodexInstructions');
 				const requestBody = {
 					model: 'gpt-5.3-codex',
@@ -1860,7 +1860,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('enforces stateless invariants in native mode on canonical and wire bodies', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				// store:true is a hostile override — the ChatGPT backend requires
 				// store=false on every Codex-bound request, and honoring it would
 				// either 400 or silently store the request server-side.
@@ -1896,7 +1896,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('keeps stateless invariants on the lite wire shape in native mode', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const requestBody = {
 					model: 'gpt-5.6-sol',
 					input: [{ type: 'message', role: 'user', content: 'Hello' }],
@@ -1917,7 +1917,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('pins strict: false on function tools missing the flag in native mode', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				// OpenCode's AI SDK adapter omits `strict`; the Responses backend treats
 				// that as strict mode, so optional params (e.g. subagent sessionID)
 				// become effectively required and models fabricate values.
@@ -1966,7 +1966,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('pins strict: false inside additional_tools on the lite wire shape', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const requestBody = {
 					model: 'gpt-5.6-sol',
 					input: [{ type: 'message', role: 'user', content: 'Hello' }],
@@ -2004,7 +2004,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('pins strict: false on function tools in legacy mode', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const requestBody = {
 					model: 'gpt-5.5',
 					input: [{ type: 'message', role: 'user', content: 'Hello' }],
@@ -2034,9 +2034,9 @@ describe('Fetch Helpers Module', () => {
 				expect(subagent?.parameters.required).toEqual(['agent']);
 			});
 			it('produces a complete Codex request when instructions come from the bundled fallback', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const { BUNDLED_CODEX_INSTRUCTIONS } = await import(
-					'../lib/prompts/codex-instructions.js'
+					'../packages/core/lib/prompts/codex-instructions.js'
 				);
 				vi.spyOn(codexPrompts, 'getCodexInstructions').mockResolvedValue(
 					BUNDLED_CODEX_INSTRUCTIONS,
@@ -2067,7 +2067,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('emits the responses-lite shape end-to-end for GPT-5.6 in native mode', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const requestBody = {
 					model: 'gpt-5.6-sol-xhigh',
 					instructions: 'BASE',
@@ -2101,7 +2101,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('emits the responses-lite shape in legacy mode, the default path', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				vi.spyOn(codexPrompts, 'getCodexInstructions').mockResolvedValue(
 					'CODEX INSTRUCTIONS',
 				);
@@ -2135,9 +2135,9 @@ describe('Fetch Helpers Module', () => {
 			// Regression: a lite-shaped body must never reach a non-lite model.
 			// GPT-5.6 is preview-gated, so sol -> gpt-5.5 is a common runtime path.
 			it('re-serializes a 5.6 body into the classic shape when falling back to 5.5', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const { shapeBodyForModel } = await import(
-					'../lib/request/helpers/responses-lite.js'
+					'../packages/core/lib/request/helpers/responses-lite.js'
 				);
 				const requestBody = {
 					model: 'gpt-5.6-sol',
@@ -2180,7 +2180,7 @@ describe('Fetch Helpers Module', () => {
 
 			it('re-folds instructions into input on a 5.6 -> 5.6 fallback hop', async () => {
 				const { shapeBodyForModel } = await import(
-					'../lib/request/helpers/responses-lite.js'
+					'../packages/core/lib/request/helpers/responses-lite.js'
 				);
 				const canonical = {
 					model: 'gpt-5.6-terra',
@@ -2199,7 +2199,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('leaves the classic shape intact for pre-5.6 models', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const requestBody = {
 					model: 'gpt-5.5',
 					instructions: 'BASE',
@@ -2225,7 +2225,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('normalizes GPT-5.5 preset ids to the canonical model id in native mode', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const getInstructionsSpy = vi.spyOn(codexPrompts, 'getCodexInstructions');
 				const requestBody = {
 					model: 'gpt-5.5-medium',
@@ -2249,7 +2249,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('replaces stale native instruction identity with the actual backend model id', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const getInstructionsSpy = vi.spyOn(codexPrompts, 'getCodexInstructions');
 				const requestBody = {
 					model: 'gpt-5.5-medium',
@@ -2275,19 +2275,19 @@ describe('Fetch Helpers Module', () => {
 			});
 
 		it('returns undefined when init is undefined (line 166 coverage)', async () => {
-			const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+			const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 			const result = await transformRequestForCodex(undefined, 'https://example.com', { global: {}, models: {} });
 			expect(result).toBeUndefined();
 		});
 
 		it('returns undefined when init.body is undefined (line 166 coverage)', async () => {
-			const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+			const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 			const result = await transformRequestForCodex({}, 'https://example.com', { global: {}, models: {} });
 			expect(result).toBeUndefined();
 		});
 
 			it('returns undefined when init.body is not a string (line 167 coverage)', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const result = await transformRequestForCodex(
 					{ body: new Blob(['test']) as unknown as BodyInit },
 				'https://example.com',
@@ -2297,7 +2297,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('transforms request when parsedBody is provided even if init.body is not a string', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const parsedBody = {
 					model: 'gpt-5.3-codex',
 					input: [{ type: 'message', role: 'user', content: 'hi' }],
@@ -2317,7 +2317,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 			it('returns undefined when parsedBody is empty object and init body is unavailable', async () => {
-				const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+				const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 				const result = await transformRequestForCodex(
 					{ body: new Blob(['ignored']) as unknown as BodyInit },
 					'https://example.com',
@@ -2330,7 +2330,7 @@ describe('Fetch Helpers Module', () => {
 			});
 
 		it('returns undefined and logs error when JSON parsing fails (line 220-222 coverage)', async () => {
-			const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+			const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 			const result = await transformRequestForCodex(
 				{ body: 'not valid json {{{' },
 				'https://example.com',
@@ -2340,7 +2340,7 @@ describe('Fetch Helpers Module', () => {
 		});
 
 		it('transforms request body successfully (lines 194-202 coverage)', async () => {
-			const { transformRequestForCodex } = await import('../lib/request/fetch-helpers.js');
+			const { transformRequestForCodex } = await import('../packages/core/lib/request/fetch-helpers.js');
 			const requestBody = { model: 'gpt-5.1', input: 'Hello' };
 			const result = await transformRequestForCodex(
 				{ body: JSON.stringify(requestBody) },

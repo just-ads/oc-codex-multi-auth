@@ -12,12 +12,12 @@
  * label/policy wording stays at the auth-method boundary in index.ts.
  */
 import { describe, it, expect, vi } from "vitest";
-import type { OAuthServerInfo, AuthorizationFlow, TokenResult } from "../lib/types.js";
-import { REDIRECT_URI } from "../lib/auth/auth.js";
+import type { OAuthServerInfo, AuthorizationFlow, TokenResult } from "../packages/core/lib/types.js";
+import { REDIRECT_URI } from "../packages/core/lib/auth/auth.js";
 import {
 	startLoopbackFlow,
 	type LoopbackFlowSession,
-} from "../lib/auth/loopback-flow.js";
+} from "../packages/core/lib/auth/loopback-flow.js";
 
 interface CallLog {
 	events: string[];

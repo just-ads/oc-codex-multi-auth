@@ -16,14 +16,14 @@ import { describe, it, expect, vi } from "vitest";
 import {
 	probeAccountsInParallel,
 	createProbeCandidates,
-} from "../../lib/parallel-probe.js";
-import type { ManagedAccount } from "../../lib/accounts.js";
+} from "../../packages/core/lib/parallel-probe.js";
+import type { ManagedAccount } from "../../packages/core/lib/accounts.js";
 
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(), logWarn: vi.fn(), logDebug: vi.fn(), logError: vi.fn(),
 }));
-vi.mock("../../lib/rotation.js", () => ({
+vi.mock("../../packages/core/lib/rotation.js", () => ({
 	getHealthTracker: () => ({ getScore: () => 100 }),
 	getTokenTracker: () => ({ getTokens: () => 50 }),
 }));

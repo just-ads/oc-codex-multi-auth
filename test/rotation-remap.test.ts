@@ -22,12 +22,12 @@ import {
 	TokenBucketTracker,
 	DEFAULT_HEALTH_SCORE_CONFIG,
 	DEFAULT_TOKEN_BUCKET_CONFIG,
-} from "../lib/rotation.js";
+} from "../packages/core/lib/rotation.js";
 import {
 	clearRateLimitBackoffState,
 	getRateLimitBackoff,
 	remapRateLimitBackoffAfterRemoval,
-} from "../lib/request/rate-limit-backoff.js";
+} from "../packages/core/lib/request/rate-limit-backoff.js";
 
 describe("remapIndexedKeys (pure helper)", () => {
 	it("drops the removed index, shifts higher indices down, keeps lower indices", () => {

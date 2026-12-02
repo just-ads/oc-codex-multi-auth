@@ -13,11 +13,11 @@ async function createTempHome() {
 	return realpathSync(await mkdtemp(join(tmpdir(), "oc-codex-insthard-")));
 }
 
-type CoreModule = typeof import("../scripts/install-oc-codex-multi-auth-core.js");
+type CoreModule = typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 async function importCore() {
 	vi.resetModules();
-	return import("../scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
+	return import("../packages/server/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
 }
 
 function gatherStdout(logSpy: ReturnType<typeof vi.spyOn>) {

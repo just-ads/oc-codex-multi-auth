@@ -45,17 +45,17 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { StorageTransactionContentionError } from "../lib/errors.js";
+import { StorageTransactionContentionError } from "../packages/core/lib/errors.js";
 import {
 	setStoragePathDirect,
 	withAccountStorageTransaction,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import {
 	__testOnly,
 	getRefreshLeasePath,
 	getStorageTransactionLockPath,
 	withRefreshLease,
-} from "../lib/storage/transaction-lock.js";
+} from "../packages/core/lib/storage/transaction-lock.js";
 
 const STORAGE_FIXTURE = {
 	version: 3,

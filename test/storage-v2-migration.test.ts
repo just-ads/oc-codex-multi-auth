@@ -9,12 +9,12 @@ import {
 	loadAccounts,
 	normalizeAccountStorage,
 	setStoragePathDirect,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import {
 	UNKNOWN_V2_FORMAT_CODE,
 	buildV2RecoveryHint,
 	buildV2RejectionMessage,
-} from "../lib/storage/migrations.js";
+} from "../packages/core/lib/storage/migrations.js";
 
 /**
  * Audit top-20 #8: files with `version: 2` were silently ignored by

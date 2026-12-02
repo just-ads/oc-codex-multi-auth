@@ -20,19 +20,19 @@
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
-import { AccountManager } from "../../lib/accounts.js";
-import type { AccountStorageV3, AccountMetadataV3 } from "../../lib/storage.js";
-import type { ModelFamily } from "../../lib/prompts/codex.js";
-import { MODEL_FAMILIES } from "../../lib/prompts/codex.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import type { AccountStorageV3, AccountMetadataV3 } from "../../packages/core/lib/storage.js";
+import type { ModelFamily } from "../../packages/core/lib/prompts/codex.js";
+import { MODEL_FAMILIES } from "../../packages/core/lib/prompts/codex.js";
 import {
 	clearRefreshedAccountsStaleState,
 	findDisabledTokenSourceDuplicates,
-} from "../../lib/accounts/stale-state.js";
+} from "../../packages/core/lib/accounts/stale-state.js";
 import {
 	loadAccounts,
 	saveAccounts,
 	setStoragePathDirect,
-} from "../../lib/storage.js";
+} from "../../packages/core/lib/storage.js";
 import { promises as fsp } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

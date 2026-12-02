@@ -3,16 +3,16 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createRedeemRequestId } from "../lib/codex-reset.js";
-import { createCodexResetTool } from "../lib/tools/codex-reset.js";
-import type { ToolContext } from "../lib/tools/index.js";
+import { createRedeemRequestId } from "../packages/core/lib/codex-reset.js";
+import { createCodexResetTool } from "../packages/server/tools/codex-reset.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
 
 const CREDITS_URL =
 	"https://chatgpt.com/backend-api/wham/rate-limit-reset-credits";
@@ -214,7 +214,7 @@ describe("codex-reset tool", () => {
 	});
 
 	it.each(["json", "text"])("clears persisted local blocks after successful consume (%s)", async (format) => {
-		const actualStorage = await vi.importActual<typeof import("../lib/storage.js")>("../lib/storage.js");
+		const actualStorage = await vi.importActual<typeof import("../packages/core/lib/storage.js")>("../packages/core/lib/storage.js");
 		const directory = await mkdtemp(join(tmpdir(), "codex-reset-blocks-"));
 		const path = join(directory, "accounts.json");
 		const future = Date.now() + 3_600_000;

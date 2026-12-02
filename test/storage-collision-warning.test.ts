@@ -5,8 +5,8 @@ const { acquireOrDetectLockMock, warnMock } = vi.hoisted(() => ({
 	warnMock: vi.fn(),
 }));
 
-vi.mock("../lib/logger.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/logger.js")>();
+vi.mock("../packages/core/lib/logger.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/logger.js")>();
 	return {
 		...actual,
 		createLogger: () => ({
@@ -19,15 +19,15 @@ vi.mock("../lib/logger.js", async (importOriginal) => {
 		}),
 	};
 });
-vi.mock("../lib/storage/worktree-lock.js", () => ({
+vi.mock("../packages/core/lib/storage/worktree-lock.js", () => ({
 	acquireOrDetectLock: acquireOrDetectLockMock,
 }));
 
 import {
 	__resetCollisionWarningThrottleForTests,
 	loadAccounts,
-} from "../lib/storage/load-save.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
+} from "../packages/core/lib/storage/load-save.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
 
 const COLLISION_MESSAGE = "Multi-worktree collision detected on account storage";
 

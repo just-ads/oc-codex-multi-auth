@@ -16,11 +16,11 @@ import {
 	type CompactQuotaStatus,
 	type PromptStatusConfig,
 	type PromptStatusMessage,
-} from "../lib/tui-status.js";
+} from "../packages/core/lib/tui-status.js";
 import type {
 	QuotaOverviewAccount,
 	QuotaOverviewOptions,
-} from "../lib/quota-overview.js";
+} from "../packages/core/lib/quota-overview.js";
 
 const sep = ` ${String.fromCharCode(183)} `;
 const quota: CompactQuotaStatus = {

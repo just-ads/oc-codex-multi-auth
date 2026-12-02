@@ -7,7 +7,7 @@ import {
   DEFAULT_HEALTH_SCORE_CONFIG,
   DEFAULT_TOKEN_BUCKET_CONFIG,
   type AccountWithMetrics,
-} from "../../lib/rotation.js";
+} from "../../packages/core/lib/rotation.js";
 import { arbAccountIndex, arbQuotaKey } from "./helpers.js";
 
 describe("HealthScoreTracker property tests", () => {

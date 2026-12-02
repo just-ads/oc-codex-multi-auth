@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getModelFamily } from "../lib/prompts/codex.js";
+import { getModelFamily } from "../packages/core/lib/prompts/codex.js";
 import {
 	normalizeModel,
 	getReasoningConfig,
-} from "../lib/request/request-transformer.js";
+} from "../packages/core/lib/request/request-transformer.js";
 import {
 	getNormalizedModel,
 	isKnownModel,
 	MODEL_MAP,
-} from "../lib/request/helpers/model-map.js";
-import { resolveUnsupportedCodexFallbackModel } from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/helpers/model-map.js";
+import { resolveUnsupportedCodexFallbackModel } from "../packages/core/lib/request/fetch-helpers.js";
 
 describe("GPT-5.5 activation", () => {
 	afterEach(() => {

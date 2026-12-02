@@ -6,7 +6,7 @@ import {
 	formatPlanMultiplier,
 	getPlanWeight,
 	normalizePlanSlug,
-} from "../lib/plan-allotment.js";
+} from "../packages/core/lib/plan-allotment.js";
 
 describe("normalizePlanSlug", () => {
 	it("collapses the spellings the same tier arrives under", () => {

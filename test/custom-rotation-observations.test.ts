@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { RotationObservations } from "../lib/custom-rotation/observations.js";
-import type { AccountMetadataV3 } from "../lib/storage.js";
-import type { UsagePayload } from "../lib/codex-usage.js";
+import { RotationObservations } from "../packages/core/lib/custom-rotation/observations.js";
+import type { AccountMetadataV3 } from "../packages/core/lib/storage.js";
+import type { UsagePayload } from "../packages/core/lib/codex-usage.js";
 
 const account: AccountMetadataV3 = { accountId: "business", accountUserId: "seat-a", refreshToken: "synthetic", addedAt: 1, lastUsed: 2 };
 describe("custom rotation observations", () => {

@@ -1,24 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexListTool } from "../lib/tools/codex-list.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
-import { createUiTheme } from "../lib/ui/theme.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexListTool } from "../packages/server/tools/codex-list.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
+import { createUiTheme } from "../packages/core/lib/ui/theme.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	getStoragePath: vi.fn(() => "/tmp/accounts.json"),
 }));
 
-vi.mock("../lib/accounts.js", async () => {
-	const actual = await vi.importActual<typeof import("../lib/accounts.js")>(
-		"../lib/accounts.js",
+vi.mock("../packages/core/lib/accounts.js", async () => {
+	const actual = await vi.importActual<typeof import("../packages/core/lib/accounts.js")>(
+		"../packages/core/lib/accounts.js",
 	);
 	return { ...actual, AccountManager: { loadFromDisk: vi.fn(async () => ({})) } };
 });
 
-import { loadAccounts } from "../lib/storage.js";
+import { loadAccounts } from "../packages/core/lib/storage.js";
 
 function formatCommandAccountLabel(
 	account: { email?: string; accountLabel?: string } | undefined,

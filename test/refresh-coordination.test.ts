@@ -5,18 +5,18 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 import {
 	loadAccounts,
 	saveAccounts,
 	setStoragePathDirect,
 	withAccountStorageTransaction,
-} from "../lib/storage.js";
-import { refreshAndPersistAccount } from "../lib/tools/refresh-account.js";
+} from "../packages/core/lib/storage.js";
+import { refreshAndPersistAccount } from "../packages/core/lib/accounts/refresh-account.js";
 
 const identity = {
 	organizationId: "organization-1",
@@ -187,11 +187,11 @@ describe("persisted refresh coordination", () => {
 	it("refuses to spend the token when the refresh lease was compromised", async () => {
 		// given a lease that is reclaimed by another process before the exchange
 		await seedAccount();
-		const { withRefreshLease } = await import("../lib/storage/transaction-lock.js");
-		const { StorageTransactionContentionError } = await import("../lib/errors.js");
+		const { withRefreshLease } = await import("../packages/core/lib/storage/transaction-lock.js");
+		const { StorageTransactionContentionError } = await import("../packages/core/lib/errors.js");
 		const realLease = vi.mocked(withRefreshLease).getMockImplementation?.();
 		const leaseSpy = vi
-			.spyOn(await import("../lib/storage/transaction-lock.js"), "withRefreshLease")
+			.spyOn(await import("../packages/core/lib/storage/transaction-lock.js"), "withRefreshLease")
 			.mockImplementation(async (storagePath, operation) =>
 				operation({
 					assertValid() {

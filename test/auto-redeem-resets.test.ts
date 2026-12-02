@@ -8,15 +8,15 @@ import {
 	autoRedeemResetCredit,
 	getWeeklyLeftPercent,
 	resetAutoRedeemAttempts,
-} from "../lib/codex-reset.js";
+} from "../packages/core/lib/codex-reset.js";
 import {
 	AUTO_REDEEM_WEEKLY_COOLDOWN_MS,
 	parseCodexUsagePayload,
 	persistAutoRedeemWeeklyClaim,
-} from "../lib/codex-usage.js";
-import { getQuotaNotifications } from "../lib/config.js";
-import { loadAccounts, saveAccounts } from "../lib/storage.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
+} from "../packages/core/lib/codex-usage.js";
+import { getQuotaNotifications } from "../packages/core/lib/config.js";
+import { loadAccounts, saveAccounts } from "../packages/core/lib/storage.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
 
 const request = { accountId: "acct-1", accessToken: "access-token", organizationId: undefined };
 

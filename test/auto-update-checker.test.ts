@@ -13,10 +13,10 @@ vi.mock("node:fs", () => ({
 
 describe("auto-update-checker", () => {
 	let fs: typeof import("node:fs");
-	let checkForUpdates: typeof import("../lib/auto-update-checker.js").checkForUpdates;
-	let checkAndNotify: typeof import("../lib/auto-update-checker.js").checkAndNotify;
-	let clearUpdateCache: typeof import("../lib/auto-update-checker.js").clearUpdateCache;
-	let clearManagedOpenCodePluginCache: typeof import("../lib/auto-update-checker.js").clearManagedOpenCodePluginCache;
+	let checkForUpdates: typeof import("../packages/core/lib/auto-update-checker.js").checkForUpdates;
+	let checkAndNotify: typeof import("../packages/core/lib/auto-update-checker.js").checkAndNotify;
+	let clearUpdateCache: typeof import("../packages/core/lib/auto-update-checker.js").clearUpdateCache;
+	let clearManagedOpenCodePluginCache: typeof import("../packages/core/lib/auto-update-checker.js").clearManagedOpenCodePluginCache;
 
 	const mockPackageJson = { version: "4.12.0" };
 
@@ -37,7 +37,7 @@ describe("auto-update-checker", () => {
 
 		globalThis.fetch = vi.fn();
 
-		const module = await import("../lib/auto-update-checker.js");
+		const module = await import("../packages/core/lib/auto-update-checker.js");
 		checkForUpdates = module.checkForUpdates;
 		checkAndNotify = module.checkAndNotify;
 		clearUpdateCache = module.clearUpdateCache;

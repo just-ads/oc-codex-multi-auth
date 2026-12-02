@@ -2,11 +2,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { OAUTH_CALLBACK_PATH, OAUTH_CALLBACK_PORT } from "../lib/oauth-constants.js";
-import { transformRequestBody } from "../lib/request/request-transformer.js";
-import { normalizeCyberAccessProgram } from "../lib/request/helpers/cyber-access.js";
-import type { ConfigOptions, RequestBody, UserConfig } from "../lib/types.js";
-import { PluginConfigSchema } from "../lib/schemas.js";
+import { OAUTH_CALLBACK_PATH, OAUTH_CALLBACK_PORT } from "../packages/core/lib/oauth-constants.js";
+import { transformRequestBody } from "../packages/core/lib/request/request-transformer.js";
+import { normalizeCyberAccessProgram } from "../packages/core/lib/request/helpers/cyber-access.js";
+import type { ConfigOptions, RequestBody, UserConfig } from "../packages/core/lib/types.js";
+import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -45,14 +45,14 @@ function collectCurrentDocumentationFiles(): string[] {
 		"CONTRIBUTING.md",
 		"SECURITY.md",
 		"CODE_OF_CONDUCT.md",
-		"lib/AGENTS.md",
-		"lib/tools/AGENTS.md",
-		"config/README.md",
+		"packages/core/lib/AGENTS.md",
+		"packages/server/tools/AGENTS.md",
+		"packages/server/config/README.md",
 		"skills/oc-codex-setup/SKILL.md",
 		"test/AGENTS.md",
 		"test/README.md",
 		...collectRepoFiles("docs").filter((relativePath) =>
-			/\.(?:md|yml)$/.test(relativePath),
+			!relativePath.startsWith("docs/releases/") && /\.(?:md|yml)$/.test(relativePath),
 		),
 	].sort();
 }
@@ -72,9 +72,11 @@ function repoPathPatternExists(relativePath: string): boolean {
 	}
 
 	const repoFiles = [
-		...collectRepoFiles("config"),
+		...collectRepoFiles("packages/server/config"),
 		...collectRepoFiles("docs"),
-		...collectRepoFiles("lib"),
+		...collectRepoFiles("packages/core/lib"),
+			...collectRepoFiles("packages/server/tools"),
+			...collectRepoFiles("packages/server/scripts"),
 		...collectRepoFiles("scripts"),
 		...collectRepoFiles("skills"),
 		...collectRepoFiles("test"),
@@ -97,21 +99,16 @@ function normalizeRepoPathReference(rawValue: string): string | null {
 		"README.md",
 		"SECURITY.md",
 		"eslint.config.js",
-		"index.ts",
-		"index-runtime.ts",
 		"package.json",
 		"package-lock.json",
 		"tsconfig.json",
-		"tui.ts",
-		"tui-runtime.ts",
 		"vitest.config.ts",
 	]);
 	const repoPrefixes = [
 		".github/",
 		"assets/",
-		"config/",
+		"packages/",
 		"docs/",
-		"lib/",
 		"scripts/",
 		"skills/",
 		"test/",
@@ -234,21 +231,21 @@ describe("runtime documentation parity", () => {
 	it("keeps shipped config examples aligned with the stateless Codex contract", () => {
 		const configExpectations: Array<[string, string[]]> = [
 			[
-				"config/minimal-opencode.json",
+				"packages/server/config/minimal-opencode.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
 				],
 			],
 			[
-				"config/opencode-modern.json",
+				"packages/server/config/opencode-modern.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
 				],
 			],
 			[
-				"config/opencode-legacy.json",
+				"packages/server/config/opencode-legacy.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
@@ -274,12 +271,12 @@ describe("runtime documentation parity", () => {
 		variants: number;
 		legacyEntries: number;
 	} {
-		const modern = JSON.parse(readRepoFile("config/opencode-modern.json")) as {
+		const modern = JSON.parse(readRepoFile("packages/server/config/opencode-modern.json")) as {
 			provider: {
 				openai: { models: Record<string, { variants?: Record<string, unknown> }> };
 			};
 		};
-		const legacy = JSON.parse(readRepoFile("config/opencode-legacy.json")) as {
+		const legacy = JSON.parse(readRepoFile("packages/server/config/opencode-legacy.json")) as {
 			provider: { openai: { models: Record<string, unknown> } };
 		};
 		const modernModels = modern.provider.openai.models;
@@ -294,7 +291,7 @@ describe("runtime documentation parity", () => {
 	}
 
 	it("keeps installer help catalog counts aligned with shipped templates", () => {
-		const installerHelp = readRepoFile("scripts/install-oc-codex-multi-auth-core.js");
+		const installerHelp = readRepoFile("packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const { bases, variants, legacyEntries } = readTemplateCounts();
 
 		expect(installerHelp).toContain(`${bases} base OAuth models`);
@@ -352,11 +349,11 @@ describe("runtime documentation parity", () => {
 	});
 
 	it("keeps the documented tool layout aligned with the live registry", () => {
-		const toolFiles = readdirSync(path.resolve(testDir, "..", "lib/tools"))
+		const toolFiles = readdirSync(path.resolve(testDir, "..", "packages/server/tools"))
 			.filter((name) => /^codex-[a-z-]+\.ts$/.test(name))
 			.map((name) => name.replace(/\.ts$/, ""))
 			.sort();
-		const registryContents = readRepoFile("lib/tools/index.ts");
+		const registryContents = readRepoFile("packages/server/tools/index.ts");
 		const registeredTools = Array.from(
 			registryContents.matchAll(/"(codex-[a-z-]+)":\s*createCodex/g),
 			(match) => match[1],
@@ -371,7 +368,7 @@ describe("runtime documentation parity", () => {
 				[
 					"26 OpenCode tools",
 					"`codex-list`, `codex-switch`, `codex-warm`",
-					"every registered `codex-*` tool is its own file under `lib/tools/`",
+					"every registered `codex-*` tool is its own file under `packages/server/tools/`",
 				],
 			],
 			[
@@ -384,12 +381,12 @@ describe("runtime documentation parity", () => {
 			[
 				"docs/development/TESTING.md",
 				[
-					"Confirm commands exist in `lib/tools/index.ts`",
+					"Confirm commands exist in `packages/server/tools/index.ts`",
 					"test/tools-codex-*.test.ts",
 				],
 			],
 			[
-				"lib/tools/AGENTS.md",
+				"packages/server/tools/AGENTS.md",
 				[
 					"26 `codex-*` tools",
 					"codex-keychain.ts",
@@ -435,7 +432,7 @@ describe("runtime documentation parity", () => {
 	});
 
 	it("keeps codex-help advertised topics aligned with implemented sections", () => {
-		const helpSource = readRepoFile("lib/tools/codex-help.ts");
+		const helpSource = readRepoFile("packages/server/tools/codex-help.ts");
 		const descriptionMatch = helpSource.match(/Optional topic: ([^.]+)\./);
 		expect(descriptionMatch).not.toBeNull();
 		const advertisedTopics = (descriptionMatch?.[1] ?? "")
@@ -557,10 +554,14 @@ describe("runtime documentation parity", () => {
 	});
 
 	it("keeps package metadata aligned with shipped source and install surfaces", () => {
-		const packageJson = JSON.parse(readRepoFile("package.json")) as {
+		const workspace = JSON.parse(readRepoFile("package.json")) as { private: boolean; workspaces: string[] };
+		expect(workspace.private).toBe(true);
+		expect(workspace.workspaces).toEqual(expect.arrayContaining(["packages/core", "packages/server", "packages/desktop"]));
+		const server = "packages/server/";
+		const packageJson = JSON.parse(readRepoFile(`${server}package.json`)) as {
 			bin?: Record<string, string>;
 			description?: string;
-			exports?: Record<string, { import?: string; types?: string }>;
+			exports?: Record<string, string | { import?: string; types?: string }>;
 			files?: string[];
 			keywords?: string[];
 			scripts?: Record<string, string>;
@@ -568,16 +569,15 @@ describe("runtime documentation parity", () => {
 		};
 		const requiredPackageFiles = [
 			"dist/",
-			"assets/",
+			"assets/rotation/",
 			"config/",
 			"scripts/",
 			"README.md",
 			"LICENSE",
 		];
 
-		expect(packageJson.description).toContain("OpenCode plugin");
-		expect(packageJson.description).toContain("ChatGPT Plus/Pro OAuth");
-		expect(packageJson.description).toContain("account switching");
+		expect(packageJson.description).toContain("OpenCode Agent tools");
+		expect(packageJson.description).toContain("Codex Core");
 		for (const keyword of [
 			"opencode-plugin",
 			"codex-oauth",
@@ -593,7 +593,7 @@ describe("runtime documentation parity", () => {
 		for (const entry of requiredPackageFiles) {
 			expect(packageJson.files).toContain(entry);
 			if (entry !== "dist/") {
-				expect(repoPathExists(entry.replace(/\/$/, ""))).toBe(true);
+				expect(repoPathExists(`${server}${entry.replace(/\/$/, "")}`)).toBe(true);
 			}
 		}
 
@@ -610,25 +610,26 @@ describe("runtime documentation parity", () => {
 
 		const installerPath = packageJson.bin?.["oc-codex-multi-auth"];
 		expect(installerPath).toBe("scripts/install-oc-codex-multi-auth.js");
-		expect(repoPathExists(installerPath ?? "")).toBe(true);
-		expect(readRepoFile(installerPath ?? "")).toMatch(/^#!\/usr\/bin\/env node/);
-		expect(packageJson.scripts?.build).toContain("node scripts/clean-dist.js");
+		expect(repoPathExists(`${server}${installerPath}`)).toBe(true);
+		expect(readRepoFile(`${server}${installerPath}`)).toMatch(/^#!\/usr\/bin\/env node/);
+		expect(packageJson.scripts?.build).toContain("node ../../scripts/clean-dist.js");
 		expect(repoPathExists("scripts/clean-dist.js")).toBe(true);
 
 		const exports = packageJson.exports ?? {};
 		const sourceForExport = new Map([
 			["./dist/index.js", "index.ts"],
 			["./dist/tui.js", "tui.ts"],
-			["./dist/lib/custom-rotation/contract.js", "lib/custom-rotation/contract.ts"],
+			["./dist/rotation.js", "rotation.ts"],
 		]);
 
-		for (const entry of Object.values(exports)) {
+		expect(exports["./package.json"]).toBe("./package.json");
+		for (const entry of Object.values(exports).filter((entry) => typeof entry !== "string")) {
 			expect(entry.import).toBeDefined();
 			expect(entry.types).toBeDefined();
 			expect(entry.types).toBe(entry.import?.replace(/\.js$/, ".d.ts"));
 			const sourcePath = sourceForExport.get(entry.import ?? "");
 			expect(sourcePath).toBeDefined();
-			expect(repoPathExists(sourcePath ?? "")).toBe(true);
+			expect(repoPathExists(`${server}${sourcePath}`)).toBe(true);
 		}
 	});
 
@@ -640,9 +641,11 @@ describe("runtime documentation parity", () => {
 			"SECURITY.md",
 			"package.json",
 			...collectRepoFiles(".github"),
-			...collectRepoFiles("config"),
+			...collectRepoFiles("packages/server/config"),
 			...collectRepoFiles("docs"),
-			...collectRepoFiles("lib"),
+			...collectRepoFiles("packages/core/lib"),
+			...collectRepoFiles("packages/server/tools"),
+			...collectRepoFiles("packages/server/scripts"),
 			...collectRepoFiles("scripts"),
 			...collectRepoFiles("skills"),
 			...collectRepoFiles("test"),
@@ -692,7 +695,7 @@ describe("runtime documentation parity", () => {
 		// Docs that pin a version go stale silently at every release. Any
 		// `x.y.z` that looks like this package's own version must match the
 		// version currently in package.json.
-		const { version } = JSON.parse(readRepoFile("package.json")) as { version: string };
+		const { version } = JSON.parse(readRepoFile("packages/server/package.json")) as { version: string };
 		const hits: string[] = [];
 
 		for (const relativePath of collectCurrentDocumentationFiles()) {
@@ -742,7 +745,7 @@ describe("runtime documentation parity", () => {
 	});
 
 	it("keeps auth-method labels and count in docs aligned with AUTH_LABELS", async () => {
-		const { AUTH_LABELS } = await import("../lib/constants.js");
+		const { AUTH_LABELS } = await import("../packages/core/lib/constants.js");
 		const expectedLabels = [
 			AUTH_LABELS.OAUTH,
 			AUTH_LABELS.OAUTH_MANUAL_BROWSER,

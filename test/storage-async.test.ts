@@ -12,7 +12,7 @@ import {
   getStoragePath,
   StorageError,
   type AccountStorageV3,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 
 describe("Storage Module - Async Operations", () => {
   let testDir: string;

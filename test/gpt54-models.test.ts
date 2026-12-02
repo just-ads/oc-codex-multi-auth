@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
-import { getModelFamily } from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig } from "../lib/request/request-transformer.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
+import { getModelFamily } from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
 
 /**
  * Comprehensive test suite for GPT-5.4 model support

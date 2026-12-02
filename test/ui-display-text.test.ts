@@ -12,7 +12,7 @@ import {
 	sanitizeDisplayTextOrUnknown,
 	stripAnsiSequences,
 	truncateToDisplayWidth,
-} from "../lib/ui/display-text.js";
+} from "../packages/core/lib/ui/display-text.js";
 
 describe("displayWidth", () => {
 	it("measures plain ASCII in columns", () => {

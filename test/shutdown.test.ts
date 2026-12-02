@@ -4,11 +4,11 @@ import {
 	unregisterCleanup,
 	runCleanup,
 	getCleanupCount,
-} from "../lib/shutdown.js";
-import { AccountManager } from "../lib/accounts.js";
+} from "../packages/core/lib/shutdown.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,
@@ -171,7 +171,7 @@ describe("Graceful shutdown", () => {
 		 */
 		async function freshShutdown() {
 			vi.resetModules();
-			const mod = await import("../lib/shutdown.js");
+			const mod = await import("../packages/core/lib/shutdown.js");
 			await mod.runCleanup();
 			return mod;
 		}
@@ -379,13 +379,13 @@ describe("Graceful shutdown", () => {
 	describe("AccountManager integration (Phase 1 reliability)", () => {
 		beforeEach(async () => {
 			await runCleanup();
-			const { saveAccounts } = await import("../lib/storage.js");
+			const { saveAccounts } = await import("../packages/core/lib/storage.js");
 			vi.mocked(saveAccounts).mockClear();
 			vi.mocked(saveAccounts).mockResolvedValue();
 		});
 
 		it("shutdown flushes pending AccountManager save before exit", async () => {
-			const { saveAccounts } = await import("../lib/storage.js");
+			const { saveAccounts } = await import("../packages/core/lib/storage.js");
 			const mockSaveAccounts = vi.mocked(saveAccounts);
 			const now = Date.now();
 			const manager = new AccountManager(undefined, {
@@ -409,7 +409,7 @@ describe("Graceful shutdown", () => {
 		});
 
 		it("is a no-op when no debounced save is pending", async () => {
-			const { saveAccounts } = await import("../lib/storage.js");
+			const { saveAccounts } = await import("../packages/core/lib/storage.js");
 			const mockSaveAccounts = vi.mocked(saveAccounts);
 			const now = Date.now();
 			const manager = new AccountManager(undefined, {
@@ -429,7 +429,7 @@ describe("Graceful shutdown", () => {
 		});
 
 		it("disposeShutdownHandler removes the cleanup registration", async () => {
-			const { saveAccounts } = await import("../lib/storage.js");
+			const { saveAccounts } = await import("../packages/core/lib/storage.js");
 			const mockSaveAccounts = vi.mocked(saveAccounts);
 			const now = Date.now();
 			const manager = new AccountManager(undefined, {
@@ -450,7 +450,7 @@ describe("Graceful shutdown", () => {
 		});
 
 		it("survives a flushPendingSave rejection without blocking other cleanup", async () => {
-			const { saveAccounts } = await import("../lib/storage.js");
+			const { saveAccounts } = await import("../packages/core/lib/storage.js");
 			const mockSaveAccounts = vi.mocked(saveAccounts);
 			mockSaveAccounts.mockRejectedValueOnce(new Error("disk full"));
 

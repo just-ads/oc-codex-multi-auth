@@ -6,12 +6,12 @@ format everywhere: `field | env | type | default | bounds | meaning`.
 
 Source of truth:
 
-- `lib/schemas.ts` — `PluginConfigSchema` declares every runtime-config key,
+- `packages/core/lib/schemas.ts` — `PluginConfigSchema` declares every runtime-config key,
   its type, and its bounds.
-- `lib/config.ts` — `DEFAULT_CONFIG` supplies defaults; `get*(config)` getters
+- `packages/core/lib/config.ts` — `DEFAULT_CONFIG` supplies defaults; `get*(config)` getters
   apply the env overrides.
-- `config/opencode-modern.json`, `config/opencode-legacy.json`,
-  `config/minimal-opencode.json` — the catalog templates the installer writes.
+- `packages/server/config/opencode-modern.json`, `packages/server/config/opencode-legacy.json`,
+  `packages/server/config/minimal-opencode.json` — the catalog templates the installer writes.
 
 ## Config surfaces
 
@@ -32,7 +32,7 @@ These are interpreted by OpenCode (and consumed by the plugin via
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `plugin` | string[] | `[]` | `"oc-codex-multi-auth"` registers the OAuth provider and hooks |
+| `plugin` | string[] | `[]` | `"@ads/oc-codex-multi-auth"` registers the V1 OAuth provider and hooks |
 | `model` | string | host-chosen | default model id, e.g. `openai/gpt-6-sol`; installer writes it only when the templates define matching entries (`--full`/`--modern`/`--legacy`) |
 | `provider.openai.options.reasoningEffort` | `none` \| `minimal` \| `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` | `medium` | default reasoning depth; see the effort table in [configuration.md](../configuration.md#reasoning-effort) |
 | `provider.openai.options.reasoningSummary` | `auto` \| `concise` \| `detailed` \| `none` (`off` means `none`; `on` normalizes to `auto`) | `auto` | reasoning summary depth; `none` omits the field |
@@ -79,14 +79,14 @@ logged warning) and keeps the rest of the file.
 | `credentialSnapshots` | `CODEX_AUTH_CREDENTIAL_SNAPSHOTS` | boolean | `true` | — | snapshot the previous account store into `backups/` before a significant write; JSON backend only |
 | `credentialSnapshotsMaxCount` | `CODEX_AUTH_CREDENTIAL_SNAPSHOTS_MAX_COUNT` | integer | `10` | int ≥0 (`0` = keep all) | snapshots kept; env is strict — invalid env values are rejected, not clamped |
 | `autoUpdate` | `CODEX_AUTH_AUTO_UPDATE` | boolean | `true` | — | daily npm check; clear the OpenCode plugin cache on exit when a newer version exists |
-| `parallelProbing` | `CODEX_AUTH_PARALLEL_PROBING` | boolean | `false` | — | probe flag; `lib/parallel-probe.ts` exists but the fetch loop probes sequentially — no runtime consumer today |
+| `parallelProbing` | `CODEX_AUTH_PARALLEL_PROBING` | boolean | `false` | — | probe flag; `packages/core/lib/parallel-probe.ts` exists but the fetch loop probes sequentially — no runtime consumer today |
 | `parallelProbingMaxConcurrency` | `CODEX_AUTH_PARALLEL_PROBING_MAX_CONCURRENCY` | integer | `2` | file: int 1–5; env: int clamped 1–5 | max concurrent probes when enabled |
 
 ### Retries, waits & timeouts
 
 | field | env | type | default | bounds | meaning |
 | --- | --- | --- | --- | --- | --- |
-| `retryProfile` | `CODEX_AUTH_RETRY_PROFILE` | `conservative` \| `balanced` \| `aggressive` | `balanced` | — | per-class retry budgets (`lib/request/retry-budget.ts`) |
+| `retryProfile` | `CODEX_AUTH_RETRY_PROFILE` | `conservative` \| `balanced` \| `aggressive` | `balanced` | — | per-class retry budgets (`packages/core/lib/request/retry-budget.ts`) |
 | `retryBudgetOverrides` | (file only) | object | `{}` | each class int ≥0 | per-class override: `authRefresh`, `network`, `server`, `rateLimitShort`, `rateLimitGlobal`, `emptyResponse` |
 | `retryAllAccountsRateLimited` | `CODEX_AUTH_RETRY_ALL_RATE_LIMITED` | boolean | `true` | — | wait and retry when every account is rate-limited |
 | `retryAllAccountsMaxWaitMs` | `CODEX_AUTH_RETRY_ALL_MAX_WAIT_MS` | number (ms) | `0` | ≥0; **no 24h ceiling** (`0` is a documented unbounded semantic) | cap on all-accounts-limited waits; `0` asks to wait as long as the backend requires — an interactive request caps that at a 10-minute ceiling unless `CODEX_RETRY_ALL_UNBOUNDED=1` |

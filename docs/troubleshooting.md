@@ -39,10 +39,10 @@ Structured errors carry a `code`. The codes the current build emits:
 | `CODEX_STORAGE_TRANSACTION_CONTENTION` | Another process holds the account-store lease; retry shortly |
 | `CODEX_RECOVERY_ERROR`, `CODEX_PROMPT_ERROR`, `CODEX_REQUEST_ERROR` | Recovery, prompt-cache, or request-transform failures |
 
-`CODEX_API_ERROR` and `CODEX_RATE_LIMIT` are declared in `lib/errors.ts` but
+`CODEX_API_ERROR` and `CODEX_RATE_LIMIT` are declared in `packages/core/lib/errors.ts` but
 are **reserved**: no production code path throws them today.
 `CODEX_NETWORK_ERROR` and `CODEX_TIMEOUT` are live — the prompt-catalog
-fetch path throws them (`lib/prompts/codex.ts`, `lib/error-sentinels.ts`).
+fetch path throws them (`packages/core/lib/prompts/codex.ts`, `packages/core/lib/error-sentinels.ts`).
 Other network, HTTP, rate-limit, and timeout failures are handled by the
 retry/rotation pipeline and surface as plain errors (or get absorbed by a
 retry), not as dedicated `CODEX_*` codes.
@@ -52,13 +52,13 @@ retry), not as dedicated `CODEX_*` codes.
 **Plugin does not load / no logs appear.**
 
 1. Confirm `~/.config/opencode/opencode.json` (or `opencode.jsonc` — both are
-   supported) contains `"plugin": ["oc-codex-multi-auth"]`, or your checkout
-   path when developing.
-2. Rerun `npx -y oc-codex-multi-auth@latest` — it refreshes the entry and
+   supported) contains `"plugin": ["@ads/oc-codex-multi-auth"]` on V1, or your
+   checkout's `packages/server` path when developing.
+2. Rerun `npx -y @ads/oc-codex-multi-auth@latest` — it refreshes the entry and
    clears OpenCode's cached plugin copy, then restart OpenCode.
 3. Request logs are written only after the first request and only when
    `ENABLE_PLUGIN_REQUEST_LOGGING=1` is set.
-4. Check the package resolves: `npm view oc-codex-multi-auth version`.
+4. Check the package resolves: `npm view @ads/oc-codex-multi-auth version`.
 
 **Installer refuses to write.**
 

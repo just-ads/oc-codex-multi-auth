@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { getAccountHealth, formatHealthReport } from "../lib/health.js";
-import { clearCircuitBreakers, getCircuitBreaker } from "../lib/circuit-breaker.js";
+import { getAccountHealth, formatHealthReport } from "../packages/core/lib/health.js";
+import { clearCircuitBreakers, getCircuitBreaker } from "../packages/core/lib/circuit-breaker.js";
 
 describe("Health check", () => {
 	beforeEach(() => {

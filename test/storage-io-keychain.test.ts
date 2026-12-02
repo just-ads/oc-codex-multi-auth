@@ -25,24 +25,24 @@ import {
 	saveAccounts,
 	setStoragePathDirect,
 	type AccountStorageV3,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import {
 	listKeychainMigrationMarkers,
 	migrateOnDiskJsonToKeychainBackup,
-} from "../lib/storage/load-save.js";
+} from "../packages/core/lib/storage/load-save.js";
 import {
 	_setBackendForTests,
 	_resetBackendForTests,
 	buildKeychainAccountKey,
 	KEYCHAIN_SERVICE_NAME,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
+} from "../packages/core/lib/storage/keychain.js";
 import {
 	_findMigrationBackupsForTests,
 	createCodexKeychainTool,
-} from "../lib/tools/codex-keychain.js";
-import type { ToolContext } from "../lib/tools/index.js";
-import type { UiRuntimeOptions } from "../lib/ui/runtime.js";
+} from "../packages/server/tools/codex-keychain.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { UiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
 
 interface MockBackend extends KeychainBackend {
 	store: Map<string, string>;

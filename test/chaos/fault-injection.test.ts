@@ -3,14 +3,14 @@ import * as fc from "fast-check";
 import {
 	CircuitBreaker,
 	CircuitOpenError,
-} from "../../lib/circuit-breaker.js";
-import { convertSseToJson, ensureContentType } from "../../lib/request/response-handler.js";
+} from "../../packages/core/lib/circuit-breaker.js";
+import { convertSseToJson, ensureContentType } from "../../packages/core/lib/request/response-handler.js";
 import {
 	isEntitlementError,
 	shouldRefreshToken,
 	extractRequestUrl,
 	rewriteUrlForCodex,
-} from "../../lib/request/fetch-helpers.js";
+} from "../../packages/core/lib/request/fetch-helpers.js";
 import type { Auth } from "@opencode-ai/sdk";
 
 describe("CircuitBreaker - State Machine Properties", () => {

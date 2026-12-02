@@ -1,20 +1,20 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, afterEach } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
 import {
 	extractCatalogInstructions,
 	getModelFamily,
 	MODEL_FAMILIES,
-} from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig } from "../lib/request/request-transformer.js";
+} from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
 import {
 	DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN,
 	pickFallbackChainTarget,
 	resolveUnsupportedCodexFallbackModel,
-} from "../lib/request/fetch-helpers.js";
-import { usesResponsesLite } from "../lib/request/helpers/responses-lite.js";
-import { MAX_QUOTA_FALLBACK_SWITCHES } from "../lib/constants.js";
-import { resolveClientIdentity } from "../lib/request/helpers/client-identity.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
+import { usesResponsesLite } from "../packages/core/lib/request/helpers/responses-lite.js";
+import { MAX_QUOTA_FALLBACK_SWITCHES } from "../packages/core/lib/constants.js";
+import { resolveClientIdentity } from "../packages/core/lib/request/helpers/client-identity.js";
 
 /**
  * GPT-6 Sol and Luna, added to the Codex catalog on 2026-09-22
@@ -219,13 +219,13 @@ describe("GPT-6 Sol and Luna Model Support", () => {
 			(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models;
 
 		it("ships both tiers in the modern template with catalog-matching variants", () => {
-			const models = read("config/opencode-modern.json");
+			const models = read("packages/server/config/opencode-modern.json");
 			expect(Object.keys(models[SOL]?.variants ?? {})).toEqual([...SOL_EFFORTS]);
 			expect(Object.keys(models[LUNA]?.variants ?? {})).toEqual([...LUNA_EFFORTS]);
 		});
 
 		it("ships one legacy selector per catalog effort", () => {
-			const ids = Object.keys(read("config/opencode-legacy.json"));
+			const ids = Object.keys(read("packages/server/config/opencode-legacy.json"));
 			expect(ids.filter((id) => id.startsWith(`${SOL}-`))).toEqual(
 				SOL_EFFORTS.map((effort) => `${SOL}-${effort}`),
 			);
@@ -258,7 +258,7 @@ describe("retired models", () => {
 		!id.startsWith("gpt-5.4-pro");
 
 	it("ships no retired id in either template", () => {
-		for (const path of ["config/opencode-modern.json", "config/opencode-legacy.json"]) {
+		for (const path of ["packages/server/config/opencode-modern.json", "packages/server/config/opencode-legacy.json"]) {
 			const ids = Object.keys(
 				(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models,
 			);

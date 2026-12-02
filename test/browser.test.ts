@@ -16,8 +16,8 @@ vi.mock('node:fs', () => ({
 	existsSync: vi.fn(),
 }));
 
-import { getBrowserOpener, openBrowserUrl } from '../lib/auth/browser.js';
-import { PLATFORM_OPENERS } from '../lib/constants.js';
+import { getBrowserOpener, openBrowserUrl } from '../packages/core/lib/auth/browser.js';
+import { PLATFORM_OPENERS } from '../packages/core/lib/constants.js';
 
 const mockedSpawn = vi.mocked(spawn);
 const mockedExistsSync = vi.mocked(fs.existsSync);

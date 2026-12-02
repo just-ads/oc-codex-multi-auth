@@ -4,9 +4,9 @@
  */
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest";
 import http from "node:http";
-import { startLocalOAuthServer } from "../lib/auth/server.js";
-import { REDIRECT_URI } from "../lib/auth/auth.js";
-import { startLoopbackFlow } from "../lib/auth/loopback-flow.js";
+import { startLocalOAuthServer } from "../packages/core/lib/auth/server.js";
+import { REDIRECT_URI } from "../packages/core/lib/auth/auth.js";
+import { startLoopbackFlow } from "../packages/core/lib/auth/loopback-flow.js";
 import { acquireOAuthPortLock } from "./helpers/oauth-port-lock.js";
 
 describe("OAuth Server Integration", () => {

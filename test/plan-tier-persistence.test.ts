@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { AccountManager } from "../lib/accounts.js";
-import { persistAccountPool, type TokenSuccessWithAccount } from "../lib/auth/login-runner.js";
-import { JWT_CLAIM_PATH } from "../lib/constants.js";
-import { loadAccounts, setStoragePathDirect } from "../lib/storage.js";
-import { loadFlaggedAccounts, saveFlaggedAccounts } from "../lib/storage/flagged.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { persistAccountPool, type TokenSuccessWithAccount } from "../packages/core/lib/auth/login-runner.js";
+import { JWT_CLAIM_PATH } from "../packages/core/lib/constants.js";
+import { loadAccounts, setStoragePathDirect } from "../packages/core/lib/storage.js";
+import { loadFlaggedAccounts, saveFlaggedAccounts } from "../packages/core/lib/storage/flagged.js";
 
 function makeToken(payload: Record<string, unknown>): string {
 	const encode = (value: unknown) =>
@@ -140,7 +140,7 @@ describe("account label on re-login", () => {
 		// Simulate a pool written by an older version, whose label named an
 		// API-platform organization rather than the ChatGPT subscription.
 		seeded!.accounts[0]!.accountLabel = "DreamHost API (role:owner) [id:c487c4]";
-		const { saveAccounts } = await import("../lib/storage.js");
+		const { saveAccounts } = await import("../packages/core/lib/storage.js");
 		await saveAccounts(seeded!);
 
 		await persistAccountPool([loginResult(account)], false);
@@ -154,7 +154,7 @@ describe("account label on re-login", () => {
 		await persistAccountPool([loginResult(account)], true);
 		const seeded = await loadAccounts();
 		seeded!.accounts[0]!.accountLabel = "My work account";
-		const { saveAccounts } = await import("../lib/storage.js");
+		const { saveAccounts } = await import("../packages/core/lib/storage.js");
 		await saveAccounts(seeded!);
 
 		await persistAccountPool([loginResult(account)], false);

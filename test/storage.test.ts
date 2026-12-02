@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { toAccountIdentityKeys } from "../lib/storage/identity.js";
+import { toAccountIdentityKeys } from "../packages/core/lib/storage/identity.js";
 import { promises as fs, existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -25,12 +25,12 @@ import {
   withAccountStorageTransaction,
   withFlaggedAccountStorageTransaction,
   type AccountStorageV3,
-} from "../lib/storage.js";
-import { ACCOUNTS_FILE_NAME, LEGACY_ACCOUNTS_FILE_NAME } from "../lib/constants.js";
-import { AccountManager, formatWaitTime } from "../lib/accounts.js";
-import { resetTrackers } from "../lib/rotation.js";
-import { MAX_QUOTA_RESET_HORIZON_MS } from "../lib/quota-windows.js";
-import type { ModelFamily } from "../lib/prompts/codex.js";
+} from "../packages/core/lib/storage.js";
+import { ACCOUNTS_FILE_NAME, LEGACY_ACCOUNTS_FILE_NAME } from "../packages/core/lib/constants.js";
+import { AccountManager, formatWaitTime } from "../packages/core/lib/accounts.js";
+import { resetTrackers } from "../packages/core/lib/rotation.js";
+import { MAX_QUOTA_RESET_HORIZON_MS } from "../packages/core/lib/quota-windows.js";
+import type { ModelFamily } from "../packages/core/lib/prompts/codex.js";
 
 describe("storage", () => {
   describe("getWorkspaceIdentityKey", () => {

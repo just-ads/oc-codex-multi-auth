@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { promises as fs, existsSync } from "node:fs";
+import { promises as fs, existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -19,15 +19,15 @@ import {
 	getStoragePath,
 	StorageError,
 	type AccountStorageV3,
-} from "../lib/storage.js";
-import { getFlaggedAccountsPath } from "../lib/storage/flagged.js";
-import { getProjectGlobalConfigDir } from "../lib/storage/paths.js";
+} from "../packages/core/lib/storage.js";
+import { getFlaggedAccountsPath } from "../packages/core/lib/storage/flagged.js";
+import { getProjectGlobalConfigDir } from "../packages/core/lib/storage/paths.js";
 import {
 	LEGACY_ACCOUNTS_FILE_NAME,
 	LEGACY_FLAGGED_ACCOUNTS_FILE_NAME,
 	ACCOUNTS_FILE_NAME,
-} from "../lib/constants.js";
-import { UNKNOWN_V2_FORMAT_CODE } from "../lib/storage/migrations.js";
+} from "../packages/core/lib/constants.js";
+import { UNKNOWN_V2_FORMAT_CODE } from "../packages/core/lib/storage/migrations.js";
 
 function storageJson(accountId: string): string {
 	return JSON.stringify({
@@ -92,7 +92,8 @@ describe("storage I/O: legacy migration loudness", () => {
 
 	it("throws a typed error and keeps an unreadable legacy project file", async () => {
 		setStoragePath(projectDir);
-		const legacyPath = join(projectDir, ".opencode", LEGACY_ACCOUNTS_FILE_NAME);
+		// Storage resolves the project root even when the temp directory is symlinked.
+		const legacyPath = join(realpathSync(projectDir), ".opencode", LEGACY_ACCOUNTS_FILE_NAME);
 		await fs.mkdir(join(projectDir, ".opencode"), { recursive: true });
 		await fs.writeFile(legacyPath, storageJson("legacy-account"), "utf-8");
 

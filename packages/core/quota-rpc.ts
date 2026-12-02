@@ -1,0 +1,36 @@
+import { Rpc } from "@opencode/plugin/rpc";
+import { z } from "zod";
+
+const quotaWindow = z.object({ remainingPercent: z.number().nullable(), resetAt: z.number().nullable() });
+const accountSelection = z.object({ index: z.number().int().positive(), target: z.string().min(1) });
+
+export const CodexQuotaRpc = Rpc.define({
+	id: "oc-codex-multi-auth-desktop",
+	methods: {
+		quota: {
+			input: z.object({ refresh: z.boolean().optional(), automatic: z.boolean().optional(), subscriptions: z.boolean().optional() }),
+			output: z.object({
+				accounts: z.array(z.object({
+					index: z.number().int(), active: z.boolean(), enabled: z.boolean(), accountTarget: z.string().nullable(),
+					isDelinquent: z.boolean().nullable(), subscriptionEndAt: z.number().nullable(), gracePeriodEndAt: z.number().nullable(),
+					planType: z.string().nullable(), resetCredits: z.number().int().nonnegative().nullable(), resetTarget: z.string().nullable(),
+					fiveHour: quotaWindow, weekly: quotaWindow, updatedAt: z.number().nullable(),
+				})),
+				stale: z.boolean(),
+			}),
+		},
+		updateAccount: {
+			input: z.discriminatedUnion("action", [
+				accountSelection.extend({ action: z.literal("remove"), confirm: z.literal(true) }),
+				accountSelection.extend({ action: z.literal("disable") }),
+				accountSelection.extend({ action: z.literal("enable") }),
+			]),
+			output: z.object({ outcome: z.enum(["updated", "stale", "failed"]) }),
+		},
+		redeemResetCredit: {
+			input: z.object({ index: z.number().int().positive(), target: z.string().min(1), confirm: z.literal(true) }),
+			output: z.object({ outcome: z.enum(["redeemed", "unavailable", "failed", "uncertain"]) }),
+		},
+	},
+	events: {},
+});

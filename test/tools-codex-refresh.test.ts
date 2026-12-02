@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexRefreshTool } from "../lib/tools/codex-refresh.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexRefreshTool } from "../packages/server/tools/codex-refresh.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 	// The coordinator derives the refresh-lease path from the storage path.
@@ -15,7 +15,7 @@ vi.mock("../lib/storage.js", () => ({
 // The refresh lease is a real cross-process lockfile. These tests mock storage
 // entirely, so there is no file to lock; run the callback with an always-valid
 // lease.
-vi.mock("../lib/storage/transaction-lock.js", () => ({
+vi.mock("../packages/core/lib/storage/transaction-lock.js", () => ({
 	withRefreshLease: vi.fn(
 		async (
 			_path: string,
@@ -24,7 +24,7 @@ vi.mock("../lib/storage/transaction-lock.js", () => ({
 	),
 }));
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(async () => ({
 		type: "success",
 		access: "new-access",
@@ -33,12 +33,12 @@ vi.mock("../lib/refresh-queue.js", () => ({
 	})),
 }));
 
-vi.mock("../lib/accounts.js", () => ({
+vi.mock("../packages/core/lib/accounts.js", () => ({
 	AccountManager: { loadFromDisk: vi.fn(async () => ({})) },
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 
 /**
  * Faithful stand-in for the `formatCommandAccountLabel` closure defined in

@@ -1,21 +1,21 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
-import { getModelFamily, MODEL_FAMILIES } from "../lib/prompts/codex.js";
-import { getReasoningConfig, normalizeModel } from "../lib/request/request-transformer.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
+import { getModelFamily, MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
+import { getReasoningConfig, normalizeModel } from "../packages/core/lib/request/request-transformer.js";
 import {
 	DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN,
 	createCodexHeaders,
 	resolveUnsupportedCodexFallbackModel,
 	transformRequestForCodex,
-} from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
 import {
 	RESPONSES_LITE_HEADER,
 	RESPONSES_LITE_HEADER_VALUE,
 	usesResponsesLite,
-} from "../lib/request/helpers/responses-lite.js";
-import { getCodexCatalogEntry } from "../lib/request/helpers/codex-catalog.js";
-import { OPENAI_HEADERS } from "../lib/constants.js";
+} from "../packages/core/lib/request/helpers/responses-lite.js";
+import { getCodexCatalogEntry } from "../packages/core/lib/request/helpers/codex-catalog.js";
+import { OPENAI_HEADERS } from "../packages/core/lib/constants.js";
 
 const ASTRA = "gpt-6.2-astra";
 const SOL = "gpt-6.2-sol";
@@ -186,10 +186,10 @@ describe("GPT-6.2 Astra and Sol model support", () => {
 	});
 
 	it("ships all six client-side effort variants in both config templates", () => {
-		const modern = JSON.parse(readFileSync("config/opencode-modern.json", "utf8")) as {
+		const modern = JSON.parse(readFileSync("packages/server/config/opencode-modern.json", "utf8")) as {
 			provider: { openai: { models: Record<string, { variants?: Record<string, unknown> }> } };
 		};
-		const legacy = JSON.parse(readFileSync("config/opencode-legacy.json", "utf8")) as {
+		const legacy = JSON.parse(readFileSync("packages/server/config/opencode-legacy.json", "utf8")) as {
 			provider: { openai: { models: Record<string, unknown> } };
 		};
 		for (const model of [ASTRA, SOL]) {

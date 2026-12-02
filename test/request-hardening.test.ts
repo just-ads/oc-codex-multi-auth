@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-vi.mock("../lib/prompts/codex.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/prompts/codex.js")>();
+vi.mock("../packages/core/lib/prompts/codex.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/prompts/codex.js")>();
 	return {
 		...actual,
 		getCodexInstructions: vi.fn(async () => "test-instructions"),
@@ -11,16 +11,16 @@ vi.mock("../lib/prompts/codex.js", async (importOriginal) => {
 import {
 	handleErrorResponse,
 	shouldRefreshToken,
-} from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
 import {
 	convertSseToJson,
 	isEmptyResponse,
 	readBoundedResponseText,
-} from "../lib/request/response-handler.js";
-import { handleContextOverflow } from "../lib/context-overflow.js";
-import { warmAccountWindow } from "../lib/accounts/warm-request.js";
-import { MAX_QUOTA_RESET_HORIZON_MS } from "../lib/quota-windows.js";
-import type { Auth } from "../lib/types.js";
+} from "../packages/core/lib/request/response-handler.js";
+import { handleContextOverflow } from "../packages/core/lib/context-overflow.js";
+import { warmAccountWindow } from "../packages/core/lib/accounts/warm-request.js";
+import { MAX_QUOTA_RESET_HORIZON_MS } from "../packages/core/lib/quota-windows.js";
+import type { Auth } from "../packages/core/lib/types.js";
 
 const encoder = new TextEncoder();
 
@@ -338,12 +338,19 @@ describe("convertSseToJson terminal-event and verdict hardening", () => {
 	});
 
 	it("converts an unserializable terminal object into a deterministic 502", async () => {
-		// JSON.parse is iterative and accepts this depth; recursive stringify
-		// throws RangeError — which used to escape as a transient stream error
-		// and churn account rotation.
-		const depth = 200_000;
-		const deepResponse = '{"a":'.repeat(depth) + "1" + "}".repeat(depth);
-		const sse = `data: {"type":"response.completed","response":${deepResponse}}\n\n`;
+		const sse = 'data: {"type":"response.completed","response":{"id":"terminal"}}\n\n';
+		const stringify = JSON.stringify;
+		// Inject the failure only for the terminal object; native nesting limits vary.
+		vi.spyOn(JSON, "stringify").mockImplementation((...args) => {
+			const value: unknown = args[0];
+			if (
+				typeof value === "object" && value !== null &&
+				"id" in value && value.id === "terminal"
+			) {
+				throw new RangeError("Terminal serialization failed");
+			}
+			return stringify(...args);
+		});
 		const result = await convertSseToJson(new Response(sse), new Headers());
 		expect(result.status).toBe(502);
 		const body = (await result.json()) as ErrorPayloadView;

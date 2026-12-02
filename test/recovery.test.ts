@@ -6,9 +6,9 @@ import {
   getRecoverySuccessToast,
   getRecoveryFailureToast,
   createSessionRecoveryHook,
-} from "../lib/recovery";
+} from "../packages/core/lib/recovery";
 
-vi.mock("../lib/recovery/storage.js", () => ({
+vi.mock("../packages/core/lib/recovery/storage.js", () => ({
   readParts: vi.fn(() => []),
   findMessagesWithThinkingBlocks: vi.fn(() => []),
   findMessagesWithOrphanThinking: vi.fn(() => []),
@@ -24,7 +24,7 @@ import {
   findMessageByIndexNeedingThinking,
   prependThinkingPart,
   stripThinkingParts,
-} from "../lib/recovery/storage.js";
+} from "../packages/core/lib/recovery/storage.js";
 
 const mockedReadParts = vi.mocked(readParts);
 const mockedFindMessagesWithThinkingBlocks = vi.mocked(findMessagesWithThinkingBlocks);

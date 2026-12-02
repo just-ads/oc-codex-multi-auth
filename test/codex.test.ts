@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getModelFamily } from "../lib/prompts/codex.js";
+import { getModelFamily } from "../packages/core/lib/prompts/codex.js";
 
 	describe("Codex Module", () => {
 		describe("getModelFamily", () => {
@@ -172,7 +172,7 @@ import { getModelFamily } from "../lib/prompts/codex.js";
 	});
 });
 
-import { __clearCacheForTesting } from "../lib/prompts/codex.js";
+import { __clearCacheForTesting } from "../packages/core/lib/prompts/codex.js";
 
 describe("Codex Cache", () => {
 	it("should clear prompt cache without error", () => {

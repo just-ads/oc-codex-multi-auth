@@ -17,10 +17,10 @@ import {
 	writeSessionQuotaEntry,
 	TUI_QUOTA_CACHE_VERSION,
 	TUI_QUOTA_SNAPSHOT_FRESH_MS,
-} from "../lib/tui-quota-cache.js";
-import { formatQuotaDetailsText, type CompactQuotaStatus } from "../lib/tui-status.js";
-import { getQuotaExhaustedResetAtMs, MAX_QUOTA_RESET_HORIZON_MS } from "../lib/quota-windows.js";
-import { withStorageLock } from "../lib/storage/state.js";
+} from "../packages/core/lib/tui-quota-cache.js";
+import { formatQuotaDetailsText, type CompactQuotaStatus } from "../packages/core/lib/tui-status.js";
+import { getQuotaExhaustedResetAtMs, MAX_QUOTA_RESET_HORIZON_MS } from "../packages/core/lib/quota-windows.js";
+import { withStorageLock } from "../packages/core/lib/storage/state.js";
 
 describe("TUI quota cache", () => {
 	it("bounds session files and preserves concurrent sessions without credentials", async () => {

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
 	CodexCliAccountsSchema,
 	CodexCliAccountEntrySchema,
-} from "../lib/schemas.js";
+} from "../packages/core/lib/schemas.js";
 
 /**
  * Audit top-20 #11: Codex CLI accounts file is a cross-process input written

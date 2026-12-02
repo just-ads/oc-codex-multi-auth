@@ -14,11 +14,11 @@
 
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 
-import { AccountManager } from "../../lib/accounts.js";
-import type { AccountStorageV3 } from "../../lib/storage.js";
-import type { ModelFamily } from "../../lib/prompts/codex.js";
-import { resetTrackers, getTokenTracker, DEFAULT_TOKEN_BUCKET_CONFIG } from "../../lib/rotation.js";
-import type { RotationStrategy } from "../../lib/config.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import type { AccountStorageV3 } from "../../packages/core/lib/storage.js";
+import type { ModelFamily } from "../../packages/core/lib/prompts/codex.js";
+import { resetTrackers, getTokenTracker, DEFAULT_TOKEN_BUCKET_CONFIG } from "../../packages/core/lib/rotation.js";
+import type { RotationStrategy } from "../../packages/core/lib/config.js";
 
 const FAMILY: ModelFamily = "codex";
 const MODEL = "gpt-5.1";

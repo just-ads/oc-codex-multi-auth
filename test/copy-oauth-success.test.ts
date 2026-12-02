@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 
 describe("copy-oauth-success script", () => {
 	it("exports copyOAuthSuccessHtml() for reuse/testing", async () => {
-		const mod = await import("../scripts/copy-oauth-success.js");
+		const mod = await import("../packages/core/copy-oauth-success.js");
 		expect(typeof mod.copyOAuthSuccessHtml).toBe("function");
 	});
 
 	it("copies oauth-success.html to the requested destination", async () => {
-		const mod = await import("../scripts/copy-oauth-success.js");
+		const mod = await import("../packages/core/copy-oauth-success.js");
 
 		const root = await mkdtemp(join(tmpdir(), "opencode-oauth-success-"));
 		const dest = join(root, "dist", "lib", "oauth-success.html");

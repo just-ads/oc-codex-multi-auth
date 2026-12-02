@@ -79,20 +79,20 @@ vi.mock('node:http', () => {
 	return { default: defaultExport };
 });
 
-vi.mock('../lib/oauth-success.js', () => ({
+vi.mock('../packages/core/lib/oauth-success.js', () => ({
 	renderOAuthSuccessHtml: () => '<html>Success</html>',
 	renderOAuthErrorHtml: (_nonce: string, heading: string, detail: string) =>
 		`<html>Error:${heading}:${detail}</html>`,
 }));
 
-vi.mock('../lib/logger.js', () => ({
+vi.mock('../packages/core/lib/logger.js', () => ({
 	logError: vi.fn(),
 	logWarn: vi.fn(),
 }));
 
 import http from 'node:http';
-import { startLocalOAuthServer } from '../lib/auth/server.js';
-import { logError, logWarn } from '../lib/logger.js';
+import { startLocalOAuthServer } from '../packages/core/lib/auth/server.js';
+import { logError, logWarn } from '../packages/core/lib/logger.js';
 
 type MockHttp = typeof http & {
 	__mockServers: MockOAuthServer[];

@@ -17,8 +17,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-import { AccountManager } from "../lib/accounts.js";
-import { setStoragePathDirect, type AccountStorageV3 } from "../lib/storage.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { setStoragePathDirect, type AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 /** Longer than the 500ms debounce, short enough to keep the suite fast. */
 const PAST_DEBOUNCE_MS = 900;

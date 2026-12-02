@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCodexAccountsTool } from "../lib/tools/codex-accounts.js";
-import { loadAccounts } from "../lib/storage.js";
-import type { ToolContext } from "../lib/tools/index.js";
+import { createCodexAccountsTool } from "../packages/server/tools/codex-accounts.js";
+import { loadAccounts } from "../packages/core/lib/storage.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
 
-vi.mock("../lib/storage.js", async (original) => ({
-	...await original<typeof import("../lib/storage.js")>(), loadAccounts: vi.fn(),
+vi.mock("../packages/core/lib/storage.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/storage.js")>(), loadAccounts: vi.fn(),
 }));
 
 const tool = createCodexAccountsTool({} as ToolContext);

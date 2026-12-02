@@ -9,8 +9,8 @@
  */
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { AccountManager } from "../../lib/accounts.js";
-import type { OAuthAuthDetails } from "../../lib/types.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import type { OAuthAuthDetails } from "../../packages/core/lib/types.js";
 
 interface Seed {
   // groupOf[i] = which shared-refresh-token group account i belongs to.

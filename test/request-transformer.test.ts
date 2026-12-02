@@ -11,10 +11,10 @@ import {
     addCodexBridgeMessage,
     upsertBackendModelIdentityMessage,
     transformRequestBody,
-} from '../lib/request/request-transformer.js';
-import { TOOL_REMAP_MESSAGE } from '../lib/prompts/codex.js';
-import { CODEX_OPENCODE_BRIDGE } from '../lib/prompts/codex-opencode-bridge.js';
-import type { RequestBody, UserConfig, InputItem } from '../lib/types.js';
+} from '../packages/core/lib/request/request-transformer.js';
+import { TOOL_REMAP_MESSAGE } from '../packages/core/lib/prompts/codex.js';
+import { CODEX_OPENCODE_BRIDGE } from '../packages/core/lib/prompts/codex-opencode-bridge.js';
+import type { RequestBody, UserConfig, InputItem } from '../packages/core/lib/types.js';
 
 describe('Request Transformer Module', () => {
 	describe('normalizeModel', () => {

@@ -7,7 +7,7 @@ import {
 	exponentialBackoff,
 	DEFAULT_TOKEN_BUCKET_CONFIG,
 	type AccountWithMetrics,
-} from "../lib/rotation.js";
+} from "../packages/core/lib/rotation.js";
 
 const T0 = new Date("2026-02-01T12:00:00Z").getTime();
 

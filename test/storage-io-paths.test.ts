@@ -21,7 +21,7 @@ import {
 	findProjectRoot,
 	getProjectStorageKey,
 	isProjectDirectory,
-} from "../lib/storage/paths.js";
+} from "../packages/core/lib/storage/paths.js";
 
 describe("storage I/O: path canonicalization + home guard", () => {
 	let workDir: string;

@@ -14,18 +14,18 @@ vi.mock("@ai-sdk/openai", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@ai-sdk/openai")>();
 	return { ...actual, createOpenAI: vi.fn(actual.createOpenAI) };
 });
-vi.mock("../lib/auth/browser.js", () => ({ openBrowserUrl: mocks.openBrowser }));
-vi.mock("../lib/storage.js", () => ({ loadAccounts: mocks.loadAccounts }));
-vi.mock("../lib/storage/coordinated-refresh.js", () => ({ coordinatePersistedRefresh: mocks.refresh }));
-vi.mock("../lib/opencode-v2-status.js", () => ({ readV2Status: vi.fn() }));
-vi.mock("../lib/logger.js", async (importOriginal) => ({
-	...(await importOriginal<typeof import("../lib/logger.js")>()),
+vi.mock("../packages/core/lib/auth/browser.js", () => ({ openBrowserUrl: mocks.openBrowser }));
+vi.mock("../packages/core/lib/storage.js", () => ({ loadAccounts: mocks.loadAccounts }));
+vi.mock("../packages/core/lib/storage/coordinated-refresh.js", () => ({ coordinatePersistedRefresh: mocks.refresh }));
+vi.mock("../packages/core/lib/opencode-v2-status.js", () => ({ readV2Status: vi.fn() }));
+vi.mock("../packages/core/lib/logger.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../packages/core/lib/logger.js")>()),
 	logWarn: mocks.logWarn,
 }));
-import { createV2Fetch, missingV2SdkSurface, promptCacheKeyFromHeaders, setupV2 } from "../lib/opencode-v2.js";
-import { createCodexHeaders, transformRequestForCodex } from "../lib/request/fetch-helpers.js";
-import { createStorageScope, getStoragePath, setStoragePathDirect, subscribeToStoragePathChanges } from "../lib/storage/state.js";
-import { OAUTH_CALLBACK_PORT } from "../lib/oauth-constants.js";
+import { createV2Core, createV2Fetch, missingV2SdkSurface, promptCacheKeyFromHeaders, registerV2Tools } from "../packages/core/lib/opencode-v2.js";
+import { createCodexHeaders, transformRequestForCodex } from "../packages/core/lib/request/fetch-helpers.js";
+import { createStorageScope, getStoragePath, setStoragePathDirect, subscribeToStoragePathChanges } from "../packages/core/lib/storage/state.js";
+import { OAUTH_CALLBACK_PORT } from "../packages/core/lib/oauth-constants.js";
 
 function host() {
 	const methods: IntegrationOAuthMethodRegistration[] = [];
@@ -70,6 +70,17 @@ function host() {
 	return { context: context as unknown as Plugin.Context, methods, tools, hooks, model, provider, registrations };
 }
 
+async function bindCore(context: Plugin.Context) {
+	const core = await createV2Core(context.location.directory, mocks.runtime);
+	try {
+		const unbind = await core.bind(context);
+		return async () => { try { await unbind(); } finally { await core.dispose(); } };
+	} catch (error) {
+		await core.dispose();
+		throw error;
+	}
+}
+
 describe("V2 compatibility adapter", () => {
 	const event = vi.fn();
 	const callback = vi.fn();
@@ -86,34 +97,33 @@ describe("V2 compatibility adapter", () => {
 			{ type: "oauth", label: "Interactive setup", authorize: mocks.interactive },
 			{ type: "oauth", label: "Codex OAuth (Open URL Manually)", authorize: async () => ({ url: "https://example.com", instructions: "Sign in", method: "auto", callback }) },
 			{ type: "oauth", label: "Manual", authorize: async () => ({ url: "https://example.com", instructions: "Paste code", method: "code", callback }) },
-		] }, tool: {
-			"codex-test": { description: "Example", args: { value: z.number().default(2) }, execute: async (input: { value: number }) => String(input.value) },
-			"codex-meta": { description: "Meta", args: {}, execute: async () => ({ output: "done", metadata: { source: "test" } }) },
-		} });
+		] } });
 	});
 	afterEach(() => vi.restoreAllMocks());
 
 	// The surface probe warn-logs once per process, so this case has to be the
-	// first setupV2 call in the file — the module-level flag is consumed by it.
+	// first Core bind in the file — the module-level flag is consumed by it.
 	it("warn-logs once when the connected SDK surface misses expected members", async () => {
 		const h = host();
 		const context = { ...h.context, rpc: undefined } as unknown as Plugin.Context;
 		// The probe warns first; setup still fails later when the missing member is called.
-		await expect(setupV2(context, mocks.runtime)).rejects.toThrow();
+		await expect(bindCore(context)).rejects.toThrow(TypeError);
 		expect(mocks.logWarn).toHaveBeenCalledTimes(1);
 		expect(mocks.logWarn.mock.calls[0]?.[0]).toContain("@opencode/plugin");
 		expect(mocks.logWarn.mock.calls[0]?.[1]).toMatchObject({ missing: "rpc.register" });
 		const second = host();
-		const broken = { ...second.context, tool: undefined } as unknown as Plugin.Context;
-		await expect(setupV2(broken, mocks.runtime)).rejects.toThrow();
+		const broken = { ...second.context, model: undefined } as unknown as Plugin.Context;
+		await expect(bindCore(broken)).rejects.toThrow(TypeError);
 		expect(mocks.logWarn).toHaveBeenCalledTimes(1);
 	});
 
-	it("names the SDK members the adapter expects but the host lacks", () => {
+	it("probes the Core binding surface, not the Server tool extension", () => {
 		const h = host();
 		expect(missingV2SdkSurface(h.context)).toEqual([]);
-		const withoutTool = { ...h.context, tool: { transform: "nope" } } as unknown as Plugin.Context;
-		expect(missingV2SdkSurface(withoutTool)).toEqual(["tool.transform"]);
+		const withoutTool = { ...h.context, tool: undefined, location: { directory: h.context.location.directory } } as unknown as Plugin.Context;
+		expect(missingV2SdkSurface(withoutTool)).toEqual([]);
+		const withoutReload = { ...h.context, provider: { ...h.context.provider, reload: "nope" } } as unknown as Plugin.Context;
+		expect(missingV2SdkSurface(withoutReload)).toEqual(["provider.reload"]);
 		const withoutNested = { ...h.context, integration: { ...h.context.integration, connection: {} } } as unknown as Plugin.Context;
 		expect(missingV2SdkSurface(withoutNested)).toEqual([
 			"integration.connection.active",
@@ -142,7 +152,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("uses a distinct provider package so V2 cannot rewrite the transport to native OpenAI", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		expect(h.model.package).toMatch(/^aisdk:file:.*opencode-v2-provider\.(ts|js)$/);
 		expect(h.provider.package).not.toBe(h.model.package);
 		const sdkEvent: AISDKHooks["sdk"] = { model: h.model, package: h.model.package, options: {} };
@@ -157,7 +167,7 @@ describe("V2 compatibility adapter", () => {
 	it("reroutes mixed-case unknown GPT chat selectors through the shared runtime", async () => {
 		const h = host();
 		h.model.modelID = Model.ID.make("Gpt-6.3-Unreleased-high");
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		expect(h.model.package).toMatch(/^aisdk:file:.*opencode-v2-provider\.(ts|js)$/);
 		await cleanup();
 	});
@@ -166,7 +176,7 @@ describe("V2 compatibility adapter", () => {
 		mocks.loadAccounts.mockResolvedValue(null);
 		const h = host();
 		const original = h.provider.package;
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		expect(h.provider.package).toBe(original);
 		await h.hooks.get("sdk")?.({ model: h.model, package: original, options: {} });
 		expect(loader).not.toHaveBeenCalled();
@@ -175,7 +185,7 @@ describe("V2 compatibility adapter", () => {
 
 	it.each(["doGenerate", "doStream"] as const)("preserves multi-turn history before %s serialization", async (method) => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const captured: Record<string, unknown>[] = [];
 		const stop = new Error("captured request");
 		const sdk = createOpenAI({
@@ -222,7 +232,7 @@ describe("V2 compatibility adapter", () => {
 
 	it.each(["doGenerate", "doStream"] as const)("derives prompt_cache_key from the session affinity headers before %s (#296)", async (method) => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const captured: Record<string, unknown>[] = [];
 		const stop = new Error("captured request");
 		const sdk = createOpenAI({
@@ -263,7 +273,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("falls back to provider-configured session affinity headers when the call carries none", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const configured = `ses_${"c3".repeat(32)}`;
 		const sdkEvent: AISDKHooks["sdk"] = {
 			model: h.model,
@@ -311,7 +321,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("pins prompt_cache_key, session_id and conversation_id to the session for a tool call and its continuation", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const wire: Array<{ init: RequestInit | undefined }> = [];
 		const stop = new Error("captured request");
 		const sdk = createOpenAI({
@@ -362,7 +372,7 @@ describe("V2 compatibility adapter", () => {
 
 	it.each(["doGenerate", "doStream"] as const)("emits strict:false for function tools that omit it so optional args stay optional (%s)", async (method) => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const captured: Record<string, unknown>[] = [];
 		const stop = new Error("captured request");
 		const sdk = createOpenAI({
@@ -426,7 +436,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("adapts automatic and pasted-code OAuth without invoking terminal-interactive setup", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		expect(h.methods.map((method) => method.method.label)).toEqual([
 			"Codex OAuth (Add account — ChatGPT Plus/Pro)", "Codex OAuth (Open URL Manually)", "Manual",
 		]);
@@ -460,7 +470,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("pins host refresh to the original seat after the pool rotates its token", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const access = `header.${Buffer.from(JSON.stringify({
 			"https://api.openai.com/auth": { chatgpt_account_id: "workspace", chatgpt_account_user_id: "member-b" },
 		})).toString("base64url")}.signature`;
@@ -479,7 +489,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("chooses the access-token seat when several accounts share a refresh token", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const access = `header.${Buffer.from(JSON.stringify({
 			"https://api.openai.com/auth": { chatgpt_account_id: "workspace", chatgpt_account_user_id: "member-b" },
 		})).toString("base64url")}.signature`;
@@ -501,7 +511,10 @@ describe("V2 compatibility adapter", () => {
 
 	it("registers every runtime tool and retains validation, defaults, and metadata", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const registration = await registerV2Tools(h.context, createStorageScope(), {
+			"codex-test": { description: "Example", args: { value: z.number().default(2) }, execute: async (input) => String(input.value) },
+			"codex-meta": { description: "Meta", args: {}, execute: async () => ({ output: "done", metadata: { source: "test" } }) },
+		});
 		// The registry registration is the bridge's whole contract: every
 		// runtime tool lands, none silently dropped.
 		expect(h.tools.map((tool) => tool.name)).toEqual(["codex-test", "codex-meta"]);
@@ -515,7 +528,7 @@ describe("V2 compatibility adapter", () => {
 		// Structured results forward output as content and keep metadata.
 		const meta = h.tools[1]!;
 		await expect(meta.execute({}, call)).resolves.toEqual({ content: "done", metadata: { source: "test" } });
-		await cleanup();
+		await registration.dispose();
 	});
 
 	it("does not let an in-flight credential-event reload outlive teardown", async () => {
@@ -536,7 +549,7 @@ describe("V2 compatibility adapter", () => {
 			// …but the credential-event reload parks inside hasOAuth() until the
 			// test releases it — i.e. teardown lands mid-reload.
 			.mockImplementationOnce(() => poolGate);
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		await vi.waitFor(() =>
 			expect(mocks.loadAccounts.mock.calls.length).toBeGreaterThanOrEqual(2),
 		);
@@ -550,7 +563,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("hands the V1 loader a real model-keyed provider record", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		const sdkEvent: AISDKHooks["sdk"] = {
 			model: h.model,
 			package: h.provider.package,
@@ -581,7 +594,7 @@ describe("V2 compatibility adapter", () => {
 			{ refreshToken: "enabled-refresh", accessToken: "enabled-access", expiresAt: 42 },
 		] });
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		let getAuth: (() => Promise<unknown>) | undefined;
 		loader.mockImplementationOnce(async (resolve) => {
 			getAuth = resolve as () => Promise<unknown>;
@@ -604,7 +617,7 @@ describe("V2 compatibility adapter", () => {
 		};
 		connection.active.mockResolvedValue({ id: "host-conn" });
 		connection.resolve.mockResolvedValue({ type: "oauth", methodID: "chatgpt-browser", access: "host-access", refresh: "host-refresh", expires: 9 });
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		let getAuth: (() => Promise<unknown>) | undefined;
 		loader.mockImplementationOnce(async (resolve) => {
 			getAuth = resolve as () => Promise<unknown>;
@@ -625,7 +638,7 @@ describe("V2 compatibility adapter", () => {
 			{ refreshToken: "enabled-refresh" },
 		] });
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		mocks.loadAccounts.mockResolvedValue({ activeIndex: 0, accounts: [
 			{ refreshToken: "disabled-refresh", enabled: false },
 		] });
@@ -642,7 +655,7 @@ describe("V2 compatibility adapter", () => {
 
 	it("forwards provider options the host resolved into the OpenAI SDK factory", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
+		const cleanup = await bindCore(h.context);
 		await h.hooks.get("sdk")?.({
 			model: { ...h.model, headers: { "x-model": "yes" } },
 			package: h.provider.package,
@@ -666,10 +679,11 @@ describe("V2 compatibility adapter", () => {
 		await cleanup();
 	});
 
-	it("disposes every SDK registration on unload", async () => {
+	it("disposes every Core SDK registration without registering Server tools", async () => {
 		const h = host();
-		const cleanup = await setupV2(h.context, mocks.runtime);
-		expect(h.registrations.length).toBeGreaterThanOrEqual(7);
+		const cleanup = await bindCore(h.context);
+		expect(h.tools).toEqual([]);
+		expect(h.registrations).toHaveLength(6);
 		await cleanup();
 		for (const registration of h.registrations) {
 			expect(registration.dispose).toHaveBeenCalledTimes(1);

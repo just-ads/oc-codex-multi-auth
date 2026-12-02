@@ -22,7 +22,7 @@ import {
 	safeParseCacheMetadata,
 	safeParseJWTPayload,
 	safeParseOpenCodeCodexCacheMeta,
-} from "../lib/schemas.js";
+} from "../packages/core/lib/schemas.js";
 
 describe("EnvBooleanSchema (RC-9 env-boundary)", () => {
 	it("treats literal '1' as true (historical contract)", () => {

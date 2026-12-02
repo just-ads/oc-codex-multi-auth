@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import {
 	lookupCodexCliTokensByEmail,
 	setCodexCliTokenCacheForTests,
 	type CodexCliTokenCacheEntry,
-} from "../lib/accounts/recovery.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
+} from "../packages/core/lib/accounts/recovery.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 const mocks = vi.hoisted(() => ({
 	saveAccounts: vi.fn().mockResolvedValue(undefined),
-	loadAccounts: vi.fn<(typeof import("../lib/storage.js"))["loadAccounts"]>(),
+	loadAccounts: vi.fn<(typeof import("../packages/core/lib/storage.js"))["loadAccounts"]>(),
 }));
 
 // Hydration persists through the debounced-save surface; stub the transaction
 // layer so the assertion is "did a save run" rather than a real file write.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		saveAccounts: mocks.saveAccounts,

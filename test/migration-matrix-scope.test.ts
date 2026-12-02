@@ -14,11 +14,11 @@ import { promises as fs, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir, homedir } from "node:os";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 import {
 	loadAccounts,
 	saveAccounts,
@@ -28,11 +28,11 @@ import {
 	getFlaggedAccountsPath,
 	withFlaggedAccountStorageTransaction,
 	loadFlaggedAccounts,
-} from "../lib/storage.js";
-import { getStoragePath } from "../lib/storage/state.js";
-import type { AccountStorageV3 } from "../lib/storage/migrations.js";
-import { coordinatePersistedRefresh } from "../lib/storage/coordinated-refresh.js";
-import type { TokenResult } from "../lib/types.js";
+} from "../packages/core/lib/storage.js";
+import { getStoragePath } from "../packages/core/lib/storage/state.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
+import { coordinatePersistedRefresh } from "../packages/core/lib/storage/coordinated-refresh.js";
+import type { TokenResult } from "../packages/core/lib/types.js";
 
 let scratch: string;
 const ORIG_KEYCHAIN = process.env.CODEX_KEYCHAIN;
@@ -196,7 +196,7 @@ describe("CELL3 extra: V1 file + keychain opt-in migration path", () => {
 			accounts: [{ refreshToken: "rt-v1kc", addedAt: 1, lastUsed: 1 }],
 		}));
 		setStoragePathDirect(f);
-		const { _setBackendForTests } = await import("../lib/storage/keychain.js");
+		const { _setBackendForTests } = await import("../packages/core/lib/storage/keychain.js");
 		const store = new Map<string, string>();
 		_setBackendForTests({
 			async get(s, a) { return store.get(`${s}::${a}`) ?? null; },

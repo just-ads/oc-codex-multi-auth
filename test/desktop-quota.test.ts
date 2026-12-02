@@ -1,0 +1,463 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type { Plugin } from "@opencode/plugin";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setupDesktopQuota } from "../packages/core/desktop-quota.js";
+import { AUTH_FAILURE_DISABLE_NOTE_MARKER } from "../packages/core/lib/accounts/state.js";
+import { createRedeemRequestId } from "../packages/core/lib/codex-reset.js";
+import { createUsageAccountFingerprint } from "../packages/core/lib/codex-usage.js";
+import type { AccountMetadataV3, AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
+import { createStorageScope, getStoragePath, setStoragePath } from "../packages/core/lib/storage/state.js";
+import { TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount } from "../packages/core/lib/tui-quota-cache.js";
+
+type OverviewResult = { reading: TuiQuotaOverviewAccount } | { error: string; credential: boolean } | undefined;
+const { fetchOverview } = vi.hoisted(() => ({
+	fetchOverview: vi.fn<(storage: AccountStorageV3, index: number) => Promise<OverviewResult>>(),
+}));
+vi.mock("../packages/core/lib/tui-quota-overview.js", () => ({ fetchReadOnlyOverviewAccount: fetchOverview }));
+
+const now = 1_800_000_000_000;
+const interval = 5 * 60_000;
+const manual = { refresh: true };
+const automatic = { refresh: true, automatic: true };
+const endAt = now + 60_000;
+const graceAt = endAt + 60_000;
+const account = { accountId: "FAKE_ACCOUNT", accessToken: "FAKE_ACCESS", refreshToken: "FAKE_REFRESH", expiresAt: now + 3_600_000, addedAt: now, lastUsed: now };
+const otherAccount = { ...account, accountId: "FAKE_OTHER", refreshToken: "FAKE_OTHER_REFRESH" };
+const unknown = { isDelinquent: null, subscriptionEndAt: null, gracePeriodEndAt: null };
+const fetchSubscription = vi.fn<typeof fetch>();
+
+type UpdateAccountInput = { index: number; target: string } & (
+	{ action: "remove"; confirm: true } | { action: "disable" | "enable" }
+);
+
+function overviewRow(account: AccountMetadataV3, index: number, leftPercent = 50): TuiQuotaOverviewAccount {
+	return {
+		fingerprint: createUsageAccountFingerprint(account), index: index + 1,
+		limits: [{ label: "5h", windowMinutes: 300, usedPercent: 100 - leftPercent, leftPercent, resetAtMs: now + 3_600_000 }],
+	};
+}
+
+async function writeOverview(poolPath: string, fetchedAt: number, accounts: TuiQuotaOverviewAccount[]) {
+	await writeFile(join(dirname(poolPath), TUI_QUOTA_OVERVIEW_CACHE_FILE), JSON.stringify({ version: 1, fetchedAt, accounts }));
+}
+
+function fetchedIndices() {
+	return fetchOverview.mock.calls.map(([, index]) => index);
+}
+
+async function connect(directory: string) {
+	type Quota = (input: { refresh?: boolean; automatic?: boolean; subscriptions?: boolean }) =>
+		Promise<{ stale: boolean; accounts: Array<{ index: number; accountTarget: string | null; resetTarget: string | null; resetCredits: number | null; planType: string | null }> }>;
+	type Redeem = (input: { index: number; target: string; confirm: true }) => Promise<{ outcome: string }>;
+	type UpdateAccount = (input: UpdateAccountInput) => Promise<{ outcome: "updated" | "stale" | "failed" }>;
+	const register = vi.fn(async (_rpc: unknown, _handlers: { quota: Quota; redeemResetCredit: Redeem; updateAccount: UpdateAccount }) => ({ dispose: vi.fn() }));
+	await setupDesktopQuota({ location: { directory }, rpc: { register } } as unknown as Plugin.Context);
+	const handlers = register.mock.calls[0]?.[1];
+	if (!handlers) throw new Error("Desktop quota RPC was not registered");
+	return handlers;
+}
+
+async function fixture(
+	accounts: AccountMetadataV3[] = [account],
+	overviewFields: { resetCredits?: number; resetCreditsApplicable?: number; planType?: string } = {},
+	selection: Pick<AccountStorageV3, "activeIndex" | "activeIndexByFamily"> = { activeIndex: 0 },
+) {
+	const directory = await mkdtemp(join(homedir(), "desktop-quota-test-"));
+	await writeFile(join(directory, "package.json"), "{}");
+	const poolPath = createStorageScope()(() => { setStoragePath(directory); return getStoragePath(); });
+	await mkdir(dirname(poolPath), { recursive: true });
+	const contents = JSON.stringify({ version: 3, accounts, ...selection });
+	await writeFile(poolPath, contents);
+	await writeOverview(poolPath, now, accounts.map((account, index) => ({ ...overviewRow(account, index), ...overviewFields })));
+	return { ...await connect(directory), contents, directory, poolPath };
+}
+
+beforeEach(() => {
+	vi.stubEnv("CODEX_AUTH_PER_PROJECT_ACCOUNTS", "1");
+	vi.stubGlobal("fetch", fetchSubscription.mockReset().mockImplementation(async () => new Response(null, { status: 503 })));
+	vi.spyOn(Date, "now").mockReturnValue(now);
+	fetchOverview.mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+});
+
+it("loads subscriptions without polling fresh quota or writing credentials, then serves the per-instance cache", async () => {
+	const { quota, contents, directory, poolPath } = await fixture();
+	expect(await quota({})).toMatchObject({ stale: false, accounts: [unknown] });
+	expect(fetchSubscription).not.toHaveBeenCalled();
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt, grace_period_end_timestamp: graceAt, is_delinquent: false }));
+	const billing = { isDelinquent: false, subscriptionEndAt: endAt, gracePeriodEndAt: graceAt };
+	expect(await quota({ ...automatic, subscriptions: true })).toMatchObject({ stale: false, accounts: [billing] });
+	expect(fetchOverview).not.toHaveBeenCalled();
+	expect(await quota({})).toMatchObject({ accounts: [billing] });
+	const { quota: anotherInstance } = await connect(directory);
+	expect(await anotherInstance({})).toMatchObject({ accounts: [unknown] });
+	vi.mocked(Date.now).mockReturnValue(now + 1);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(account, 0, 75) });
+	expect(await quota(manual)).toMatchObject({ stale: false, accounts: [{ ...billing, fiveHour: { remainingPercent: 75 } }] });
+	expect(fetchedIndices()).toEqual([0]);
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+	expect(await readFile(poolPath, "utf8")).toBe(contents);
+});
+
+it("joins a pending automatic refresh across registrations, then lets manual bypass the automatic throttle", async () => {
+	const { quota, directory } = await fixture();
+	const { quota: otherQuota } = await connect(directory);
+	const attemptAt = now + interval;
+	vi.mocked(Date.now).mockReturnValue(attemptAt);
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: null }));
+	await quota({ subscriptions: true });
+	fetchSubscription.mockClear();
+	const pending = Promise.withResolvers<OverviewResult>();
+	fetchOverview.mockReturnValueOnce(pending.promise);
+	const first = quota(automatic);
+	await vi.waitFor(() => expect(fetchedIndices()).toEqual([0]));
+	const second = otherQuota(manual);
+	try {
+		// The other registration reaches its billing read while the quota read is still pending.
+		await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(1));
+		expect(fetchedIndices()).toEqual([0]);
+	} finally {
+		pending.resolve({ reading: overviewRow(account, 0, 75) });
+	}
+	for (const result of await Promise.all([first, second])) {
+		expect(result).toMatchObject({ stale: false, accounts: [{ updatedAt: attemptAt, fiveHour: { remainingPercent: 75 } }] });
+	}
+	const manualAt = attemptAt + interval - 1;
+	vi.mocked(Date.now).mockReturnValue(manualAt);
+	await otherQuota(automatic);
+	expect(fetchedIndices()).toEqual([0]);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(account, 0, 80) });
+	expect(await otherQuota({ refresh: true, automatic: false })).toMatchObject({ stale: false, accounts: [
+		{ updatedAt: manualAt, fiveHour: { remainingPercent: 80 } },
+	] });
+	vi.mocked(Date.now).mockReturnValue(manualAt + interval - 1);
+	await quota(automatic);
+	expect(fetchedIndices()).toEqual([0, 0]);
+	vi.mocked(Date.now).mockReturnValue(manualAt + interval);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(account, 0, 85) });
+	expect(await quota(automatic)).toMatchObject({ stale: false, accounts: [{ fiveHour: { remainingPercent: 85 } }] });
+	expect(fetchedIndices()).toEqual([0, 0, 0]);
+});
+
+it("uses individual disk ages and updates only the polled account in the shared cache", async () => {
+	const { quota, directory, poolPath } = await fixture([account, otherAccount]);
+	const freshAt = now - interval + 1;
+	await writeOverview(poolPath, freshAt, [
+		overviewRow(account, 0, 60),
+		{ ...overviewRow(otherAccount, 1), fetchedAt: now - interval },
+	]);
+	const cachePath = join(dirname(poolPath), TUI_QUOTA_OVERVIEW_CACHE_FILE);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(otherAccount, 1, 70) });
+	expect(await quota(automatic)).toMatchObject({ stale: false, accounts: [
+		{ updatedAt: freshAt, fiveHour: { remainingPercent: 60 } },
+		{ updatedAt: now, fiveHour: { remainingPercent: 70 } },
+	] });
+	expect(fetchedIndices()).toEqual([1]);
+	expect(JSON.parse(await readFile(cachePath, "utf8")) as unknown).toMatchObject({ accounts: [
+		{ fingerprint: createUsageAccountFingerprint(account), limits: [{ leftPercent: 60 }] },
+		{ fingerprint: createUsageAccountFingerprint(otherAccount), fetchedAt: now, limits: [{ leftPercent: 70 }] },
+	] });
+
+	vi.mocked(Date.now).mockReturnValue(now + 1);
+	await writeOverview(poolPath, now + 1, [
+		overviewRow(account, 0, 65),
+		{ ...overviewRow(otherAccount, 1, 55), fetchedAt: now - 1 },
+	]);
+	const { quota: otherQuota } = await connect(directory);
+	expect(await otherQuota(automatic)).toMatchObject({ stale: false, accounts: [
+		{ updatedAt: now + 1, fiveHour: { remainingPercent: 65 } },
+		{ updatedAt: now, fiveHour: { remainingPercent: 70 } },
+	] });
+	expect(fetchedIndices()).toEqual([1]);
+});
+
+it("fetches a newly added account without repolling an account inside its throttle window", async () => {
+	const { quota, poolPath } = await fixture();
+	vi.mocked(Date.now).mockReturnValue(now + interval);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(account, 0, 60) });
+	await quota(manual);
+	const contents = JSON.stringify({ version: 3, accounts: [account, otherAccount], activeIndex: 0 });
+	await writeFile(poolPath, contents);
+	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(otherAccount, 1, 65) });
+	expect(await quota(automatic)).toMatchObject({ stale: false, accounts: [
+		{ fiveHour: { remainingPercent: 60 } }, { fiveHour: { remainingPercent: 65 } },
+	] });
+	expect(fetchedIndices()).toEqual([0, 1]);
+	expect(await readFile(poolPath, "utf8")).toBe(contents);
+});
+
+it.each([
+	{ source: "manual", input: manual, diskAge: 0 },
+	{ source: "automatic", input: automatic, diskAge: interval },
+])("retains failed readings and throttles automatic retries after a $source refresh", async ({ input, diskAge }) => {
+	const { quota, poolPath } = await fixture([account, otherAccount]);
+	const diskAt = now - diskAge;
+	await writeOverview(poolPath, diskAt, [overviewRow(account, 0)]);
+	const attemptAt = now + 1;
+	vi.mocked(Date.now).mockReturnValue(attemptAt);
+	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? { error: "unavailable", credential: false } : undefined);
+	const stale = { stale: true, accounts: [
+		{ updatedAt: diskAt, fiveHour: { remainingPercent: 50 } },
+		{ updatedAt: null, fiveHour: { remainingPercent: null } },
+	] };
+	expect(await quota(input)).toMatchObject(stale);
+	vi.mocked(Date.now).mockReturnValue(attemptAt + interval - 1);
+	expect(await quota(automatic)).toMatchObject(stale);
+	expect(fetchedIndices()).toEqual([0, 1]);
+	vi.mocked(Date.now).mockReturnValue(attemptAt + interval);
+	fetchOverview.mockImplementation(async (storage, index) => {
+		const account = storage.accounts[index];
+		return account ? { reading: overviewRow(account, index, 85) } : undefined;
+	});
+	expect(await quota(automatic)).toMatchObject({ stale: false, accounts: [
+		{ updatedAt: attemptAt + interval, fiveHour: { remainingPercent: 85 } },
+		{ updatedAt: attemptAt + interval, fiveHour: { remainingPercent: 85 } },
+	] });
+	expect(fetchedIndices()).toEqual([0, 1, 0, 1]);
+});
+
+it("rechecks at subscription expiry, coalesces callers, and throttles failed attempts", async () => {
+	const { quota } = await fixture();
+	const automaticSubscriptions = { subscriptions: true, automatic: true };
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt, is_delinquent: true }));
+	await quota(automaticSubscriptions);
+	vi.mocked(Date.now).mockReturnValue(endAt - 1);
+	await quota(automaticSubscriptions);
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+
+	vi.mocked(Date.now).mockReturnValue(endAt);
+	const deferred = Promise.withResolvers<Response>();
+	fetchSubscription.mockReturnValueOnce(deferred.promise);
+	const first = quota(automaticSubscriptions);
+	const second = quota({ subscriptions: true });
+	await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
+	deferred.resolve(new Response(null, { status: 503 }));
+	for (const result of await Promise.all([first, second])) {
+		expect(result.accounts).toMatchObject([{ isDelinquent: true, subscriptionEndAt: endAt }]);
+	}
+	await quota(automaticSubscriptions);
+	await quota({ refresh: true });
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+
+	vi.mocked(Date.now).mockReturnValue(endAt + 5 * 60_000);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: null }));
+	expect(await quota(automaticSubscriptions)).toMatchObject({ accounts: [unknown] });
+	await quota(automaticSubscriptions);
+	expect(fetchSubscription).toHaveBeenCalledTimes(3);
+});
+
+it("does not fetch with a missing or expiring credential, or reuse a different fingerprint's dates", async () => {
+	const { quota, poolPath } = await fixture();
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt }));
+	await quota({ refresh: true });
+	const accounts = [
+		{ ...account, refreshToken: "FAKE_REPLACEMENT", expiresAt: now + 30_000 },
+		{ accountId: "FAKE_SECOND_ACCOUNT", refreshToken: "FAKE_MISSING_ACCESS" },
+	];
+	await writeFile(poolPath, JSON.stringify({ version: 3, accounts, activeIndex: 0 }));
+	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [unknown, unknown] });
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+});
+
+const available = (id: string, expiresAt?: number) => ({
+	id, status: "available", expires_at: expiresAt === undefined ? undefined : new Date(expiresAt).toISOString(),
+});
+
+async function redemptionInput(quota: Awaited<ReturnType<typeof connect>>["quota"]) {
+	const row = (await quota({})).accounts[0];
+	if (!row?.resetTarget) throw new Error("Expected an eligible row");
+	return { index: row.index, target: row.resetTarget, confirm: true as const };
+}
+
+it("reads banked over applicable credits and prefers the subscription plan when known", async () => {
+	const { quota } = await fixture([account], { resetCredits: 0, resetCreditsApplicable: 0, planType: " pro " });
+	expect(await quota({})).toMatchObject({ accounts: [{ resetCredits: 0, planType: "pro" }] });
+	fetchSubscription.mockResolvedValueOnce(Response.json({ plan_type: "plus", active_until: endAt }));
+	fetchSubscription.mockResolvedValueOnce(Response.json({ available_count: 1, credits: [available("banked")] }));
+	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [{ resetCredits: 1, planType: "plus" }] });
+});
+
+it("spends only the earliest nonexpired credit, deduplicates overlapping clicks, and hides stale quota", async () => {
+	const { quota, redeemResetCredit, poolPath, contents, directory } = await fixture([account], { resetCredits: 3 });
+	const input = await redemptionInput(quota);
+	expect(input.target).not.toBe(createUsageAccountFingerprint(account));
+	const deferred = Promise.withResolvers<Response>();
+	fetchSubscription.mockReturnValueOnce(deferred.promise);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ credit: { id: "soon", status: "redeemed" } }));
+	const first = redeemResetCredit(input);
+	await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(1));
+	expect(await redeemResetCredit(input)).toEqual({ outcome: "unavailable" });
+	deferred.resolve(Response.json({ available_count: 3, credits: [available("unknown"), available("expired", now),
+		available("later", now + 120_000), available("soon", now + 60_000)] }));
+	expect(await first).toEqual({ outcome: "redeemed" });
+	const [, options] = fetchSubscription.mock.calls[1] ?? [];
+	expect(options).toMatchObject({ method: "POST", body: JSON.stringify({ credit_id: "soon", redeem_request_id: createRedeemRequestId("soon") }) });
+	expect(await quota({})).toMatchObject({ stale: true, accounts: [{ resetCredits: 2, fiveHour: { remainingPercent: null } }] });
+	const { quota: reopened } = await connect(directory);
+	expect(await reopened({})).toMatchObject({ stale: true, accounts: [{ fiveHour: { remainingPercent: null } }] });
+	expect(await redeemResetCredit(input)).toEqual({ outcome: "unavailable" });
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+	expect(await readFile(poolPath, "utf8")).toBe(contents);
+});
+
+it.each([
+	{ retry: "automatic at five minutes", input: automatic, retryAfter: interval },
+	{ retry: "manual before five minutes", input: manual, retryAfter: 1 },
+])("invalidates only the reset account during a pending refresh, then allows $retry", async ({ input: retryInput, retryAfter }) => {
+	const { quota, redeemResetCredit, directory } = await fixture([account, otherAccount], { resetCredits: 1 });
+	const { quota: otherQuota } = await connect(directory);
+	const attemptAt = now + interval;
+	vi.mocked(Date.now).mockReturnValue(attemptAt);
+	const input = await redemptionInput(quota);
+	// Keep unrelated billing reads from consuming the redemption responses.
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: null }));
+	await Promise.all([quota({ subscriptions: true }), otherQuota({ subscriptions: true })]);
+	const beforeReset = Promise.withResolvers<OverviewResult>();
+	const sibling = Promise.withResolvers<OverviewResult>();
+	fetchOverview.mockImplementationOnce(() => beforeReset.promise).mockImplementationOnce(() => sibling.promise);
+	const first = otherQuota(automatic);
+	try {
+		await vi.waitFor(() => expect(fetchedIndices()).toEqual([0, 1]));
+		fetchSubscription.mockResolvedValueOnce(Response.json({ credits: [available("reset")] }));
+		fetchSubscription.mockResolvedValueOnce(Response.json({ credit: { id: "reset", status: "redeemed" } }));
+		expect(await redeemResetCredit(input)).toEqual({ outcome: "redeemed" });
+		expect(await otherQuota({})).toMatchObject({ stale: true, accounts: [
+			{ fiveHour: { remainingPercent: null } }, { fiveHour: { remainingPercent: 50 } },
+		] });
+
+		const second = quota(automatic);
+		sibling.resolve({ reading: overviewRow(otherAccount, 1, 65) });
+		beforeReset.resolve({ reading: overviewRow(account, 0, 5) });
+		for (const result of await Promise.all([first, second])) {
+			expect(result).toMatchObject({ stale: true, accounts: [
+				{ fiveHour: { remainingPercent: null } }, { fiveHour: { remainingPercent: 65 } },
+			] });
+		}
+		expect(fetchedIndices()).toEqual([0, 1]);
+	} finally {
+		sibling.resolve(undefined);
+		beforeReset.resolve({ reading: overviewRow(account, 0, 5) });
+		await first;
+	}
+	expect(await otherQuota({})).toMatchObject({ stale: true, accounts: [
+		{ fiveHour: { remainingPercent: null } }, { fiveHour: { remainingPercent: 65 } },
+	] });
+	vi.mocked(Date.now).mockReturnValue(attemptAt + Math.min(retryAfter, interval - 1));
+	await otherQuota(automatic);
+	expect(fetchedIndices()).toEqual([0, 1]);
+
+	vi.mocked(Date.now).mockReturnValue(attemptAt + retryAfter);
+	fetchOverview.mockImplementation(async (_storage, index) => ({
+		reading: index === 0 ? overviewRow(account, 0, 100) : overviewRow(otherAccount, 1, 65),
+	}));
+	expect(await quota(retryInput)).toMatchObject({ accounts: [
+		{ fiveHour: { remainingPercent: 100 } }, { fiveHour: { remainingPercent: 65 } },
+	] });
+	expect(fetchedIndices().slice(2)).toContain(0);
+});
+
+it("rejects reindexed, expired, disabled, and deleted rows without listing credits", async () => {
+	const other = { ...account, accountId: "FAKE_OTHER", refreshToken: "FAKE_OTHER_REFRESH" };
+	const { quota, redeemResetCredit, poolPath } = await fixture([account, other]);
+	const input = await redemptionInput(quota);
+	for (const accounts of [[other, account], [{ ...account, expiresAt: now }], [{ ...account, enabled: false }], []]) {
+		await writeFile(poolPath, JSON.stringify({ version: 3, accounts, activeIndex: 0 }));
+		expect(await redeemResetCredit(input)).toEqual({ outcome: "unavailable" });
+	}
+	expect(fetchSubscription).not.toHaveBeenCalled();
+});
+
+it("does not consume when the authoritative count is zero and reports unverified POSTs as uncertain", async () => {
+	const { quota, redeemResetCredit } = await fixture();
+	const input = await redemptionInput(quota);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ available_count: 0, credits: [available("unused")] }));
+	expect(await redeemResetCredit(input)).toEqual({ outcome: "unavailable" });
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ credits: [available("uncertain")] }));
+	fetchSubscription.mockResolvedValueOnce(Response.json({ code: "FAKE_PRIVATE_ERROR" }));
+	expect(await redeemResetCredit(input)).toEqual({ outcome: "uncertain" });
+	const refreshed = await redemptionInput(quota);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ credits: [available("different")] }));
+	expect(await redeemResetCredit(refreshed)).toEqual({ outcome: "unavailable" });
+	expect(fetchSubscription).toHaveBeenCalledTimes(4);
+});
+
+async function accountUpdateInput(
+	quota: Awaited<ReturnType<typeof connect>>["quota"],
+	action: UpdateAccountInput["action"],
+	index = 1,
+): Promise<UpdateAccountInput> {
+	const row = (await quota({})).accounts.find((entry) => entry.index === index);
+	if (typeof row?.accountTarget !== "string" || !row.accountTarget) throw new Error("Expected a manageable account row");
+	const target = { index: row.index, target: row.accountTarget };
+	return action === "remove" ? { ...target, action, confirm: true } : { ...target, action };
+}
+
+it("rejects an account action after the row identity changes or the pool is reordered", async () => {
+	const { quota, updateAccount, poolPath } = await fixture([account, otherAccount]);
+	const input = await accountUpdateInput(quota, "remove");
+	const replacement = { ...account, accountId: "FAKE_REPLACEMENT", refreshToken: "FAKE_REPLACEMENT_REFRESH" };
+	for (const accounts of [[replacement, otherAccount], [otherAccount, account]]) {
+		const contents = JSON.stringify({ version: 3, accounts, activeIndex: 0 });
+		await writeFile(poolPath, contents);
+		expect(await updateAccount(input)).toEqual({ outcome: "stale" });
+		expect(await readFile(poolPath, "utf8")).toBe(contents);
+	}
+});
+
+it("persists removal and remaps the global and per-family active indexes to surviving accounts", async () => {
+	const third = { ...account, accountId: "FAKE_THIRD", refreshToken: "FAKE_THIRD_REFRESH" };
+	const fourth = { ...account, accountId: "FAKE_FOURTH", refreshToken: "FAKE_FOURTH_REFRESH" };
+	const { quota, updateAccount, poolPath } = await fixture([account, otherAccount, third, fourth], {}, {
+		activeIndex: 3, activeIndexByFamily: { codex: 0, "gpt-6-sol": 2 },
+	});
+	expect(await updateAccount(await accountUpdateInput(quota, "remove", 2))).toEqual({ outcome: "updated" });
+	expect(JSON.parse(await readFile(poolPath, "utf8"))).toMatchObject({
+		version: 3,
+		accounts: [account, third, fourth],
+		activeIndex: 2,
+		activeIndexByFamily: { codex: 0, "gpt-6-sol": 1 },
+	});
+	expect(await quota({})).toMatchObject({ accounts: [{ index: 1, active: false }, { index: 2, active: false }, { index: 3, active: true }] });
+});
+
+it("rejects removal without explicit confirmation and leaves the pool unchanged", async () => {
+	const { quota, updateAccount, poolPath, contents } = await fixture();
+	const { index, target } = await accountUpdateInput(quota, "remove");
+	// Invoke the registered handler directly to exercise its own confirmation guard.
+	expect(await updateAccount({ index, target, action: "remove" } as UpdateAccountInput)).toEqual({ outcome: "failed" });
+	expect(await readFile(poolPath, "utf8")).toBe(contents);
+});
+
+it("persists a disable without confirmation", async () => {
+	const { quota, updateAccount, poolPath } = await fixture();
+	expect(await updateAccount(await accountUpdateInput(quota, "disable"))).toEqual({ outcome: "updated" });
+	expect(JSON.parse(await readFile(poolPath, "utf8"))).toMatchObject({ accounts: [{ ...account, enabled: false }] });
+	expect(await quota({})).toMatchObject({ accounts: [{ enabled: false, resetTarget: null, accountTarget: expect.any(String) }] });
+});
+
+it("re-enables without confirmation and clears only the automatic disable note and auth-failure cooldown", async () => {
+	const note = "Operator note.";
+	const resetTimes = { codex: now + 180_000 };
+	const { quota, updateAccount, poolPath } = await fixture([{
+		...account,
+		enabled: false,
+		accountNote: `${note} ${AUTH_FAILURE_DISABLE_NOTE_MARKER}`,
+		cooldownReason: "auth-failure",
+		coolingDownUntil: now + 120_000,
+		rateLimitResetTimes: resetTimes,
+	}]);
+	expect(await updateAccount(await accountUpdateInput(quota, "enable"))).toEqual({ outcome: "updated" });
+	const persisted: AccountStorageV3 = JSON.parse(await readFile(poolPath, "utf8"));
+	expect(persisted.accounts).toMatchObject([{ ...account, accountNote: note, rateLimitResetTimes: resetTimes }]);
+	expect(persisted.accounts[0]).not.toHaveProperty("cooldownReason");
+	expect(persisted.accounts[0]).not.toHaveProperty("coolingDownUntil");
+	expect(await quota({})).toMatchObject({ accounts: [{ enabled: true }] });
+});

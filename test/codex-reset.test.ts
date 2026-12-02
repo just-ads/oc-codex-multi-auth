@@ -8,8 +8,8 @@ import {
 	parseCodexResetCredits,
 	selectRedeemableCredit,
 	type CodexResetCreditsPayload,
-} from "../lib/codex-reset.js";
-import { parseUsageResetCredits } from "../lib/codex-usage.js";
+} from "../packages/core/lib/codex-reset.js";
+import { parseUsageResetCredits } from "../packages/core/lib/codex-usage.js";
 
 const request = {
 	accountId: "acct-1",

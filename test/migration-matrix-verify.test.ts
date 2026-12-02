@@ -16,11 +16,11 @@ import { promises as fs, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir, homedir } from "node:os";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 import {
 	getFlaggedAccountsPath,
 	loadAccounts,
@@ -29,20 +29,20 @@ import {
 	saveFlaggedAccounts,
 	setStoragePathDirect,
 	withFlaggedAccountStorageTransaction,
-} from "../lib/storage.js";
-import type { AccountStorageV3 } from "../lib/storage/migrations.js";
+} from "../packages/core/lib/storage.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
 import {
 	_resetBackendForTests,
 	_setBackendForTests,
 	buildKeychainAccountKey,
 	KEYCHAIN_SERVICE_NAME,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
-import { coordinatePersistedRefresh } from "../lib/storage/coordinated-refresh.js";
-import { createCodexKeychainTool } from "../lib/tools/codex-keychain.js";
-import { getUiRuntimeOptions } from "../lib/ui/runtime.js";
-import type { TokenResult } from "../lib/types.js";
-import { StorageError } from "../lib/errors.js";
+} from "../packages/core/lib/storage/keychain.js";
+import { coordinatePersistedRefresh } from "../packages/core/lib/storage/coordinated-refresh.js";
+import { createCodexKeychainTool } from "../packages/server/tools/codex-keychain.js";
+import { getUiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
+import type { TokenResult } from "../packages/core/lib/types.js";
+import { StorageError } from "../packages/core/lib/errors.js";
 
 let scratch: string;
 const ORIG_KEYCHAIN = process.env.CODEX_KEYCHAIN;
@@ -293,7 +293,7 @@ describe("NEW CELL: keychain migrate idempotency + rollback race", () => {
 		const backend = createMockBackend();
 		_setBackendForTests(backend);
 		// keychain-only state: blob written directly, no JSON ever
-		const { writeToKeychain } = await import("../lib/storage/keychain.js");
+		const { writeToKeychain } = await import("../packages/core/lib/storage/keychain.js");
 		await writeToKeychain(null, JSON.stringify(mkV3(["rt-kconly"])));
 		const tool = createCodexKeychainTool({ resolveUiRuntime: () => getUiRuntimeOptions() } as never);
 		const out = await tool.execute({ command: "rollback", confirm: true });
@@ -359,7 +359,7 @@ describe("NEW CELL: V1 flagged legacy blocked-accounts migration", () => {
 
 describe("NEW CELL: quota-notification corrupt file", () => {
 	it("corrupt quota-notification file -> treated as absent, no crash", async () => {
-		const { readQuotaNotificationState } = await import("../lib/quota-notification-state.js");
+		const { readQuotaNotificationState } = await import("../packages/core/lib/quota-notification-state.js");
 		const d = await dirOf("qn");
 		const p = join(d, "oc-codex-multi-auth-quota-notifications.json");
 		await fs.writeFile(p, "{corrupt");

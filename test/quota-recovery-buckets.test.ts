@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { formatQuotaOverviewCandidates, formatQuotaOverviewText, type QuotaOverviewOptions } from "../lib/quota-overview.js";
-import { resolveQuotaRecoveryEvents } from "../lib/quota-recovery.js";
-import { formatQuotaOverviewStatusLines } from "../lib/tui-status.js";
+import { formatQuotaOverviewCandidates, formatQuotaOverviewText, type QuotaOverviewOptions } from "../packages/core/lib/quota-overview.js";
+import { resolveQuotaRecoveryEvents } from "../packages/core/lib/quota-recovery.js";
+import { formatQuotaOverviewStatusLines } from "../packages/core/lib/tui-status.js";
 
 const now = 1_800_000_000_000;
 const hour = 3_600_000;

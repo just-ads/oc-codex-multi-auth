@@ -4,9 +4,9 @@ import {
 	clampReasoningForModel,
 	getModelConfig,
 	getReasoningConfig,
-} from '../lib/request/request-transformer.js';
-import type { UserConfig } from '../lib/types.js';
-import { getParallelProbingMaxConcurrency } from '../lib/config.js';
+} from '../packages/core/lib/request/request-transformer.js';
+import type { UserConfig } from '../packages/core/lib/types.js';
+import { getParallelProbingMaxConcurrency } from '../packages/core/lib/config.js';
 
 describe('Configuration Parsing', () => {
 	const providerConfig = {

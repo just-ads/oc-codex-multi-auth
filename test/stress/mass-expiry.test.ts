@@ -20,11 +20,11 @@ import { mkdtempSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 
-vi.mock("../../lib/auth/auth.js", () => ({
+vi.mock("../../packages/core/lib/auth/auth.js", () => ({
 	refreshAccessToken: vi.fn(),
 	decodeJWT: vi.fn(() => null), // fake access tokens carry no claims
 }));
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(),
 	logWarn: vi.fn(),
@@ -32,13 +32,13 @@ vi.mock("../../lib/logger.js", () => ({
 	logError: vi.fn(),
 }));
 
-import * as authModule from "../../lib/auth/auth.js";
-import { setStoragePathDirect, loadAccounts, type AccountStorageV3 } from "../../lib/storage.js";
-import { coordinatePersistedRefresh } from "../../lib/storage/coordinated-refresh.js";
-import { refreshExpiringAccounts } from "../../lib/proactive-refresh.js";
-import { resetRefreshQueue } from "../../lib/refresh-queue.js";
-import type { ManagedAccount } from "../../lib/accounts/state.js";
-import type { TokenResult } from "../../lib/types.js";
+import * as authModule from "../../packages/core/lib/auth/auth.js";
+import { setStoragePathDirect, loadAccounts, type AccountStorageV3 } from "../../packages/core/lib/storage.js";
+import { coordinatePersistedRefresh } from "../../packages/core/lib/storage/coordinated-refresh.js";
+import { refreshExpiringAccounts } from "../../packages/core/lib/proactive-refresh.js";
+import { resetRefreshQueue } from "../../packages/core/lib/refresh-queue.js";
+import type { ManagedAccount } from "../../packages/core/lib/accounts/state.js";
+import type { TokenResult } from "../../packages/core/lib/types.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

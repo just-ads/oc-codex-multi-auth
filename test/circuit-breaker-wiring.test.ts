@@ -15,7 +15,7 @@ import {
 	CircuitBreaker,
 	CircuitOpenError,
 	DEFAULT_CIRCUIT_BREAKER_CONFIG,
-} from "../lib/circuit-breaker.js";
+} from "../packages/core/lib/circuit-breaker.js";
 
 const { failureThreshold, resetTimeoutMs } = DEFAULT_CIRCUIT_BREAKER_CONFIG;
 

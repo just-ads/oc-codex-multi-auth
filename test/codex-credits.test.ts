@@ -13,13 +13,13 @@ import {
 	parseUsageCreditsBalance,
 	planCreditsFallback,
 	type CreditsBalance,
-} from "../lib/codex-credits.js";
+} from "../packages/core/lib/codex-credits.js";
 import {
 	formatSpendableUsageCredits,
 	parseCodexUsagePayload,
 	spendableUsageCreditsValue,
-} from "../lib/codex-usage.js";
-import { formatQuotaCreditsCandidates, type QuotaOverviewAccount } from "../lib/quota-overview.js";
+} from "../packages/core/lib/codex-usage.js";
+import { formatQuotaCreditsCandidates, type QuotaOverviewAccount } from "../packages/core/lib/quota-overview.js";
 
 const balance = (amount: number | null, extra: Partial<CreditsBalance> = {}): CreditsBalance => ({
 	hasCredits: amount === null ? true : amount > 0,

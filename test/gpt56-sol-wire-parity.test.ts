@@ -18,18 +18,18 @@
  * serialize-time responses-lite reshape — with no mocks.
  */
 import { describe, it, expect, vi } from "vitest";
-import { createCodexHeaders } from "../lib/request/fetch-helpers.js";
-import { shapeBodyForModel } from "../lib/request/helpers/responses-lite.js";
+import { createCodexHeaders } from "../packages/core/lib/request/fetch-helpers.js";
+import { shapeBodyForModel } from "../packages/core/lib/request/helpers/responses-lite.js";
 import {
 	DEFAULT_CODEX_CLIENT_VERSION,
 	buildCodexUserAgent,
-} from "../lib/request/helpers/user-agent.js";
+} from "../packages/core/lib/request/helpers/user-agent.js";
 import {
 	DEFAULT_OPENCODE_VERSION,
 	buildOpencodeUserAgent,
-} from "../lib/request/helpers/client-identity.js";
-import { OPENAI_HEADERS } from "../lib/constants.js";
-import type { RequestBody } from "../lib/types.js";
+} from "../packages/core/lib/request/helpers/client-identity.js";
+import { OPENAI_HEADERS } from "../packages/core/lib/constants.js";
+import type { RequestBody } from "../packages/core/lib/types.js";
 
 const ACCOUNT_ID = "acct-e2e";
 const TOKEN = "tok-e2e";

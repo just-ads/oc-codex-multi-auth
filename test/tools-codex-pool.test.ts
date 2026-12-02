@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountStorageV3 } from "../lib/storage.js";
-import type { ToolContext } from "../lib/tools/index.js";
-import { createCodexPoolTool } from "../lib/tools/codex-pool.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import { createCodexPoolTool } from "../packages/server/tools/codex-pool.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 }));
 
-vi.mock("../lib/config.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/config.js")>();
+vi.mock("../packages/core/lib/config.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/config.js")>();
 	return {
 		...actual,
 		getModelAccountPoolMode: vi.fn((config, model) =>
@@ -20,9 +20,9 @@ vi.mock("../lib/config.js", async (importOriginal) => {
 	};
 });
 
-import { loadPluginConfig, updateModelAccountPool } from "../lib/config.js";
-import { ConfigLockContentionError } from "../lib/errors.js";
-import { loadAccounts } from "../lib/storage.js";
+import { loadPluginConfig, updateModelAccountPool } from "../packages/core/lib/config.js";
+import { ConfigLockContentionError } from "../packages/core/lib/errors.js";
+import { loadAccounts } from "../packages/core/lib/storage.js";
 
 const storage: AccountStorageV3 = {
 	version: 3,

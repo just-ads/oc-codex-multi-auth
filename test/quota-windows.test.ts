@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AccountManager } from "../lib/accounts.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import {
 	getQuotaExhaustedResetAtMs,
 	isQuotaWindowDisabled,
 	isQuotaWindowExhausted,
 	parseCodexQuotaWindows,
-} from "../lib/quota-windows.js";
-import { handleErrorResponse } from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/quota-windows.js";
+import { handleErrorResponse } from "../packages/core/lib/request/fetch-helpers.js";
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,

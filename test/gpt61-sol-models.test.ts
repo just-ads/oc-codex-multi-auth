@@ -1,18 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, afterEach } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
 import {
 	getModelFamily,
 	MODEL_FAMILIES,
-} from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig } from "../lib/request/request-transformer.js";
+} from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
 import {
 	DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN,
 	pickFallbackChainTarget,
 	resolveUnsupportedCodexFallbackModel,
-} from "../lib/request/fetch-helpers.js";
-import { usesResponsesLite } from "../lib/request/helpers/responses-lite.js";
-import { resolveClientIdentity } from "../lib/request/helpers/client-identity.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
+import { usesResponsesLite } from "../packages/core/lib/request/helpers/responses-lite.js";
+import { resolveClientIdentity } from "../packages/core/lib/request/helpers/client-identity.js";
 
 /**
  * GPT-6.1 Sol, added to the Codex catalog on main 2026-09-29 (openai/codex
@@ -170,12 +170,12 @@ describe("GPT-6.1 Sol Model Support", () => {
 			(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models;
 
 		it("ships in the modern template with catalog-matching variants", () => {
-			const models = read("config/opencode-modern.json");
+			const models = read("packages/server/config/opencode-modern.json");
 			expect(Object.keys(models[SOL61]?.variants ?? {})).toEqual([...SOL61_EFFORTS]);
 		});
 
 		it("ships one legacy selector per catalog effort", () => {
-			const ids = Object.keys(read("config/opencode-legacy.json"));
+			const ids = Object.keys(read("packages/server/config/opencode-legacy.json"));
 			expect(ids.filter((id) => id.startsWith(`${SOL61}-`))).toEqual(
 				SOL61_EFFORTS.map((effort) => `${SOL61}-${effort}`),
 			);

@@ -13,11 +13,11 @@ async function createTempHome() {
 	return realpathSync(await mkdtemp(join(tmpdir(), "oc-codex-jsonc-")));
 }
 
-type CoreModule = typeof import("../scripts/install-oc-codex-multi-auth-core.js");
+type CoreModule = typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 async function importCore() {
 	vi.resetModules();
-	return import("../scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
+	return import("../packages/server/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
 }
 
 function gatherStdout(logSpy: ReturnType<typeof vi.spyOn>) {
@@ -362,7 +362,7 @@ describe("installer JSONC support and config safety", () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const { runInstaller } = await importCore();
 		const pkg = JSON.parse(
-			await readFile(new URL("../package.json", import.meta.url), "utf-8"),
+			await readFile(new URL("../packages/server/package.json", import.meta.url), "utf-8"),
 		) as { version: string };
 
 		await expect(
@@ -555,7 +555,7 @@ describe("standalone per-project account storage", () => {
 	it("derives the same project storage key as lib/storage/paths.ts", async () => {
 		projectDir = await createProject();
 		const { __test } = await importCore();
-		const { getProjectStorageKey } = await import("../lib/storage/paths.js");
+		const { getProjectStorageKey } = await import("../packages/core/lib/storage/paths.js");
 		expect(__test.getStandaloneProjectStorageKey(projectDir)).toBe(getProjectStorageKey(projectDir));
 	});
 

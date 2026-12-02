@@ -16,8 +16,8 @@
  * touched — each sibling re-derives those on its next use.
  */
 import { describe, it, expect } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
-import type { OAuthAuthDetails } from "../lib/types.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import type { OAuthAuthDetails } from "../packages/core/lib/types.js";
 
 function buildSharedTokenManager(): AccountManager {
 	const now = Date.now();

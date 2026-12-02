@@ -35,7 +35,7 @@ describe("CLI Module", () => {
     it("returns true for 'y' input", async () => {
       mockRl.question.mockResolvedValueOnce("y");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(1);
       
       expect(result).toBe(true);
@@ -45,7 +45,7 @@ describe("CLI Module", () => {
     it("returns true for 'yes' input", async () => {
       mockRl.question.mockResolvedValueOnce("yes");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(2);
       
       expect(result).toBe(true);
@@ -54,7 +54,7 @@ describe("CLI Module", () => {
     it("returns true for 'Y' input (case insensitive)", async () => {
       mockRl.question.mockResolvedValueOnce("Y");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(1);
       
       expect(result).toBe(true);
@@ -63,7 +63,7 @@ describe("CLI Module", () => {
     it("returns false for 'n' input", async () => {
       mockRl.question.mockResolvedValueOnce("n");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(1);
       
       expect(result).toBe(false);
@@ -72,7 +72,7 @@ describe("CLI Module", () => {
     it("returns false for empty input", async () => {
       mockRl.question.mockResolvedValueOnce("");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(1);
       
       expect(result).toBe(false);
@@ -81,7 +81,7 @@ describe("CLI Module", () => {
     it("returns false for random input", async () => {
       mockRl.question.mockResolvedValueOnce("maybe");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const result = await promptAddAnotherAccount(1);
       
       expect(result).toBe(false);
@@ -90,7 +90,7 @@ describe("CLI Module", () => {
     it("includes current count in prompt", async () => {
       mockRl.question.mockResolvedValueOnce("n");
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       await promptAddAnotherAccount(5);
       
       expect(mockRl.question).toHaveBeenCalledWith(
@@ -101,7 +101,7 @@ describe("CLI Module", () => {
     it("always closes readline interface", async () => {
       mockRl.question.mockRejectedValueOnce(new Error("test error"));
       
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       
       await expect(promptAddAnotherAccount(1)).rejects.toThrow("test error");
       expect(mockRl.close).toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe("CLI Module", () => {
       // prompt must not hang — EOF answers like an empty line would.
       mockRl.question.mockReturnValueOnce(new Promise<string>(() => {}));
 
-      const { promptAddAnotherAccount } = await import("../lib/cli.js");
+      const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
       const promise = promptAddAnotherAccount(1);
 
       const onClose = mockRl.once.mock.calls.find(
@@ -130,7 +130,7 @@ describe("CLI Module", () => {
     it("returns 'add' for 'a' input", async () => {
       mockRl.question.mockResolvedValueOnce("a");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([
         { index: 0, email: "test@example.com" },
       ]);
@@ -142,7 +142,7 @@ describe("CLI Module", () => {
     it("returns 'add' for 'add' input", async () => {
       mockRl.question.mockResolvedValueOnce("add");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([{ index: 0 }]);
       
       expect(result).toEqual({ mode: "add" });
@@ -151,7 +151,7 @@ describe("CLI Module", () => {
     it("returns 'fresh' for 'f' input", async () => {
       mockRl.question.mockResolvedValueOnce("f");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([{ index: 0 }]);
       
       expect(result).toEqual({ mode: "fresh", deleteAll: true });
@@ -160,7 +160,7 @@ describe("CLI Module", () => {
     it("returns 'fresh' for 'fresh' input", async () => {
       mockRl.question.mockResolvedValueOnce("fresh");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([{ index: 0 }]);
       
       expect(result).toEqual({ mode: "fresh", deleteAll: true });
@@ -169,7 +169,7 @@ describe("CLI Module", () => {
     it("is case insensitive", async () => {
       mockRl.question.mockResolvedValueOnce("A");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([{ index: 0 }]);
       
       expect(result).toEqual({ mode: "add" });
@@ -181,7 +181,7 @@ describe("CLI Module", () => {
         .mockResolvedValueOnce("x")
         .mockResolvedValueOnce("a");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       const result = await promptLoginMode([{ index: 0 }]);
       
       expect(result).toEqual({ mode: "add" });
@@ -192,7 +192,7 @@ describe("CLI Module", () => {
       mockRl.question.mockResolvedValueOnce("a");
       const consoleSpy = vi.spyOn(console, "log");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       await promptLoginMode([
         { index: 0, email: "user1@example.com" },
         { index: 1, email: "user2@example.com" },
@@ -205,7 +205,7 @@ describe("CLI Module", () => {
       mockRl.question.mockResolvedValueOnce("f");
       const consoleSpy = vi.spyOn(console, "log");
       
-      const { promptLoginMode } = await import("../lib/cli.js");
+      const { promptLoginMode } = await import("../packages/core/lib/cli.js");
       await promptLoginMode([
         { index: 0, accountId: "acc_1234567890" },
       ]);
@@ -217,7 +217,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("a");
 			const consoleSpy = vi.spyOn(console, "log");
 
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			await promptLoginMode([
 				{ index: 0, email: "shared@example.com", accountId: "acc_1234567890", accountUserId: "user_aaaaaa111111" },
 				{ index: 1, email: "shared@example.com", accountId: "acc_1234567890", accountUserId: "user_bbbbbb222222" },
@@ -235,7 +235,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("f");
 			const consoleSpy = vi.spyOn(console, "log");
 			
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			await promptLoginMode([{ index: 0 }]);
 			
 			expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("1. Account"));
@@ -245,7 +245,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("a");
 			const consoleSpy = vi.spyOn(console, "log");
 			
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			await promptLoginMode([{ index: 0, accountLabel: "Work", email: "work@example.com" }]);
 			
 			expect(consoleSpy).toHaveBeenCalledWith(
@@ -257,7 +257,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("a");
 			const consoleSpy = vi.spyOn(console, "log");
 
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			await promptLoginMode([{ index: 0, accountLabel: "Personal" }]);
 
 			expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("1. workspace:Personal"));
@@ -267,7 +267,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("a");
 			const consoleSpy = vi.spyOn(console, "log");
 
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			await promptLoginMode(
 				[{ index: 0, accountLabel: "Work", email: "work@example.com" }],
 				{ maskEmail: true },
@@ -285,14 +285,14 @@ describe("CLI Module", () => {
 	describe("isNonInteractiveMode", () => {
 		it("returns false when FORCE_INTERACTIVE_MODE is set", async () => {
 			process.env.FORCE_INTERACTIVE_MODE = "1";
-			const { isNonInteractiveMode } = await import("../lib/cli.js");
+			const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 			expect(isNonInteractiveMode()).toBe(false);
 		});
 
 		it("returns true when OPENCODE_TUI is set", async () => {
 			delete process.env.FORCE_INTERACTIVE_MODE;
 			process.env.OPENCODE_TUI = "1";
-			const { isNonInteractiveMode } = await import("../lib/cli.js");
+			const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 			expect(isNonInteractiveMode()).toBe(true);
 			delete process.env.OPENCODE_TUI;
 		});
@@ -300,7 +300,7 @@ describe("CLI Module", () => {
 		it("returns true when OPENCODE_DESKTOP is set", async () => {
 			delete process.env.FORCE_INTERACTIVE_MODE;
 			process.env.OPENCODE_DESKTOP = "1";
-			const { isNonInteractiveMode } = await import("../lib/cli.js");
+			const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 			expect(isNonInteractiveMode()).toBe(true);
 			delete process.env.OPENCODE_DESKTOP;
 		});
@@ -308,7 +308,7 @@ describe("CLI Module", () => {
 		it("returns true when TERM_PROGRAM is opencode", async () => {
 			delete process.env.FORCE_INTERACTIVE_MODE;
 			process.env.TERM_PROGRAM = "opencode";
-			const { isNonInteractiveMode } = await import("../lib/cli.js");
+			const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 			expect(isNonInteractiveMode()).toBe(true);
 			delete process.env.TERM_PROGRAM;
 		});
@@ -316,7 +316,7 @@ describe("CLI Module", () => {
 		it("returns true when ELECTRON_RUN_AS_NODE is set", async () => {
 			delete process.env.FORCE_INTERACTIVE_MODE;
 			process.env.ELECTRON_RUN_AS_NODE = "1";
-			const { isNonInteractiveMode } = await import("../lib/cli.js");
+			const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 			expect(isNonInteractiveMode()).toBe(true);
 			delete process.env.ELECTRON_RUN_AS_NODE;
 		});
@@ -336,7 +336,7 @@ describe("CLI Module", () => {
 			Object.defineProperty(stdout, "isTTY", { value: true, writable: true, configurable: true });
 			
 			try {
-				const { isNonInteractiveMode } = await import("../lib/cli.js");
+				const { isNonInteractiveMode } = await import("../packages/core/lib/cli.js");
 				expect(isNonInteractiveMode()).toBe(false);
 			} finally {
 				Object.defineProperty(stdin, "isTTY", { value: origInputTTY, writable: true, configurable: true });
@@ -347,7 +347,7 @@ describe("CLI Module", () => {
 
 	describe("promptAccountSelection", () => {
 		it("returns null for empty candidates", async () => {
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const result = await promptAccountSelection([]);
 			expect(result).toBeNull();
 		});
@@ -355,7 +355,7 @@ describe("CLI Module", () => {
 		it("returns first candidate by selection", async () => {
 			mockRl.question.mockResolvedValueOnce("1");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },
@@ -369,7 +369,7 @@ describe("CLI Module", () => {
 		it("returns second candidate by selection", async () => {
 			mockRl.question.mockResolvedValueOnce("2");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },
@@ -382,7 +382,7 @@ describe("CLI Module", () => {
 		it("returns default on empty input", async () => {
 			mockRl.question.mockResolvedValueOnce("");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },
@@ -395,7 +395,7 @@ describe("CLI Module", () => {
 		it("returns default on quit input", async () => {
 			mockRl.question.mockResolvedValueOnce("q");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [{ accountId: "acc1", label: "Account 1" }];
 			const result = await promptAccountSelection(candidates);
 			
@@ -407,7 +407,7 @@ describe("CLI Module", () => {
 				.mockResolvedValueOnce("99")
 				.mockResolvedValueOnce("1");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [{ accountId: "acc1", label: "Account 1" }];
 			const result = await promptAccountSelection(candidates);
 			
@@ -419,7 +419,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("1");
 			const consoleSpy = vi.spyOn(console, "log");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			await promptAccountSelection(
 				[{ accountId: "acc1", label: "Account 1" }],
 				{ title: "Custom Title" }
@@ -432,7 +432,7 @@ describe("CLI Module", () => {
 			mockRl.question.mockResolvedValueOnce("1");
 			const consoleSpy = vi.spyOn(console, "log");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			await promptAccountSelection([
 				{ accountId: "acc1", label: "Account 1", isDefault: true },
 			]);
@@ -443,7 +443,7 @@ describe("CLI Module", () => {
 		it("clamps defaultIndex to valid range", async () => {
 			mockRl.question.mockResolvedValueOnce("");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },
@@ -456,7 +456,7 @@ describe("CLI Module", () => {
 		it("handles negative defaultIndex", async () => {
 			mockRl.question.mockResolvedValueOnce("");
 			
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },
@@ -478,19 +478,19 @@ describe("CLI Module", () => {
 		});
 
 		it("promptAddAnotherAccount returns false in non-interactive mode", async () => {
-			const { promptAddAnotherAccount } = await import("../lib/cli.js");
+			const { promptAddAnotherAccount } = await import("../packages/core/lib/cli.js");
 			const result = await promptAddAnotherAccount(1);
 			expect(result).toBe(false);
 		});
 
 		it("promptLoginMode returns add in non-interactive mode", async () => {
-			const { promptLoginMode } = await import("../lib/cli.js");
+			const { promptLoginMode } = await import("../packages/core/lib/cli.js");
 			const result = await promptLoginMode([{ index: 0 }]);
 			expect(result).toEqual({ mode: "add" });
 		});
 
 		it("promptAccountSelection returns default in non-interactive mode", async () => {
-			const { promptAccountSelection } = await import("../lib/cli.js");
+			const { promptAccountSelection } = await import("../packages/core/lib/cli.js");
 			const candidates = [
 				{ accountId: "acc1", label: "Account 1" },
 				{ accountId: "acc2", label: "Account 2" },

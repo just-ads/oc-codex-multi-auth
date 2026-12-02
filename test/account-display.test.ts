@@ -3,7 +3,7 @@ import {
 	maskEmailForDisplay,
 	resolveDisplayEmail,
 	resolveSeatSuffixes,
-} from "../lib/account-display.js";
+} from "../packages/core/lib/account-display.js";
 
 describe("account-display", () => {
 	describe("maskEmailForDisplay", () => {

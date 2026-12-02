@@ -14,11 +14,11 @@ import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
-import { persistAccountPool } from "../lib/auth/login-runner.js";
-import { SCOPE } from "../lib/auth/auth.js";
-import { loadAccounts, saveAccounts, setStoragePathDirect } from "../lib/storage.js";
-import type { OAuthAuthDetails } from "../lib/types.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { persistAccountPool } from "../packages/core/lib/auth/login-runner.js";
+import { SCOPE } from "../packages/core/lib/auth/auth.js";
+import { loadAccounts, saveAccounts, setStoragePathDirect } from "../packages/core/lib/storage.js";
+import type { OAuthAuthDetails } from "../packages/core/lib/types.js";
 
 const REAUTH_NOTE =
 	"Re-auth required for missing OAuth scope(s): openid, profile, email, offline_access.";

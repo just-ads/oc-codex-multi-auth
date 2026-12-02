@@ -32,17 +32,17 @@ import { join } from "node:path";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-let realStorage!: typeof import("../lib/storage.js");
+let realStorage!: typeof import("../packages/core/lib/storage.js");
 
 // Partial mock: every export stays the real implementation; the transaction
 // wrappers are vi.fn delegating so a test can inject persist failures or count
 // writes into a specific store.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		withAccountStorageTransaction: vi.fn(actual.withAccountStorageTransaction),
@@ -52,15 +52,15 @@ vi.mock("../lib/storage.js", async (importOriginal) => {
 	};
 });
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
-import { StorageTransactionContentionError } from "../lib/errors.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
+import { StorageTransactionContentionError } from "../packages/core/lib/errors.js";
 import {
 	coordinateFlaggedPersistedRefresh,
 	coordinatePersistedRefresh,
 	type CoordinatedRefreshResult,
 	type CoordinatedRefreshSuccess,
 	type PersistedRefreshIdentity,
-} from "../lib/storage/coordinated-refresh.js";
+} from "../packages/core/lib/storage/coordinated-refresh.js";
 import {
 	getFlaggedAccountsPath,
 	loadAccounts,
@@ -70,10 +70,10 @@ import {
 	setStoragePathDirect,
 	withAccountStorageTransaction,
 	withFlaggedAccountStorageTransaction,
-} from "../lib/storage.js";
-import type { FlaggedAccountMetadataV1 } from "../lib/storage/flagged.js";
-import type { AccountMetadataV3 } from "../lib/storage/migrations.js";
-import type { TokenResult } from "../lib/types.js";
+} from "../packages/core/lib/storage.js";
+import type { FlaggedAccountMetadataV1 } from "../packages/core/lib/storage/flagged.js";
+import type { AccountMetadataV3 } from "../packages/core/lib/storage/migrations.js";
+import type { TokenResult } from "../packages/core/lib/types.js";
 
 const FAR_FUTURE = 4_000_000_000_000;
 
@@ -111,8 +111,8 @@ function flaggedFixture(
 beforeAll(async () => {
 	// `vi.importActual` bypasses the partial mock above so the injected-failure
 	// wrappers can delegate to the genuine transaction functions.
-	realStorage = await vi.importActual<typeof import("../lib/storage.js")>(
-		"../lib/storage.js",
+	realStorage = await vi.importActual<typeof import("../packages/core/lib/storage.js")>(
+		"../packages/core/lib/storage.js",
 	);
 });
 

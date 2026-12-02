@@ -2,14 +2,14 @@ import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import {
   deduplicateAccounts,
   deduplicateAccountsByEmail,
   setStoragePathDirect,
   type AccountStorageV3,
-} from "../lib/storage.js";
-import type { ModelFamily } from "../lib/prompts/codex.js";
+} from "../packages/core/lib/storage.js";
+import type { ModelFamily } from "../packages/core/lib/prompts/codex.js";
 
 const TEST_ACCOUNTS = [
   { email: "account1@example.com", refresh_token: "fake_refresh_token_1_for_testing_only" },

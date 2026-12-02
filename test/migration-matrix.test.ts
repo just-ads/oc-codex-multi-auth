@@ -15,11 +15,11 @@ import { promises as fs, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir, homedir } from "node:os";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 import {
 	StorageError,
 	clearAccounts,
@@ -33,9 +33,9 @@ import {
 	setStoragePath,
 	setStoragePathDirect,
 	withAccountStorageTransaction,
-} from "../lib/storage.js";
-import { UNKNOWN_V2_FORMAT_CODE } from "../lib/storage/migrations.js";
-import type { AccountStorageV3 } from "../lib/storage/migrations.js";
+} from "../packages/core/lib/storage.js";
+import { UNKNOWN_V2_FORMAT_CODE } from "../packages/core/lib/storage/migrations.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
 import {
 	_resetBackendForTests,
 	_setBackendForTests,
@@ -44,12 +44,12 @@ import {
 	writeToKeychain,
 	KEYCHAIN_SERVICE_NAME,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
-import { MODEL_FAMILIES } from "../lib/prompts/codex.js";
-import { coordinatePersistedRefresh } from "../lib/storage/coordinated-refresh.js";
-import { createCodexKeychainTool } from "../lib/tools/codex-keychain.js";
-import { getUiRuntimeOptions } from "../lib/ui/runtime.js";
-import type { TokenResult } from "../lib/types.js";
+} from "../packages/core/lib/storage/keychain.js";
+import { MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
+import { coordinatePersistedRefresh } from "../packages/core/lib/storage/coordinated-refresh.js";
+import { createCodexKeychainTool } from "../packages/server/tools/codex-keychain.js";
+import { getUiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
+import type { TokenResult } from "../packages/core/lib/types.js";
 
 let scratch: string;
 const ORIG_KEYCHAIN = process.env.CODEX_KEYCHAIN;
@@ -814,7 +814,7 @@ describe("CELL5: flagged/main transitions + propagation", () => {
 		vi.mocked(queuedRefresh).mockResolvedValue({
 			type: "success", access: "a1", refresh: "r1", expires: Date.now() + 3_600_000,
 		} as TokenResult);
-		const { coordinateFlaggedPersistedRefresh } = await import("../lib/storage/coordinated-refresh.js");
+		const { coordinateFlaggedPersistedRefresh } = await import("../packages/core/lib/storage/coordinated-refresh.js");
 		let threw = false;
 		try {
 			await coordinateFlaggedPersistedRefresh({ organizationId: "o", accountId: "w", accountUserId: "m", refreshToken: "r0" });

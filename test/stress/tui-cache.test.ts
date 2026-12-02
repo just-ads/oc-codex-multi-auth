@@ -13,7 +13,7 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(), logWarn: vi.fn(), logDebug: vi.fn(), logError: vi.fn(),
 }));
@@ -24,7 +24,7 @@ import {
 	readTuiQuotaSnapshot,
 	createTuiQuotaSnapshot,
 	isTuiQuotaSnapshot,
-} from "../../lib/tui-quota-cache.js";
+} from "../../packages/core/lib/tui-quota-cache.js";
 
 function snap(fingerprint: string) {
 	return createTuiQuotaSnapshot({

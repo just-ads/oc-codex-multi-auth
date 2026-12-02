@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeAccountStorage } from "../lib/storage.js";
+import { normalizeAccountStorage } from "../packages/core/lib/storage.js";
 
 function accountRecord(overrides: Record<string, unknown>) {
 	return {

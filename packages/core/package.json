@@ -1,0 +1,32 @@
+{
+  "name": "@ads/oc-codex-multi-auth-core",
+  "version": "1.2.0",
+  "description": "OpenCode Codex OAuth, account-pool management, model routing, and quota services",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./quota-rpc": {
+      "types": "./dist/quota-rpc.d.ts",
+      "import": "./dist/quota-rpc.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist/", "LICENSE"],
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "build": "node ../../scripts/clean-dist.js && tsc -p tsconfig.json && node copy-oauth-success.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.117",
+    "@napi-rs/keyring": "~1.2.0",
+    "@opencode-ai/plugin": "1.19.6",
+    "@opencode/plugin": "2.4.3",
+    "proper-lockfile": "^4.1.2",
+    "zod": "4.6.7"
+  }
+}

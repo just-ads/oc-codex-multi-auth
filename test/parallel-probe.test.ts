@@ -4,10 +4,10 @@ import {
 	createProbeCandidates,
 	getTopCandidates,
 	type ProbeCandidate,
-} from "../lib/parallel-probe.js";
-import { AccountManager, type ManagedAccount } from "../lib/accounts.js";
-import { resetTrackers } from "../lib/rotation.js";
-import type { ModelFamily } from "../lib/prompts/codex.js";
+} from "../packages/core/lib/parallel-probe.js";
+import { AccountManager, type ManagedAccount } from "../packages/core/lib/accounts.js";
+import { resetTrackers } from "../packages/core/lib/rotation.js";
+import type { ModelFamily } from "../packages/core/lib/prompts/codex.js";
 
 function createMockAccount(index: number, overrides: Partial<ManagedAccount> = {}): ManagedAccount {
 	return {

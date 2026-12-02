@@ -1,8 +1,8 @@
 # ChatGPT plan allotments
 
-Reference map from `plan_type` to plan name, seat weight, and monthly price, as implemented in [`lib/plan-allotment.ts`](../lib/plan-allotment.ts) and covered by `test/plan-allotment.test.ts`. Update all three together.
+Reference map from `plan_type` to plan name, seat weight, and monthly price, as implemented in [`packages/core/lib/plan-allotment.ts`](../packages/core/lib/plan-allotment.ts) and covered by `test/plan-allotment.test.ts`. Update all three together.
 
-`plan_type` arrives from two places that agree: the `chatgpt_plan_type` claim in the OAuth access token (named via `lib/auth/plan-tier.ts`) and the `plan_type` field on `/wham/usage` (read live by `codex-limits` and the TUI).
+`plan_type` arrives from two places that agree: the `chatgpt_plan_type` claim in the OAuth access token (named via `packages/core/lib/auth/plan-tier.ts`) and the `plan_type` field on `/wham/usage` (read live by `codex-limits` and the TUI).
 
 ## Normalization
 

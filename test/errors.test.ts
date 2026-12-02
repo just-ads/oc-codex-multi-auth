@@ -9,7 +9,7 @@ import {
 	CodexValidationError,
 	CodexRateLimitError,
 	StorageError,
-} from '../lib/errors.js';
+} from '../packages/core/lib/errors.js';
 
 describe('Errors Module', () => {
 	describe('ErrorCode', () => {

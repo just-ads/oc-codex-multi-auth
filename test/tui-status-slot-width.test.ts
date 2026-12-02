@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { protectQuotaStatusSlot } from "../tui.js";
+import { protectQuotaStatusSlot } from "../packages/server/tui.js";
 
 function hostSlot(extraChild = false) {
 	let shrink = 1;

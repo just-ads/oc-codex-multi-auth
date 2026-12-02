@@ -16,7 +16,7 @@ import {
 	withSighting,
 	type PluginOrigin,
 	type PluginOriginHistory,
-} from "../lib/plugin-origin.js";
+} from "../packages/core/lib/plugin-origin.js";
 
 async function createTempRoot() {
 	return mkdtemp(join(tmpdir(), "oc-codex-origin-"));
@@ -260,7 +260,7 @@ describe("plugin-origin", () => {
 	// module; it spells the same file name itself. Each side would otherwise go
 	// on reporting confidently about a file the other never writes.
 	it("agrees with the installer about where the history lives", async () => {
-		const { __test } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		expect(__test.ORIGIN_HISTORY_FILE_NAME).toBe(HISTORY_FILE_NAME);
 		expect(__test.buildPaths("/home/dev").originHistoryPath).toBe(
@@ -299,7 +299,7 @@ describe("plugin-origin", () => {
 			},
 		}));
 		const origin = localCheckout(join(tempRoot, "checkout"));
-		const module = await import("../lib/plugin-origin.js");
+		const module = await import("../packages/core/lib/plugin-origin.js");
 
 		await expect(module.recordPluginOrigin(origin, historyPath)).resolves.toEqual(historyOf());
 		expect(module.readPluginOriginHistory(historyPath).sightings).toEqual([]);
@@ -342,7 +342,7 @@ describe("plugin-origin", () => {
 				},
 			};
 		});
-		const module = await import("../lib/plugin-origin.js");
+		const module = await import("../packages/core/lib/plugin-origin.js");
 		const origin = localCheckout(join(tempRoot, "losing-writer"));
 
 		await module.recordPluginOrigin(origin, historyPath);

@@ -16,12 +16,12 @@ All traffic is HTTPS, direct from your machine — there is no maintainer proxy.
 | Endpoint | Used for | Credentials? |
 | --- | --- | --- |
 | `https://auth.openai.com/oauth/authorize` | Browser OAuth (PKCE) — opened in your browser | — |
-| `https://auth.openai.com/oauth/token` | Code exchange + token refresh (`lib/auth/auth.ts`) | OAuth code / refresh token |
+| `https://auth.openai.com/oauth/token` | Code exchange + token refresh (`packages/core/lib/auth/auth.ts`) | OAuth code / refresh token |
 | `https://auth.openai.com/api/accounts/deviceauth/usercode` | Device-code login: request a user code | OAuth `client_id` (public) |
 | `https://auth.openai.com/api/accounts/deviceauth/token` | Device-code login: poll for authorization | `device_auth_id` + `user_code` |
 | `https://auth.openai.com/codex/device` | Device-code verification page — opened in your browser | — |
 | `https://auth.openai.com/deviceauth/callback` | Device-flow OAuth redirect URI | — |
-| `https://chatgpt.com/backend-api/codex/responses` | Model requests (`CODEX_BASE_URL` in `lib/constants.ts`) | Bearer token + `chatgpt-account-id` |
+| `https://chatgpt.com/backend-api/codex/responses` | Model requests (`CODEX_BASE_URL` in `packages/core/lib/constants.ts`) | Bearer token + `chatgpt-account-id` |
 | `https://chatgpt.com/backend-api/codex/images/generations` | V2 subscription image generation through the native OpenAI image driver | Selected host connection's OAuth bearer token + account ID when available |
 | `https://chatgpt.com/backend-api/codex/images/edits` | V2 subscription image edits through the native OpenAI image driver | Selected host connection's OAuth bearer token + account ID when available |
 | `https://chatgpt.com/backend-api/wham/usage` | Quota windows for `codex-limits`, `limits`, TUI status, and the background poller | Bearer token + `chatgpt-account-id` |
@@ -32,7 +32,7 @@ All traffic is HTTPS, direct from your machine — there is no maintainer proxy.
 | `https://raw.githubusercontent.com/openai/codex/<tag>/codex-rs/models-manager/models.json` | Model catalog / instructions for GPT-5.6+ models | — |
 | `https://raw.githubusercontent.com/openai/codex/<tag>/codex-rs/core/<prompt>.md` | Per-family Codex prompt files (ETag cached) | — |
 | `https://raw.githubusercontent.com/{sst,anomalyco}/opencode/{main,dev}/packages/opencode/src/session/prompt/codex.{txt,md}` | OpenCode bridge prompt (`OPENCODE_CODEX_PROMPT_URL` overrides the source list) | — |
-| `https://registry.npmjs.org/oc-codex-multi-auth/latest` | Optional daily update check | — |
+| `https://registry.npmjs.org/%40ads%2Foc-codex-multi-auth/latest` | Optional daily update check | — |
 
 The `wham` endpoints are the same undocumented endpoints official Codex clients use; they are reached only from quota-facing surfaces, never on the model request path.
 
@@ -79,7 +79,7 @@ subscription image route.
 
 ### npm auto-update check
 
-With `autoUpdate` on (default; off via `autoUpdate: false` or `CODEX_AUTH_AUTO_UPDATE=0`), the plugin GETs `registry.npmjs.org/oc-codex-multi-auth/latest` at most once per 24 h (cache: `~/.opencode/cache/update-check-cache.json`) and, when a newer version exists, clears the OpenCode-managed plugin cache so a restart picks it up. No tokens or prompts are sent.
+With `autoUpdate` on (default; off via `autoUpdate: false` or `CODEX_AUTH_AUTO_UPDATE=0`), the plugin checks the Server package's npm endpoint above at most once per 24 h (cache: `~/.opencode/cache/update-check-cache.json`) and, when a newer version exists, clears the OpenCode-managed plugin cache so a restart picks it up. No tokens or prompts are sent.
 
 ## Local data storage
 
@@ -113,7 +113,7 @@ Nothing is written to `~/.opencode/logs/codex-plugin/` unless `ENABLE_PLUGIN_REQ
 
 ### Redaction
 
-`lib/logger.ts` scrubs everything that reaches a log sink, in both directions:
+`packages/core/lib/logger.ts` scrubs everything that reaches a log sink, in both directions:
 
 - `SENSITIVE_KEYS` — any object field named like a credential (`access_token`, `refresh_token`, `id_token`, `authorization`, `api_key`, `secret`, `password`, `cookie`, `account_id`, `email`, …) is masked before serialization.
 - Token-shaped strings — JWTs, `sk-*` keys, `Bearer …`, hex digests, and `*_token=…` values embedded in free-form text are masked by regex.

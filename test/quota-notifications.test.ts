@@ -3,21 +3,21 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseCodexUsagePayload, type CodexUsageSummary } from "../lib/codex-usage.js";
+import { parseCodexUsagePayload, type CodexUsageSummary } from "../packages/core/lib/codex-usage.js";
 import {
 	aggregateQuotaUsage,
 	createQuotaMonitor,
 	formatQuotaNotification,
 	transitionQuotaState,
 	type AccountQuotaSummary,
-} from "../lib/quota-notifications.js";
+} from "../packages/core/lib/quota-notifications.js";
 import {
 	getQuotaNotificationStatePath,
 	readQuotaNotificationState,
 	updateQuotaNotificationState,
-} from "../lib/quota-notification-state.js";
-import { getCleanupCount } from "../lib/shutdown.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
+} from "../packages/core/lib/quota-notification-state.js";
+import { getCleanupCount } from "../packages/core/lib/shutdown.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
 
 function usage(options: {
 	fiveHourUsed?: number;

@@ -5,41 +5,38 @@ const mocks = vi.hoisted(() => ({
 	cachedOverview: vi.fn(),
 	promptStatus: vi.fn(),
 	resetsParams: vi.fn(),
-	sharedSnapshot: vi.fn(),
 	projectRoot: null as string | null,
-	freshSnapshot: true,
 	quotaStatus: undefined as Record<string, unknown> | undefined,
 	realFormat: false,
 	overviewAccounts: [] as unknown[],
 }));
 
-vi.mock("../lib/config.js", async (original) => ({
-	...await original<typeof import("../lib/config.js")>(),
+vi.mock("../packages/core/lib/config.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/config.js")>(),
 	loadPluginConfig: () => ({ codexTuiMaskEmail: true, quotaStatus: mocks.quotaStatus }),
 	getCodexTuiMaskEmail: () => true,
 }));
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	getStoragePath: () => "/tmp/opencode/accounts.json",
 	loadAccounts: async () => ({ activeIndex: 1, accounts: [
 		{ email: "first@example.com", refreshToken: "private-refresh", accessToken: "private-access", enabled: false },
 		{ accountLabel: "Work", email: "second@example.com", refreshToken: "another-refresh" },
 	] }),
 }));
-vi.mock("../lib/storage/state.js", () => ({
+vi.mock("../packages/core/lib/storage/state.js", () => ({
 	getCurrentProjectRoot: () => mocks.projectRoot,
 }));
-vi.mock("../lib/tui-quota-cache.js", () => ({
-	readTuiQuotaSnapshot: mocks.sharedSnapshot,
+vi.mock("../packages/core/lib/tui-quota-cache.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/tui-quota-cache.js")>(),
 	readTuiQuotaOverviewSnapshot: mocks.cachedOverview,
-	isFreshTuiQuotaSnapshot: () => mocks.freshSnapshot,
 	TUI_QUOTA_OVERVIEW_CACHE_FILE: "overview.json",
 }));
-vi.mock("../lib/tui-quota-overview.js", () => ({
+vi.mock("../packages/core/lib/tui-quota-overview.js", () => ({
 	fetchTuiQuotaOverview: mocks.overview,
 	toQuotaOverviewAccounts: () => mocks.overviewAccounts,
 }));
-vi.mock("../lib/tui-status.js", async (original) => {
-	const real = await original<typeof import("../lib/tui-status.js")>();
+vi.mock("../packages/core/lib/tui-status.js", async (original) => {
+	const real = await original<typeof import("../packages/core/lib/tui-status.js")>();
 	return {
 		...real,
 		formatPromptStatusText: (options: Parameters<typeof real.formatPromptStatusText>[0]) => {
@@ -51,20 +48,21 @@ vi.mock("../lib/tui-status.js", async (original) => {
 			mocks.realFormat ? real.formatQuotaOverviewStatusLines(params) : ["pool 40%"],
 	};
 });
-import { readV2Status, resetV2StatusThrottle } from "../lib/opencode-v2-status.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
-import { createUsageAccountFingerprint } from "../lib/codex-usage.js";
-import { displayWidth } from "../lib/ui/display-text.js";
+import { readV2Status, resetV2StatusThrottle } from "../packages/core/lib/opencode-v2-status.js";
+vi.mock("../packages/core/lib/codex-usage.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/codex-usage.js")>(),
+	ensureCodexUsageAccessToken: vi.fn().mockRejectedValue(new Error("no synthetic token")),
+}));
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
+import { createUsageAccountFingerprint } from "../packages/core/lib/codex-usage.js";
+import { displayWidth } from "../packages/core/lib/ui/display-text.js";
 
 beforeEach(() => {
 	resetV2StatusThrottle();
 	mocks.overview.mockReset();
 	mocks.cachedOverview.mockReset();
-	mocks.sharedSnapshot.mockReset();
-	mocks.sharedSnapshot.mockResolvedValue(null);
 	mocks.quotaStatus = undefined;
 	mocks.projectRoot = null;
-	mocks.freshSnapshot = true;
 });
 
 it("reports the effective account storage scope", async () => {
@@ -77,58 +75,41 @@ it("reports the effective account storage scope", async () => {
 it("lists every account with masked identities even when quota is unavailable", async () => {
 	mocks.overview.mockResolvedValue(null);
 	const result = await readV2Status({ width: 80 });
-	expect(result.accounts).toEqual([
+	expect(result.accounts).toMatchObject([
 		{ index: 1, label: resolveDisplayEmail("first@example.com", true), active: false, enabled: false },
 		{ index: 2, label: "Work", active: true, enabled: true },
 	]);
 	expect(JSON.stringify(result)).not.toMatch(/private-refresh|private-access|another-refresh|first@example.com|second@example.com/);
 });
 
-it("marks the account serving requests rather than the selected pool account", async () => {
-	mocks.overview.mockResolvedValue(null);
-	mocks.sharedSnapshot.mockResolvedValue({
-		source: "headers", fingerprint: createUsageAccountFingerprint({ refreshToken: "private-refresh" }),
-		fetchedAt: Date.now(), limits: [],
-	});
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([true, false]);
-	mocks.freshSnapshot = false;
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([false, true]);
-	mocks.freshSnapshot = true;
-
-	// Another project or a removed account must not influence this pool's sidebar.
-	mocks.sharedSnapshot.mockResolvedValue({ source: "headers", fingerprint: "other-pool", fetchedAt: Date.now(), limits: [] });
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([false, true]);
-});
-
-it("does not attribute a shared headers snapshot to another seeded project", async () => {
-	mocks.overview.mockResolvedValue(null);
-	mocks.sharedSnapshot.mockResolvedValue({
-		source: "headers", fingerprint: createUsageAccountFingerprint({ refreshToken: "private-refresh" }),
-		fetchedAt: Date.now(), limits: [],
-	});
-	mocks.projectRoot = "/tmp/opencode/project-a";
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([false, true]);
-	mocks.projectRoot = "/tmp/opencode/project-b";
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([false, true]);
-});
-
-it("does not mistake a usage poll for a serving-account change", async () => {
-	mocks.overview.mockResolvedValue(null);
-	mocks.sharedSnapshot.mockResolvedValue({
-		source: "usage", fingerprint: createUsageAccountFingerprint({ refreshToken: "private-refresh" }),
-		fetchedAt: Date.now(), limits: [],
-	});
-	expect((await readV2Status({ width: 80 })).accounts.map((account) => account.active)).toEqual([false, true]);
-});
-
-it("uses a one-based account index in the V2 quota status", async () => {
-	mocks.overview.mockResolvedValue({
-		fetchedAt: Date.now(),
-		accounts: [{ fingerprint: createUsageAccountFingerprint({ refreshToken: "another-refresh" }), limits: [] }],
-	});
+it("shows independent means of known pool windows, including a disabled account but not an orphan row", async () => {
+	const now = Date.now();
+	const snapshot = { fetchedAt: now, accounts: [
+		{ fingerprint: createUsageAccountFingerprint({ refreshToken: "private-refresh" }), limits: [
+			{ label: "5h", windowMinutes: 300, leftPercent: 71 },
+			{ label: "7d", windowMinutes: 10080, leftPercent: 0, resetAtMs: now },
+		] },
+		{ fingerprint: createUsageAccountFingerprint({ refreshToken: "another-refresh" }), limits: [
+			{ label: "5h", windowMinutes: 300, leftPercent: 20 },
+			{ label: "7d", windowMinutes: 10080, leftPercent: 87 },
+		] },
+		{ fingerprint: "removed-account", limits: [{ label: "5h", windowMinutes: 300, leftPercent: 1 }] },
+	] };
+	mocks.overview.mockResolvedValue(snapshot);
+	const result = await readV2Status({ width: 80 });
+	expect(mocks.promptStatus).toHaveBeenLastCalledWith(expect.objectContaining({
+		quota: { type: "ready", stale: false, fetchedAt: now, limits: [
+			{ label: "5h", windowMinutes: 300, leftPercent: 46 },
+			{ label: "7d", windowMinutes: 10080, leftPercent: 87 },
+		] },
+	}));
+	expect(result.accounts.map((account) => account.active)).toEqual([false, true]);
+	expect(result.details).toContain("20% left");
+	mocks.cachedOverview.mockResolvedValue({ ...snapshot, fetchedAt: now - 100, accounts: snapshot.accounts.map((row) =>
+		row === snapshot.accounts[1] ? { ...row, fetchedAt: now + 1, limits: [{ label: "5h", windowMinutes: 300, leftPercent: 11 }] } : row) });
 	await readV2Status({ width: 80 });
 	expect(mocks.promptStatus).toHaveBeenLastCalledWith(expect.objectContaining({
-		quota: expect.objectContaining({ accountIndex: 2, accountCount: 2 }),
+		quota: expect.objectContaining({ limits: [{ label: "5h", windowMinutes: 300, leftPercent: 41 }] }),
 	}));
 });
 
@@ -190,41 +171,24 @@ it.each([
 describe("V2 prefix width budget", () => {
 	beforeEach(() => {
 		mocks.realFormat = true;
-		mocks.overview.mockResolvedValue({ fetchedAt: Date.now(), accounts: [] });
-		mocks.sharedSnapshot.mockResolvedValue({
-			source: "headers", fingerprint: createUsageAccountFingerprint({ refreshToken: "another-refresh" }),
-			fetchedAt: Date.now(), accountIndex: 2, accountCount: 2, accountEmail: "second@example.com",
+		mocks.overview.mockResolvedValue({ fetchedAt: Date.now(), accounts: [{
+			fingerprint: createUsageAccountFingerprint({ refreshToken: "another-refresh" }),
 			limits: [
-				{ label: "5h", leftPercent: 8, resetAtMs: Date.now() + 2 * 3_600_000 + 60_000 },
-				{ label: "7d", leftPercent: 83 },
+				{ label: "5h", windowMinutes: 300, leftPercent: 8 },
+				{ label: "7d", windowMinutes: 10080, leftPercent: 83 },
 			],
-		});
+		}] });
 	});
 	afterEach(() => {
 		mocks.realFormat = false;
 		mocks.overviewAccounts = [];
 	});
 
-	it("keeps the width tier of the bare line when a prefix is set", async () => {
+	it("takes the prefix out of the compact line's width tier without double-discounting", async () => {
 		const bare = (await readV2Status({ width: 78 })).text;
-		// A 78-column terminal gets 42 columns; the next tier down gets 32.
-		expect(displayWidth(bare)).toBeGreaterThan(32);
-		expect(displayWidth(bare)).toBeLessThanOrEqual(41);
-		mocks.quotaStatus = { prefix: ">" };
-		expect((await readV2Status({ width: 78 })).text).toBe(`>${bare}`);
-	});
-
-	it("takes the prefix out of the width tier's budget", async () => {
-		const snapshot = await mocks.sharedSnapshot();
-		mocks.sharedSnapshot.mockResolvedValue({ ...snapshot, accountEmail: "second@eng.university.example.com" });
-		const bare = (await readV2Status({ width: 130 })).text;
-		// A 130-column terminal gets 64 columns.
-		expect(displayWidth(bare)).toBeGreaterThan(64 - 7);
-		expect(displayWidth(bare)).toBeLessThanOrEqual(64);
-		mocks.quotaStatus = { prefix: "OpenAI " };
-		const { text } = await readV2Status({ width: 130 });
-		expect(text.startsWith("OpenAI ")).toBe(true);
-		expect(displayWidth(text)).toBeLessThanOrEqual(64);
+		expect(bare).toMatch(/5h 8%.*7d 83%/);
+		mocks.quotaStatus = { prefix: ">".repeat(42 - displayWidth(bare)) };
+		expect((await readV2Status({ width: 78 })).text).toBe(`${mocks.quotaStatus.prefix}${bare}`);
 	});
 
 	it("hides the line when the prefix leaves no room", async () => {

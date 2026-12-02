@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	readQuotaNotificationState,
 	updateQuotaNotificationState,
-} from "../lib/quota-notification-state.js";
+} from "../packages/core/lib/quota-notification-state.js";
 
 describe("quota notification state", () => {
 	let directory: string | undefined;

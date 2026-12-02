@@ -38,7 +38,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PERF_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO = dirname(dirname(PERF_DIR)); // test/perf -> repo root
-const DIST = join(REPO, "dist");
+const CORE_DIST = join(REPO, "packages", "core", "dist");
+const SERVER_DIST = join(REPO, "packages", "server", "dist");
 const NS_PER_MS = 1e6;
 const NS_PER_US = 1e3;
 
@@ -488,62 +489,62 @@ function chunkStream(buf, chunkSize) {
 // ---------------------------------------------------------------------------
 
 const transformer = await import(
-	pathToFileURL(join(DIST, "lib/request/request-transformer.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/request-transformer.js")).href
 );
 const fetchHelpers = await import(
-	pathToFileURL(join(DIST, "lib/request/fetch-helpers.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/fetch-helpers.js")).href
 );
 const promptsCodex = await import(
-	pathToFileURL(join(DIST, "lib/prompts/codex.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/prompts/codex.js")).href
 );
 const lite = await import(
-	pathToFileURL(join(DIST, "lib/request/helpers/responses-lite.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/helpers/responses-lite.js")).href
 );
 const toolUtils = await import(
-	pathToFileURL(join(DIST, "lib/request/helpers/tool-utils.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/helpers/tool-utils.js")).href
 );
 const responseHandler = await import(
-	pathToFileURL(join(DIST, "lib/request/response-handler.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/response-handler.js")).href
 );
 const rotation = await import(
-	pathToFileURL(join(DIST, "lib/rotation.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/rotation.js")).href
 );
 const accountsMod = await import(
-	pathToFileURL(join(DIST, "lib/accounts.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/accounts.js")).href
 );
 const probe = await import(
-	pathToFileURL(join(DIST, "lib/parallel-probe.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/parallel-probe.js")).href
 );
 const backoff = await import(
-	pathToFileURL(join(DIST, "lib/request/rate-limit-backoff.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/rate-limit-backoff.js")).href
 );
 const retryBudget = await import(
-	pathToFileURL(join(DIST, "lib/request/retry-budget.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/request/retry-budget.js")).href
 );
 const storageMod = await import(
-	pathToFileURL(join(DIST, "lib/storage.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/storage.js")).href
 );
 const normalize = await import(
-	pathToFileURL(join(DIST, "lib/storage/normalize.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/storage/normalize.js")).href
 );
 const storageState = await import(
-	pathToFileURL(join(DIST, "lib/storage/state.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/storage/state.js")).href
 );
 const keychain = await import(
-	pathToFileURL(join(DIST, "lib/storage/keychain.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/storage/keychain.js")).href
 );
 const config = await import(
-	pathToFileURL(join(DIST, "lib/config.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/config.js")).href
 );
 const tuiStatus = await import(
-	pathToFileURL(join(DIST, "lib/tui-status.js")).href
+	pathToFileURL(join(CORE_DIST, "lib/tui-status.js")).href
 );
-const indexMod = await import(pathToFileURL(join(DIST, "index.js")).href);
+const indexMod = await import(pathToFileURL(join(SERVER_DIST, "index.js")).href);
 // Status-slot measurement is an internal implementation helper. The public
 // TUI entrypoint is intentionally lazy, so benchmark the runtime module it
 // delegates to rather than treating implementation exports as public API.
 const tuiRuntimeMod = await import(
-	pathToFileURL(join(DIST, "tui-runtime.js")).href
+	pathToFileURL(join(SERVER_DIST, "tui-runtime.js")).href
 );
 
 const {
@@ -598,8 +599,8 @@ if (want("import")) {
 	const importCode = (spec) =>
 		`const t=performance.now();await import(${JSON.stringify(spec)});` +
 		`console.log((performance.now()-t).toFixed(4))`;
-	const indexUrl = pathToFileURL(join(DIST, "index.js")).href;
-	const tuiUrl = pathToFileURL(join(DIST, "tui.js")).href;
+	const indexUrl = pathToFileURL(join(SERVER_DIST, "index.js")).href;
+	const tuiUrl = pathToFileURL(join(SERVER_DIST, "tui.js")).href;
 	const spawnImport = (url) => {
 		const env = { ...process.env, HOME, USERPROFILE: HOME };
 		const t0 = performance.now();

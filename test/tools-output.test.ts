@@ -8,7 +8,7 @@ import {
 	ErrorCode,
 	StorageError,
 	StorageTransactionContentionError,
-} from "../lib/errors.js";
+} from "../packages/core/lib/errors.js";
 import {
 	buildToolErrorEnvelope,
 	enrichThrownError,
@@ -19,7 +19,7 @@ import {
 	stripControlCharacters,
 	toToolCallError,
 	withToolErrorEnvelope,
-} from "../lib/tools/output.js";
+} from "../packages/server/tools/output.js";
 
 const TOOL_CONTEXT = {} as never;
 

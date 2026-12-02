@@ -22,11 +22,11 @@ import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } 
 import {
 	createAuthorizationFlow,
 	refreshAccessToken,
-} from "../../lib/auth/auth.js";
-import { startLocalOAuthServer } from "../../lib/auth/server.js";
+} from "../../packages/core/lib/auth/auth.js";
+import { startLocalOAuthServer } from "../../packages/core/lib/auth/server.js";
 import { acquireOAuthPortLock } from "../helpers/oauth-port-lock.js";
-import { AccountManager } from "../../lib/accounts.js";
-import type { AccountStorageV3 } from "../../lib/storage.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import type { AccountStorageV3 } from "../../packages/core/lib/storage.js";
 
 // Two-account pool so rotation has somewhere to go when the first account
 // is cooled down by the 401 path. Using fixed timestamps keeps the selection

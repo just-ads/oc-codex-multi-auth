@@ -15,7 +15,7 @@ Codex/GPT-5/GPT-6 models through `oc-codex-multi-auth`.
 ## 1. Install
 
 ```bash
-npx -y oc-codex-multi-auth@latest --modern
+npx -y @ads/oc-codex-multi-auth@latest --modern
 ```
 
 `--modern` registers the plugin and writes the compact model catalog: 14 base
@@ -111,8 +111,8 @@ Restart OpenCode afterward; the plugin's entry point is only loaded at startup.
 Requests go to the ChatGPT-backed Codex endpoint and stay stateless: every
 body carries `store: false` and includes `reasoning.encrypted_content` for
 multi-turn continuity. GPT-6 and GPT-5.6 models additionally use the
-responses-lite request shape. The shipped templates in
-[config/](../config/opencode-modern.json) already encode all of this.
+responses-lite request shape. The [shipped model templates](../packages/server/config/README.md)
+already encode all of this.
 
 ## Related
 

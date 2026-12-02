@@ -4,8 +4,8 @@ import { describe, it, vi } from "vitest";
 
 import { waitForFile } from "./support/wait-for-file.js";
 
-vi.mock("../lib/auth/auth.js", async (importOriginal) => ({
-	...(await importOriginal<typeof import("../lib/auth/auth.js")>()),
+vi.mock("../packages/core/lib/auth/auth.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../packages/core/lib/auth/auth.js")>()),
 	refreshAccessToken: vi.fn(async () => {
 		const exchangeLog = process.env["MULTIPROCESS_EXCHANGE_LOG"];
 		if (!exchangeLog) {
@@ -38,7 +38,7 @@ describe.skipIf(childMode === undefined)("multiprocess refresh child", () => {
 		const readyPath = requiredEnvironment("MULTIPROCESS_READY_PATH");
 		const goPath = requiredEnvironment("MULTIPROCESS_GO_PATH");
 		const { setStoragePathDirect, withAccountStorageTransaction } = await import(
-			"../lib/storage.js"
+			"../packages/core/lib/storage.js"
 		);
 		setStoragePathDirect(storagePath);
 
@@ -53,7 +53,7 @@ describe.skipIf(childMode === undefined)("multiprocess refresh child", () => {
 
 			const resultPath = requiredEnvironment("MULTIPROCESS_RESULT_PATH");
 			const { refreshAndPersistAccount } = await import(
-				"../lib/tools/refresh-account.js"
+				"../packages/core/lib/accounts/refresh-account.js"
 			);
 			await writeFile(readyPath, "ready", "utf8");
 			await waitForFile(goPath);

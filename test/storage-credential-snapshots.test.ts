@@ -7,21 +7,21 @@ import {
 	_resetBackendForTests,
 	_setBackendForTests,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
-import { TEST_HOME_ESCAPE_CODE } from "../lib/storage/test-home-guard.js";
+} from "../packages/core/lib/storage/keychain.js";
+import { TEST_HOME_ESCAPE_CODE } from "../packages/core/lib/storage/test-home-guard.js";
 import {
 	clearAccounts,
 	saveAccounts,
 	setStoragePathDirect,
 	type AccountStorageV3,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import {
 	CREDENTIAL_SNAPSHOT_PREFIX,
 	isCredentialSnapshotFileName,
 	isSignificantStorageChange,
 	pruneCredentialSnapshots,
-} from "../lib/storage/credential-snapshots.js";
-import { MODEL_FAMILIES } from "../lib/prompts/codex.js";
+} from "../packages/core/lib/storage/credential-snapshots.js";
+import { MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
 
 type StoredAccount = AccountStorageV3["accounts"][number];
 

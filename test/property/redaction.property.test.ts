@@ -13,8 +13,8 @@ import * as fc from "fast-check";
 import {
   maskEmailForDisplay,
   resolveDisplayEmail,
-} from "../../lib/account-display.js";
-import { sanitizeValue, maskString } from "../../lib/logger.js";
+} from "../../packages/core/lib/account-display.js";
+import { sanitizeValue, maskString } from "../../packages/core/lib/logger.js";
 
 const arbEmail = fc.emailAddress();
 // Opaque, non-token-shaped secrets (what real refresh tokens often look like):

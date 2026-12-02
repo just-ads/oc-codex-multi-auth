@@ -24,12 +24,12 @@ vi.mock("node:os", async () => {
 import {
 	__resetLockContentionStateForTests,
 	updateModelAccountPool,
-} from "../lib/config.js";
+} from "../packages/core/lib/config.js";
 import {
 	CodexError,
 	ConfigError,
 	ConfigLockContentionError,
-} from "../lib/errors.js";
+} from "../packages/core/lib/errors.js";
 
 describe("model account pool config lock contention", () => {
 	const configPath = join(

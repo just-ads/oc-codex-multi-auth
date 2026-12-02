@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountStorageV3 } from "../lib/storage.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 let transactionStorage: AccountStorageV3 | null = null;
 let persistedStorage: AccountStorageV3 | null = null;
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		withAccountStorageTransaction: vi.fn(
@@ -27,8 +27,8 @@ vi.mock("../lib/storage.js", async (importOriginal) => {
 	};
 });
 
-import { ensureCodexUsageAccessToken } from "../lib/codex-usage.js";
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { ensureCodexUsageAccessToken } from "../packages/core/lib/codex-usage.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 
 const accessTokenFor = (memberId: string): string => {
 	const payload = {

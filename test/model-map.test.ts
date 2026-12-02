@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
-import { MODEL_MAP, getNormalizedModel, isKnownModel } from "../lib/request/helpers/model-map.js";
-import { resolveUnsupportedCodexFallbackModel } from "../lib/request/fetch-helpers.js";
+import { MODEL_MAP, getNormalizedModel, isKnownModel } from "../packages/core/lib/request/helpers/model-map.js";
+import { resolveUnsupportedCodexFallbackModel } from "../packages/core/lib/request/fetch-helpers.js";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -390,9 +390,9 @@ describe("Model Map Module", () => {
   describe("Model count and completeness", () => {
     it("covers every model id shipped in the OpenCode config examples", () => {
       const configModelIds = [
-        ...collectConfigModelIds("config/minimal-opencode.json"),
-        ...collectConfigModelIds("config/opencode-modern.json"),
-        ...collectConfigModelIds("config/opencode-legacy.json"),
+        ...collectConfigModelIds("packages/server/config/minimal-opencode.json"),
+        ...collectConfigModelIds("packages/server/config/opencode-modern.json"),
+        ...collectConfigModelIds("packages/server/config/opencode-legacy.json"),
       ];
 
       expect(configModelIds.length).toBeGreaterThan(0);

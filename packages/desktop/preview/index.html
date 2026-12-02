@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex 额度 · 桌面预览</title>
+<style>
+  :root { color-scheme: dark; --bg:#171717; --panel:#1c1c1c; --v2-text-text-base:#d4d4d4; --v2-text-text-muted:#969696; --v2-border-border-muted:#353535; --surface-base-hover:#ffffff0c; }
+  :root.light { color-scheme:light; --bg:#fafafa; --panel:#fff; --v2-text-text-base:#353535; --v2-text-text-muted:#626262; --v2-border-border-muted:#e1e1e1; --surface-base-hover:#00000008; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100dvh; display:flex; flex-direction:column; color:var(--v2-text-text-base); background:var(--bg); font:13px/1.5 system-ui,sans-serif; }
+  .toolbar,.panel-title { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid var(--v2-border-border-muted); }
+  .actions { display:flex; align-items:center; gap:9px; }
+  #language { border:1px solid var(--v2-border-border-muted); border-radius:6px; background:var(--panel); color:inherit; font:inherit; }
+  .muted { color:var(--v2-text-text-muted); font-size:11px; }
+  .context { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  .workspace { display:flex; flex:1; min-height:0; }
+  main { flex:1; padding:24px 16px; color:var(--v2-text-text-muted); }
+  aside { display:flex; flex-direction:column; width:min(320px,100vw); background:var(--panel); border-left:1px solid var(--v2-border-border-muted); }
+  aside[hidden] { display:none; }
+  #panel { flex:1; min-height:0; }
+  .plain { border:0; border-radius:6px; background:transparent; color:var(--v2-text-text-muted); cursor:pointer; font:inherit; }
+  button:hover:not(:disabled) { background:var(--surface-base-hover) !important; }
+  @media (max-width: 540px) { main { display:none; } aside { margin-left:auto; } .title { font-size:11px; } }
+</style>
+<header class="toolbar"><span class="title">桌面预览 <span class="muted">· 模拟数据</span></span><div class="actions">
+  <span class="context muted"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--v2-border-border-muted)"/><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" pathLength="100" stroke-dasharray="42 100" transform="rotate(-90 7 7)"/></svg>42% <span>上下文</span></span>
+  <span id="slot"></span><button id="theme" class="plain" type="button">浅色</button>
+</div></header>
+<div class="workspace"><main>这是模拟的会话区域。右上角入口和额度卡片由当前插件代码渲染。</main>
+  <aside id="side"><div class="panel-title"><div class="actions"><span>Codex quota</span>
+    <select id="language" aria-label="界面语言 / Interface language">
+      <option value="zh-CN" lang="zh-CN" selected>简体中文</option>
+      <option value="en" lang="en">English</option>
+    </select>
+  </div><button class="plain" id="close" type="button" aria-label="关闭面板">×</button></div><div id="panel"></div></aside>
+</div>
+<script type="module" src="/main.js"></script>
+</html>

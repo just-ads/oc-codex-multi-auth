@@ -11,12 +11,12 @@ import {
 	resolveAndPersistAccountSelection,
 	type AccountSelectionResult,
 	type TokenSuccessWithAccount,
-} from "../lib/auth/login-runner.js";
-import { JWT_CLAIM_PATH } from "../lib/constants.js";
-import { loadAccounts, saveAccounts, setStoragePathDirect } from "../lib/storage.js";
-import type { AccountMetadataV3, AccountStorageV3 } from "../lib/storage.js";
-import * as loadSaveModule from "../lib/storage/load-save.js";
-import * as loggerModule from "../lib/logger.js";
+} from "../packages/core/lib/auth/login-runner.js";
+import { JWT_CLAIM_PATH } from "../packages/core/lib/constants.js";
+import { loadAccounts, saveAccounts, setStoragePathDirect } from "../packages/core/lib/storage.js";
+import type { AccountMetadataV3, AccountStorageV3 } from "../packages/core/lib/storage.js";
+import * as loadSaveModule from "../packages/core/lib/storage/load-save.js";
+import * as loggerModule from "../packages/core/lib/logger.js";
 
 function createTokenResult(
 	accountId: string,

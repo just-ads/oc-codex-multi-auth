@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexDiffTool } from "../lib/tools/codex-diff.js";
-import { createCodexHealthTool } from "../lib/tools/codex-health.js";
-import { createCodexListTool } from "../lib/tools/codex-list.js";
-import { createCodexStatusTool } from "../lib/tools/codex-status.js";
-import { createCodexWarmTool } from "../lib/tools/codex-warm.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
-import { createUiTheme } from "../lib/ui/theme.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexDiffTool } from "../packages/server/tools/codex-diff.js";
+import { createCodexHealthTool } from "../packages/server/tools/codex-health.js";
+import { createCodexListTool } from "../packages/server/tools/codex-list.js";
+import { createCodexStatusTool } from "../packages/server/tools/codex-status.js";
+import { createCodexWarmTool } from "../packages/server/tools/codex-warm.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
+import { createUiTheme } from "../packages/core/lib/ui/theme.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	getStoragePath: vi.fn(() => "/tmp/accounts.json"),
 }));
 
-vi.mock("../lib/accounts/warm.js", () => ({
+vi.mock("../packages/core/lib/accounts/warm.js", () => ({
 	warmAccounts: vi.fn(async (accounts: Array<{ enabled?: boolean }>) => ({
 		results: accounts.map((account, index) => ({
 			account,
@@ -30,7 +30,7 @@ vi.mock("../lib/accounts/warm.js", () => ({
 	})),
 }));
 
-import { loadAccounts } from "../lib/storage.js";
+import { loadAccounts } from "../packages/core/lib/storage.js";
 
 const TOOL_CONTEXT = {} as never;
 

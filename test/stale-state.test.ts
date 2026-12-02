@@ -8,7 +8,7 @@ import {
 	findStaleRecoverableAccounts,
 	findQuotaExhaustedAccounts,
 	type StaleStateAccount,
-} from "../lib/accounts/stale-state.js";
+} from "../packages/core/lib/accounts/stale-state.js";
 
 describe("clearRefreshedAccountStaleState", () => {
 	afterEach(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolveUnsupportedCodexFallbackModel } from "../lib/request/fetch-helpers.js";
-import { getUnsupportedCodexFallbackChain } from "../lib/config.js";
+import { resolveUnsupportedCodexFallbackModel } from "../packages/core/lib/request/fetch-helpers.js";
+import { getUnsupportedCodexFallbackChain } from "../packages/core/lib/config.js";
 
 /**
  * Model ids reach the fallback chain raw from the caller: the proxy copies

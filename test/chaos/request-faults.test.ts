@@ -20,15 +20,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
 	CircuitBreaker,
 	CircuitOpenError,
-} from "../../lib/circuit-breaker.js";
-import { handleErrorResponse } from "../../lib/request/fetch-helpers.js";
+} from "../../packages/core/lib/circuit-breaker.js";
+import { handleErrorResponse } from "../../packages/core/lib/request/fetch-helpers.js";
 import {
 	clearRateLimitBackoffState,
 	getRateLimitBackoff,
-} from "../../lib/request/rate-limit-backoff.js";
-import { AccountManager } from "../../lib/accounts.js";
-import { isRateLimitedForFamily } from "../../lib/accounts/rate-limits.js";
-import type { AccountStorageV3 } from "../../lib/storage.js";
+} from "../../packages/core/lib/request/rate-limit-backoff.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import { isRateLimitedForFamily } from "../../packages/core/lib/accounts/rate-limits.js";
+import type { AccountStorageV3 } from "../../packages/core/lib/storage.js";
 
 describe("chaos/request-faults — real fault injection", () => {
 	beforeEach(() => {

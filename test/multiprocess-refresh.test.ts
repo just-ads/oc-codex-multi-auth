@@ -10,7 +10,7 @@ import {
 	loadAccounts,
 	setStoragePathDirect,
 	withAccountStorageTransaction,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import { waitForFile } from "./support/wait-for-file.js";
 
 type ChildResult = {

@@ -1,73 +1,20 @@
 {
-  "name": "@ads/oc-codex-multi-auth",
-  "version": "6.34.3",
-  "description": "OpenCode plugin for ChatGPT Plus/Pro OAuth with Codex/GPT-5 routing, multi-account rotation, account switching, health checks, diagnostics, and recovery tools",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./rotation": {
-      "types": "./dist/lib/custom-rotation/contract.d.ts",
-      "import": "./dist/lib/custom-rotation/contract.js"
-    },
-    "./tui": {
-      "types": "./dist/tui.d.ts",
-      "import": "./dist/tui.js"
-    }
-  },
+  "name": "oc-codex-multi-auth-workspace",
+  "version": "6.36.0",
+  "private": true,
+  "workspaces": ["packages/core", "packages/server", "packages/desktop"],
   "type": "module",
-  "license": "MIT",
-  "author": "ndycode",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ndycode/oc-codex-multi-auth.git"
-  },
-  "keywords": [
-    "opencode",
-    "opencode-plugin",
-    "opencode-auth",
-    "openai",
-    "chatgpt",
-    "chatgpt-plus",
-    "chatgpt-pro",
-    "oauth",
-    "oauth2",
-    "oauth-login",
-    "pkce",
-    "codex",
-    "codex-auth",
-    "codex-oauth",
-    "gpt-5",
-    "gpt-5-5",
-    "multi-account",
-    "account-rotation",
-    "account-switching",
-    "account-health",
-    "health-checks",
-    "quota-management",
-    "diagnostics",
-    "recovery-tools",
-    "terminal-ui",
-    "developer-tools",
-    "typescript",
-    "nodejs"
-  ],
-  "homepage": "https://github.com/ndycode/oc-codex-multi-auth#readme",
-  "bugs": {
-    "url": "https://github.com/ndycode/oc-codex-multi-auth/issues"
-  },
   "scripts": {
-    "build": "node scripts/clean-dist.js && tsc && node scripts/copy-oauth-success.js",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run build -w @ads/oc-codex-multi-auth-core && npm run build -w @ads/oc-codex-multi-auth",
+    "build:desktop": "npm run build -w @ads/oc-codex-multi-auth-core && npm run build -w @ads/oc-codex-multi-auth-desktop",
+    "preview:desktop": "vite --config packages/desktop/preview/vite.config.mjs",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p packages/desktop/tsconfig.gui.json",
     "lint": "npm run lint:ts && npm run lint:scripts",
     "lint:ts": "eslint . --ext .ts",
-    "lint:scripts": "eslint scripts --ext .js",
+    "lint:scripts": "eslint scripts packages/server/scripts --ext .js",
     "lint:fix": "npm run lint:ts:fix && npm run lint:scripts:fix",
     "lint:ts:fix": "eslint . --ext .ts --fix",
-    "lint:scripts:fix": "eslint scripts --ext .js --fix",
+    "lint:scripts:fix": "eslint scripts packages/server/scripts --ext .js --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
@@ -78,33 +25,18 @@
     "audit:dev:allowlist": "node scripts/audit-dev-allowlist.js",
     "audit:ci": "npm run audit:prod && npm run audit:dev:allowlist",
     "bench": "npm run build && node --expose-gc test/perf/bench.mjs",
-    "prepublishOnly": "npm run build",
     "prepare": "husky"
   },
-  "bin": {
-    "oc-codex-multi-auth": "scripts/install-oc-codex-multi-auth.js"
-  },
-  "files": [
-    "dist/",
-    "assets/",
-    "config/",
-    "scripts/",
-    "README.md",
-    "LICENSE"
-  ],
   "lint-staged": {
     "*.ts": [
       "eslint --max-warnings=0 --fix --no-warn-ignored"
     ],
-    "scripts/**/*.js": [
+    "**/scripts/**/*.js": [
       "eslint --max-warnings=0 --fix --no-warn-ignored"
     ]
   },
   "engines": {
     "node": ">=22.19.0"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.2.4",
@@ -122,17 +54,9 @@
     "lint-staged": "^16.2.7",
     "typescript": "^5.9.3",
     "typescript-language-server": "^5.1.3",
+    "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.10",
     "vitest": "^4.1.11"
-  },
-  "dependencies": {
-    "@ai-sdk/openai": "^3.0.117",
-    "@napi-rs/keyring": "~1.2.0",
-    "@opencode-ai/plugin": "1.19.6",
-    "@opencode/plugin": "2.4.3",
-    "@opentui/solid": "0.9.10",
-    "proper-lockfile": "^4.1.2",
-    "solid-js": "1.9.20",
-    "zod": "4.6.7"
   },
   "overrides": {
     "esbuild": "^0.28.1",

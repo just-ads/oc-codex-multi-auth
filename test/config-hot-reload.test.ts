@@ -8,7 +8,7 @@ vi.mock("node:os", async (original) => ({
 	...await original<typeof import("node:os")>(),
 	homedir: () => home.path,
 }));
-vi.mock("../lib/logger.js", () => ({ logWarn: vi.fn() }));
+vi.mock("../packages/core/lib/logger.js", () => ({ logWarn: vi.fn() }));
 
 describe("config hot reload", () => {
 	let configPath: string;
@@ -26,7 +26,7 @@ describe("config hot reload", () => {
 
 	it("reuses the parsed object when the file stat is unchanged", async () => {
 		writeFileSync(configPath, '{"retryAllAccountsRateLimited":true}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const first = loadPluginConfig();
 		expect(loadPluginConfig()).toBe(first);
 	});
@@ -34,7 +34,7 @@ describe("config hot reload", () => {
 	it("reloads changed values when size changes with the same mtime", async () => {
 		writeFileSync(configPath, '{"retryAllAccountsRateLimited":true}');
 		utimesSync(configPath, 100, 100);
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const first = loadPluginConfig();
 		writeFileSync(configPath, '{"retryAllAccountsRateLimited":false}');
 		utimesSync(configPath, 100, 100);
@@ -49,7 +49,7 @@ describe("config hot reload", () => {
 		expect(secondContent).toHaveLength(firstContent.length);
 		writeFileSync(configPath, firstContent);
 		utimesSync(configPath, 100, 100);
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const first = loadPluginConfig();
 		writeFileSync(configPath, secondContent);
 		utimesSync(configPath, 100, 100);
@@ -60,7 +60,7 @@ describe("config hot reload", () => {
 
 	it("reloads when mtime changes with the same size", async () => {
 		writeFileSync(configPath, '{"retryAllAccountsMaxRetries":1}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		loadPluginConfig();
 		const previous = statSync(configPath);
 		writeFileSync(configPath, '{"retryAllAccountsMaxRetries":2}');
@@ -69,7 +69,7 @@ describe("config hot reload", () => {
 	});
 
 	it("keeps the last usable config during deletion and notices recreation", async () => {
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const defaults = loadPluginConfig();
 		expect(loadPluginConfig()).toBe(defaults);
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
@@ -81,7 +81,7 @@ describe("config hot reload", () => {
 	});
 	it.each(['{', 'null', '[]'])("keeps the global pool selected while the config is invalid: %s", async (invalid) => {
 		writeFileSync(configPath, '{"perProjectAccounts":false,"retryAllAccountsRateLimited":false}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const valid = loadPluginConfig();
 		writeFileSync(configPath, invalid);
 		expect(loadPluginConfig()).toBe(valid);
@@ -92,8 +92,8 @@ describe("config hot reload", () => {
 
 	it("warns only once per parse and keeps env getters live", async () => {
 		writeFileSync(configPath, '{"fallbackOnUnsupportedCodexModel":true}');
-		const { loadPluginConfig, getCodexTuiMaskEmail } = await import("../lib/config.js");
-		const { logWarn } = await import("../lib/logger.js");
+		const { loadPluginConfig, getCodexTuiMaskEmail } = await import("../packages/core/lib/config.js");
+		const { logWarn } = await import("../packages/core/lib/logger.js");
 		const first = loadPluginConfig();
 		loadPluginConfig();
 		expect(logWarn).toHaveBeenCalledTimes(1);

@@ -30,14 +30,14 @@ import {
 	readFlaggedFromKeychain,
 	writeFlaggedToKeychain,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
+} from "../packages/core/lib/storage/keychain.js";
 import {
 	clearFlaggedAccounts,
 	loadFlaggedAccounts,
 	saveFlaggedAccounts,
-} from "../lib/storage.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
-import type { FlaggedAccountStorageV1 } from "../lib/storage/flagged.js";
+} from "../packages/core/lib/storage.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
+import type { FlaggedAccountStorageV1 } from "../packages/core/lib/storage/flagged.js";
 
 /** Same shape as the mock in `storage-keychain.test.ts`, plus a delete gate. */
 interface MockBackend extends KeychainBackend {
@@ -347,7 +347,7 @@ describe("flagged-store load/save/clear with CODEX_KEYCHAIN", () => {
 			{ encoding: "utf-8", mode: 0o600 },
 		);
 		const { migrateOnDiskJsonToKeychainBackup } = await import(
-			"../lib/storage/load-save.js"
+			"../packages/core/lib/storage/load-save.js"
 		);
 		await migrateOnDiskJsonToKeychainBackup(flaggedPath, async () => undefined);
 		expect(existsSync(flaggedPath)).toBe(false);
@@ -360,7 +360,7 @@ describe("flagged-store load/save/clear with CODEX_KEYCHAIN", () => {
 		setOptIn(false);
 		await saveFlaggedAccounts(makeFlagged());
 		const { migrateOnDiskJsonToKeychainBackup } = await import(
-			"../lib/storage/load-save.js"
+			"../packages/core/lib/storage/load-save.js"
 		);
 		await migrateOnDiskJsonToKeychainBackup(flaggedPath, async () => undefined);
 		await fs.writeFile(

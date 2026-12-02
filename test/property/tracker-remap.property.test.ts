@@ -4,7 +4,7 @@ import {
   HealthScoreTracker,
   TokenBucketTracker,
   remapIndexedKeys,
-} from "../../lib/rotation.js";
+} from "../../packages/core/lib/rotation.js";
 
 /**
  * DEEP STRESS: rotation tracker index-remap invariant.

@@ -5,8 +5,8 @@ import {
   filterInput,
   getReasoningConfig,
   transformRequestBody,
-} from "../../lib/request/request-transformer.js";
-import type { InputItem, RequestBody } from "../../lib/types.js";
+} from "../../packages/core/lib/request/request-transformer.js";
+import type { InputItem, RequestBody } from "../../packages/core/lib/types.js";
 import { arbModel, arbMessageRole } from "./helpers.js";
 
 describe("normalizeModel property tests", () => {

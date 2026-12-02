@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexNoteTool } from "../lib/tools/codex-note.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexNoteTool } from "../packages/server/tools/codex-note.js";
 import {
 	StorageTransactionContentionError,
-} from "../lib/errors.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
-import { createUiTheme } from "../lib/ui/theme.js";
+} from "../packages/core/lib/errors.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
+import { createUiTheme } from "../packages/core/lib/ui/theme.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
 
 type Persist = (storage: AccountStorageV3) => Promise<void>;
 type TxHandler = (

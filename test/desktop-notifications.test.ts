@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createDesktopNotifier, isDesktopNotificationSupported } from "../lib/desktop-notifications.js";
+import { createDesktopNotifier, isDesktopNotificationSupported } from "../packages/core/lib/desktop-notifications.js";
 
 type ExecuteCallback = (error: Error | null) => void;
 

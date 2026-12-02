@@ -15,30 +15,26 @@ The npm bin is an installer for OpenCode config plus a thin standalone CLI
 
 ```text
 ./
-├── index.ts        # thin lazy V1/V2 entrypoint; default export { id, server, setup }
-├── index-runtime.ts # shared plugin implementation: auth loader, fetch pipeline, rotation, ToolContext
-├── tui.ts          # thin lazy TUI entrypoint; default export also carries V2 `setup`
-├── tui-runtime.ts  # TUI implementation: prompt quota status + details
-├── lib/            # core runtime — module map and subsystem tables in lib/AGENTS.md
-├── lib/tools/      # 26 `codex-*` tool factories + registry — see lib/tools/AGENTS.md
-├── test/           # vitest suites — see test/AGENTS.md
-├── scripts/        # npm bin (installer + standalone CLI), build and audit helpers
-├── config/         # shipped opencode.json templates (minimal/modern/legacy)
+├── packages/
+│   ├── core/       # installable V2 OAuth/routing plugin; shared runtime (lib/)
+│   ├── server/     # Agent tools, V1/TUI compatibility, installer and config templates
+│   └── desktop/    # OpenCode Desktop plugin; activates Core and adds the quota card
+├── test/           # shared Vitest suites — see test/AGENTS.md
+├── scripts/        # workspace build, audit and smoke helpers
 ├── docs/           # user docs; docs/development/ holds maintainer guides
 ├── skills/         # repo-local setup skill
 ├── assets/         # static assets
-├── .codex-plugin/  # plugin metadata (version must match package.json)
-└── dist/           # build output — generated, never edit
+└── .codex-plugin/  # repository plugin metadata (version matches Server)
 ```
 
 ## WHERE TO LOOK
 
 | Task | Location |
 | --- | --- |
-| V1 plugin orchestration | `index.ts` — OAuth loader, request pipeline, metrics, recovery, `ToolContext` assembly |
-| TUI quota status | `tui.ts`, `lib/tui-status.ts`, `lib/tui-quota-cache.ts`, `lib/codex-usage.ts` |
-| OpenCode V2 adapter | `lib/opencode-v2.ts` + `lib/opencode-v2-provider.ts`, `lib/opencode-v2-rpc.ts`, `lib/opencode-v2-status.ts`, `lib/opencode-v2-tui.ts` |
-| `codex-*` tools | `lib/tools/index.ts` registry + one factory file per tool |
+| Shared runtime | `packages/core/index-runtime.ts` — OAuth loader, request pipeline, metrics, recovery, `ToolContext` assembly |
+| TUI quota status | `packages/server/tui.ts`, Core `lib/tui-status.ts`, `lib/tui-quota-cache.ts`, `lib/codex-usage.ts` |
+| OpenCode V2 adapter | Core `lib/opencode-v2.ts`, Server `opencode-v2-tui.ts`, Desktop `index.ts` and `gui.tsx` |
+| `codex-*` tools | `packages/server/tools/index.ts` registry + one factory file per tool |
 | OAuth (PKCE, callback server, device/manual login) | `lib/auth/` |
 | Account selection, health, cooldowns | `lib/accounts.ts`, `lib/accounts/`, `lib/rotation.ts`, `lib/health.ts`, `lib/parallel-probe.ts` |
 | Account storage (V3 JSON, keychain, locks, refresh coordination) | `lib/storage.ts`, `lib/storage/` |
@@ -46,17 +42,17 @@ The npm bin is an installer for OpenCode config plus a thin standalone CLI
 | Model families + prompt templates | `lib/prompts/` |
 | Plugin config + env overrides | `lib/config.ts`, `lib/schemas.ts` |
 | Session recovery | `lib/recovery.ts`, `lib/recovery/` |
-| Installer + standalone CLI | `scripts/install-oc-codex-multi-auth.js`, `scripts/install-oc-codex-multi-auth-core.js` |
+| Installer + standalone CLI | `packages/server/scripts/install-oc-codex-multi-auth.js` and `install-oc-codex-multi-auth-core.js` |
 | Maintainer architecture | `docs/development/ARCHITECTURE.md`; user-facing: `docs/architecture.md` |
 
 ## OPENCODE V2
 
-V2 loads the same package via `setup`, not the V1 `server` hook. `index.ts`'s
-default export is `{ id, server, setup }`; `setup` dynamically imports
-`lib/opencode-v2.ts` and passes `createPluginRuntime` (the V1 factory), so
-rotation, the auth loader, the tool registry, and the disposal hook are shared —
-only the host contract differs. Per-location `createStorageScope`
-(`lib/storage/state.ts`) keeps each V2 location's account-storage state separate.
+V2 loads each package via `setup`, not the V1 `server` hook. Core binds OAuth,
+routing, and status via `lib/opencode-v2.ts`; it can be configured alone or
+activated automatically by the Server and Desktop plugins. Server's `index.ts`
+adds Agent tools and retains the combined V1 `server` hook. Desktop independently
+adds the quota card. A per-location lease shares the Core runtime and preserves
+its storage scope across plugin unloads and registration handoffs.
 
 - The adapter reroutes only supported OpenAI chat models through a distinct `aisdk:` package identity (`lib/opencode-v2-provider.ts`), then installs chat-only `aisdk` hooks that re-add the stateless contract (`store: false`, `reasoning.encrypted_content`, `opencode/<version>` UA) and strip server-side references (`previousResponseId`, `conversation`) that the Codex backend rejects. Provider defaults and non-chat protocols stay native. On OpenCode 2.2.7+, Codex images use the native `openai/images` entrypoint and the host's selected subscription credential, not the chat pool's fetch/body transforms.
 - Quota/accounts status reaches TUIs over `CodexStatusRpc.status` — a remote TUI never touches credential files.
@@ -89,6 +85,7 @@ only the host contract differs. Per-location `createStorageScope`
 
 ```bash
 npm run build            # clean dist + tsc + emit oauth-success.html
+npm run build:desktop    # build core and the optional desktop package
 npm run typecheck        # tsc --noEmit
 npm run lint             # eslint .ts + scripts/*.js
 npm test                 # vitest run
@@ -101,9 +98,9 @@ The installer writes the real `~/.config/opencode/opencode.json` and `tui.json` 
 whoever runs it:
 
 ```bash
-npx -y oc-codex-multi-auth@latest          # register plugin entries only
-npx -y oc-codex-multi-auth@latest --full   # also install the explicit model catalog
-npx -y oc-codex-multi-auth@latest update   # refresh package cache; never reads/writes config
+npx -y @ads/oc-codex-multi-auth@latest          # register plugin entries only
+npx -y @ads/oc-codex-multi-auth@latest --full   # also install the explicit model catalog
+npx -y @ads/oc-codex-multi-auth@latest update   # refresh package cache; never reads/writes config
 ```
 
 Other modes: `--modern` (compact config), `--legacy` (explicit-only), `--v2`,

@@ -17,7 +17,7 @@ import {
 	getRequestId,
 	initLogger,
 	type LogClient,
-} from '../lib/logger.js';
+} from '../packages/core/lib/logger.js';
 
 vi.mock('node:fs', async (importOriginal) => {
 	const actual = await importOriginal() as Record<string, unknown>;
@@ -37,7 +37,7 @@ const loadLoggerModule = async (env: Record<string, string>) => {
 	for (const [key, value] of Object.entries(env)) {
 		vi.stubEnv(key, value);
 	}
-	return import('../lib/logger.js');
+	return import('../packages/core/lib/logger.js');
 };
 
 describe('Logger Module', () => {
@@ -917,7 +917,7 @@ describe('Logger Module', () => {
 	// via keyed extraction.
 	describe('maskString redacts OpenAI opaque tokens in free-form JSON', () => {
 		it('redacts refresh_token values in JSON strings', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"refresh_token":"abcdefghij-opaque-token-12345"}';
 			const out = __testOnly.maskString(input);
 			expect(out).not.toContain('abcdefghij-opaque-token-12345');
@@ -926,7 +926,7 @@ describe('Logger Module', () => {
 		});
 
 		it('redacts access_token values in JSON strings', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"access_token": "opaque-access-ABCDEFGH123456"}';
 			const out = __testOnly.maskString(input);
 			expect(out).not.toContain('opaque-access-ABCDEFGH123456');
@@ -934,21 +934,21 @@ describe('Logger Module', () => {
 		});
 
 		it('redacts id_token values in JSON strings', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"id_token":"some-opaque-id-token-value-1234"}';
 			const out = __testOnly.maskString(input);
 			expect(out).not.toContain('some-opaque-id-token-value-1234');
 		});
 
 		it('redacts refresh_token in query-string / URL-encoded form', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = 'POST /token refresh_token=raw-opaque-token-XYZ789';
 			const out = __testOnly.maskString(input);
 			expect(out).not.toContain('raw-opaque-token-XYZ789');
 		});
 
 		it('preserves non-token JSON structure while redacting only the token value', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"token_type":"Bearer","expires_in":3600,"refresh_token":"aaaa-bbbb-cccc-dddd-eeee"}';
 			const out = __testOnly.maskString(input);
 			expect(out).toContain('token_type');
@@ -962,7 +962,7 @@ describe('Logger Module', () => {
 		// "access_token"), the old impl masked the key and leaked the value.
 		// Fix uses lastIndexOf so the trailing value always wins.
 		it('redacts token value even when value is substring of key name (access)', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"access_token":"access"}';
 			const out = __testOnly.maskString(input);
 			// Key must survive intact.
@@ -974,7 +974,7 @@ describe('Logger Module', () => {
 		});
 
 		it('redacts token value even when value is substring of key name (refresh)', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const input = '{"refresh_token":"refresh"}';
 			const out = __testOnly.maskString(input);
 			expect(out).toContain('refresh_token');
@@ -983,7 +983,7 @@ describe('Logger Module', () => {
 		});
 
 		it('redacts long token value when value is substring of key name', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			// Long value (>12 chars) so maskToken keeps head/tail, and value
 			// contains the key fragment "access_token" inside it — worst case.
 			const longValue = 'access_token-payload-xyz987654321';
@@ -996,7 +996,7 @@ describe('Logger Module', () => {
 		});
 
 		it('masks the entire local part of an overlong (>64 char) email address', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			// The old `{1,64}`-bounded local part let the match start mid-way
 			// through a longer local part — the first N-64 chars then stayed
 			// visible in masked error text (greptile P1 on PR #280).
@@ -1009,7 +1009,7 @@ describe('Logger Module', () => {
 		});
 
 		it('does not start an email match inside a longer identifier run', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			// A host-like run glued to the local part (e.g. `user-service@x.io`)
 			// is one identifier — masking must cover the whole local half, not
 			// just the suffix past the 64-char bound.
@@ -1026,7 +1026,7 @@ describe('Logger Module', () => {
 	// opaque, non-token-shaped values are masked rather than emitted verbatim.
 	describe('sanitizeValue email + cookie masking (audit fix #7)', () => {
 		it('masks an email key domain-preserving (not maskToken first-6 leak)', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const out = __testOnly.sanitizeValue({ email: 'alice@example.com' }) as {
 				email: string;
 			};
@@ -1039,7 +1039,7 @@ describe('Logger Module', () => {
 		});
 
 		it('masks a Cookie header key whose value is not token-shaped', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const rawCookie = 'sessionid=abc123def456; Path=/';
 			const out = __testOnly.sanitizeValue({ Cookie: rawCookie }) as {
 				Cookie: string;
@@ -1052,7 +1052,7 @@ describe('Logger Module', () => {
 		});
 
 		it('masks a Set-Cookie header key (normalized to setcookie)', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const rawSetCookie = 'auth=topsecretvalue9999; HttpOnly';
 			const out = __testOnly.sanitizeValue({ 'Set-Cookie': rawSetCookie }) as {
 				'Set-Cookie': string;
@@ -1062,7 +1062,7 @@ describe('Logger Module', () => {
 		});
 
 		it('masks email even when nested inside an object', async () => {
-			const { __testOnly } = await import('../lib/logger.js');
+			const { __testOnly } = await import('../packages/core/lib/logger.js');
 			const out = __testOnly.sanitizeValue({
 				account: { email: 'bob.smith@corp.example.org' },
 			}) as { account: { email: string } };

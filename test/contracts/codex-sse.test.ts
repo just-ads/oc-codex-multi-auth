@@ -18,7 +18,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { convertSseToJson } from "../../lib/request/response-handler.js";
+import { convertSseToJson } from "../../packages/core/lib/request/response-handler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(

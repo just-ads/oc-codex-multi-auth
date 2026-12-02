@@ -1,25 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexEnableTool } from "../lib/tools/codex-enable.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexEnableTool } from "../packages/server/tools/codex-enable.js";
 import {
 	AUTH_FAILURE_DISABLE_NOTE_MARKER,
 	WORKSPACE_DEACTIVATED_NOTE_MARKER,
-} from "../lib/accounts/state.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
+} from "../packages/core/lib/accounts/state.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 }));
 
-vi.mock("../lib/accounts.js", () => ({
+vi.mock("../packages/core/lib/accounts.js", () => ({
 	AccountManager: { loadFromDisk: vi.fn(async () => ({})) },
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
-import { AccountManager } from "../lib/accounts.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 
 /**
  * Same transaction stand-in as the codex-remove suite: hands the handler the

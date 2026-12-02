@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("../lib/prompts/codex.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/prompts/codex.js")>();
+vi.mock("../packages/core/lib/prompts/codex.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/prompts/codex.js")>();
 	return {
 		...actual,
 		getCodexInstructions: vi.fn(async () => "test-instructions"),
@@ -12,10 +12,10 @@ import {
 	buildWarmRequestBody,
 	warmAccountWindow,
 	WARM_ATTEMPT_HARD_CEILING,
-} from "../lib/accounts/warm-request.js";
-import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../lib/request/fetch-helpers.js";
-import { getReasoningConfig } from "../lib/request/request-transformer.js";
-import { CODEX_BASE_URL } from "../lib/constants.js";
+} from "../packages/core/lib/accounts/warm-request.js";
+import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../packages/core/lib/request/fetch-helpers.js";
+import { getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
+import { CODEX_BASE_URL } from "../packages/core/lib/constants.js";
 
 // A real `Response` so `ok`, headers and body semantics match production
 // instead of a hand-rolled object behind a type assertion.

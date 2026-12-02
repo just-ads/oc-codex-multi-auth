@@ -20,7 +20,7 @@ import {
   setStoragePathDirect,
   withAccountStorageTransaction,
   type AccountStorageV3,
-} from "../../lib/storage.js";
+} from "../../packages/core/lib/storage.js";
 
 function makeStorage(n: number): AccountStorageV3 {
   return {

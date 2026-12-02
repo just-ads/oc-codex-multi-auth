@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { REDIRECT_URI } from "../lib/auth/auth.js";
+import { REDIRECT_URI } from "../packages/core/lib/auth/auth.js";
 import {
 	OAUTH_CALLBACK_BIND_HOSTS,
 	OAUTH_CALLBACK_BIND_URL,
 	OAUTH_CALLBACK_LOOPBACK_HOST,
 	OAUTH_CALLBACK_PATH,
 	OAUTH_CALLBACK_PORT,
-} from "../lib/oauth-constants.js";
+} from "../packages/core/lib/oauth-constants.js";
 
 describe("oauth callback constants", () => {
 	it("keeps the OAuth callback runtime values aligned", () => {

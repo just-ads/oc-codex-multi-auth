@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
 	renderCodexOpenCodeBridge,
 	CODEX_OPENCODE_BRIDGE,
-} from "../lib/prompts/codex-opencode-bridge.js";
+} from "../packages/core/lib/prompts/codex-opencode-bridge.js";
 
 describe("renderCodexOpenCodeBridge", () => {
 	it("renders the runtime tool manifest for safe names", () => {

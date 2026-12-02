@@ -14,15 +14,15 @@
  *  D) Settled-rotation reuse caps late arrivals at the recorded result.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { RefreshQueue, resetRefreshQueue } from "../../lib/refresh-queue.js";
-import * as authModule from "../../lib/auth/auth.js";
-import type { TokenResult } from "../../lib/types.js";
+import { RefreshQueue, resetRefreshQueue } from "../../packages/core/lib/refresh-queue.js";
+import * as authModule from "../../packages/core/lib/auth/auth.js";
+import type { TokenResult } from "../../packages/core/lib/types.js";
 
-vi.mock("../../lib/auth/auth.js", () => ({
+vi.mock("../../packages/core/lib/auth/auth.js", () => ({
 	refreshAccessToken: vi.fn(),
 }));
 
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(),
 	logWarn: vi.fn(),

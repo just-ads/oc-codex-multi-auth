@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "noEmit": true,
+    "paths": {
+      "@ads/oc-codex-multi-auth-core": ["../core/index.ts"],
+      "@ads/oc-codex-multi-auth-core/quota-rpc": ["../core/quota-rpc.ts"]
+    }
+  },
+  "include": ["gui.tsx", "index.ts", "vite.gui.config.ts", "../../lib/**/*.d.ts"]
+}

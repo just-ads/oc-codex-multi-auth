@@ -7,8 +7,8 @@ Public overview of how the plugin installs config, handles ChatGPT Plus/Pro OAut
 ## The Short Version
 
 - `oc-codex-multi-auth` is an OpenCode plugin. Its npm bin is an installer plus a small standalone CLI, not a replacement for OpenCode.
-- OpenCode loads `dist/index.js` as the provider plugin (built from `index.ts`) and `dist/tui.js` as the TUI quota-status plugin (built from `tui.ts`). On OpenCode 2.0.16+, the same default exports also carry a V2 `setup` hook (`lib/opencode-v2*.ts`) that reuses the shared V1 runtime.
-- The plugin registers **26** `codex-*` tools via **26 per-file factories** under `lib/tools/` (`codex-list`, `codex-switch`, `codex-warm`, `codex-accounts`, and 22 others).
+- On OpenCode V2, Core owns OAuth and routing, Server adds Agent tools, and Desktop adds the quota card. Server and Desktop both activate Core automatically. Server retains the V1 provider hook and compatibility `./tui` export.
+- The plugin registers **26** `codex-*` tools via **26 per-file factories** under `packages/server/tools/` (`codex-list`, `codex-switch`, `codex-warm`, `codex-accounts`, and 22 others).
 - Requests to the ChatGPT-backed Codex API stay stateless: `store: false`, `stream: true`, and `reasoning.encrypted_content`.
 - GPT-6.2 Astra/Sol, GPT-6 Astra/Sol/Luna, GPT-6.1 Sol/Terra, the Daybreak tiers, and GPT-5.6 use the responses-lite request shape; other models keep the classic shape.
 - Account, config, backup, log, and quota state stays local under `~/.opencode` and `~/.config/opencode`. The global account pool is the default; per-project account pools are opt-in.
@@ -18,7 +18,7 @@ Public overview of how the plugin installs config, handles ChatGPT Plus/Pro OAut
 ## Data Flow
 
 ```text
-opencode auth login                npx -y oc-codex-multi-auth@latest
+opencode auth login                npx -y @ads/oc-codex-multi-auth@latest
   | OAuth (port 1455 callback)       | writes opencode.json / tui.json,
   v                                  | model catalog, cache cleanup
 ~/.opencode account pool (V3)  <-----+
@@ -46,7 +46,7 @@ tui.ts renders prompt quota status; codex-* tools expose the same state
 
 ### Installer and standalone CLI
 
-`oc-codex-multi-auth` → `scripts/install-oc-codex-multi-auth.js` (delegates to `scripts/install-oc-codex-multi-auth-core.js`).
+`oc-codex-multi-auth` → `packages/server/scripts/install-oc-codex-multi-auth.js` (delegates to `packages/server/scripts/install-oc-codex-multi-auth-core.js`).
 
 | Flag | Config written |
 | --- | --- |
@@ -58,7 +58,7 @@ tui.ts renders prompt quota status; codex-* tools expose the same state
 
 Standalone commands (no agent loop): `doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`. See [tools-and-cli.md](tools-and-cli.md).
 
-### Provider plugin (`index.ts`)
+### Provider plugin (`packages/server/index.ts`)
 
 Owns the auth loader, account manager lifecycle, the custom fetch pipeline, runtime metrics, and `ToolContext` construction for the tool registry. `PluginInput.directory` (falling back to `worktree`) identifies the project for opt-in per-project storage; the global pool is used by default.
 
@@ -67,14 +67,14 @@ Auth methods exposed to OpenCode are the **four OAuth labels only**: default bro
 ### Request pipeline
 
 - URL rewrite to `chatgpt.com/backend-api/codex/responses` by default. `OPENAI_BASE_URL` is honored only when `CODEX_AUTH_ALLOW_OPENAI_BASE_URL=1` explicitly trusts a gateway, and the check is fail-closed: HTTPS required for remote hosts, literal loopback IPs (`127.0.0.0/8`, `::1`) are the only HTTP targets, credentials/query/fragments and redirects are rejected. A rejected value fails loudly with a `[oc-codex-multi-auth]`-prefixed error.
-- **Native mode** (default) preserves the host payload shape, normalizes the model name, clamps any host-supplied reasoning effort to the family envelope (`ultra` goes out as the catalog's multi-agent effort: `xhigh` on Astra/6.1 Sol/6.1 Terra, `max` elsewhere), resolves the service tier, and upserts one `## Backend Model Identity` developer message naming the outgoing model. `store: false` and `reasoning.encrypted_content` ride in via the shipped config templates. **Legacy mode** (`lib/request/request-transformer.ts`) applies compatibility rewrites and sets all three invariants unconditionally.
+- **Native mode** (default) preserves the host payload shape, normalizes the model name, clamps any host-supplied reasoning effort to the family envelope (`ultra` goes out as the catalog's multi-agent effort: `xhigh` on Astra/6.1 Sol/6.1 Terra, `max` elsewhere), resolves the service tier, and upserts one `## Backend Model Identity` developer message naming the outgoing model. `store: false` and `reasoning.encrypted_content` ride in via the shipped config templates. **Legacy mode** (`packages/core/lib/request/request-transformer.ts`) applies compatibility rewrites and sets all three invariants unconditionally.
 - **Responses-lite** reshapes the body for `gpt-6.2-astra`/`gpt-6.2-sol` and the existing `gpt-6.1-sol`/`gpt-6.1-terra`/`gpt-6-astra`/`gpt-6-sol`/`gpt-6-luna`, the Daybreak tiers, and `gpt-5.6-*`: tool definitions move into `input` as `additional_tools`, instructions become a developer message, top-level `tools` is omitted, and `x-openai-internal-codex-responses-lite: true` is sent. The reshape applies per attempt against the model actually sent, so a fallback to a classic model re-serializes correctly.
 - **Wire shape (Codex 0.166 parity)**: no request carries a top-level `instructions` field; base instructions travel as the first developer message in `input` for every model. On responses-lite models, function and custom tools are grouped into one `functions` namespace inside `additional_tools`, and the item is skipped when a turn has no tools.
-- **Service tier** mirrors Codex's Fast tier: `service_tier: "priority"` only for models whose catalog offers it, the catalog default (Fast on `gpt-6-sol`/`gpt-6-luna`) when unset, and `x-codex-routing-hint` on every request (`lib/request/helpers/codex-catalog.ts`).
-- **Sticky routing**: the `x-codex-turn-state` token from a turn's first response is replayed on that turn's tool-result continuations and dropped at the next user message, per session and account (`lib/request/turn-state.ts`).
+- **Service tier** mirrors Codex's Fast tier: `service_tier: "priority"` only for models whose catalog offers it, the catalog default (Fast on `gpt-6-sol`/`gpt-6-luna`) when unset, and `x-codex-routing-hint` on every request (`packages/core/lib/request/helpers/codex-catalog.ts`).
+- **Sticky routing**: the `x-codex-turn-state` token from a turn's first response is replayed on that turn's tool-result continuations and dropped at the next user message, per session and account (`packages/core/lib/request/turn-state.ts`).
 - **Client identity** defaults to `opencode` for responses-lite models and `codex_cli_rs` otherwise; override with `CODEX_AUTH_CLIENT_IDENTITY`. The Codex identity also sends `version: <client version>`.
 - **Auto-fallback** covers preview entitlement gates: GPT-6.2 Astra/Sol and the existing GPT-6 Astra/6.1 Sol/Sol/Luna chains down through the GPT-5.6 tiers (opt out with `CODEX_AUTH_DISABLE_GPT6_AUTO_FALLBACK=1`), GPT-5.6 chains to `gpt-5.5`/`gpt-6-luna`/`gpt-5.6-luna` (`CODEX_AUTH_DISABLE_GPT56_AUTO_FALLBACK=1`), and the Daybreak cyber tiers have no chain — they fail loudly. `unsupportedCodexPolicy: "fallback"` enables broader chains; a single request hops at most `MAX_QUOTA_FALLBACK_SWITCHES` (8) models.
-- `lib/request/response-handler.ts` folds SSE events into one response as lines arrive, guards stream stalls, and detects empty responses for the retry loop.
+- `packages/core/lib/request/response-handler.ts` folds SSE events into one response as lines arrive, guards stream stalls, and detects empty responses for the retry loop.
 
 ### Account rotation and pools
 
@@ -90,20 +90,21 @@ Auth methods exposed to OpenCode are the **four OAuth labels only**: default bro
 
 ### Tool registry
 
-`lib/tools/index.ts` builds the tool map from **26 per-file factories** under `lib/tools/`; every registered `codex-*` tool is its own file. Groups: setup (`codex-setup`, `codex-help`, `codex-next`), daily account use (`codex-list`, `codex-switch`, `codex-warm`, `codex-status`, `codex-accounts`, `codex-limits`, `codex-reset`), metadata and routing (`codex-label`, `codex-tag`, `codex-note`, `codex-pool`, `codex-enable`, `codex-remove`, `codex-refresh`), diagnostics (`codex-health`, `codex-metrics`, `codex-doctor`, `codex-diag`, `codex-diff`), backup/secrets (`codex-export`, `codex-import`, `codex-keychain`), and the interactive `codex-dashboard`. Full catalog: [tools-and-cli.md](tools-and-cli.md).
+`packages/server/tools/index.ts` builds the tool map from **26 per-file factories** under `packages/server/tools/`; every registered `codex-*` tool is its own file. Groups: setup (`codex-setup`, `codex-help`, `codex-next`), daily account use (`codex-list`, `codex-switch`, `codex-warm`, `codex-status`, `codex-accounts`, `codex-limits`, `codex-reset`), metadata and routing (`codex-label`, `codex-tag`, `codex-note`, `codex-pool`, `codex-enable`, `codex-remove`, `codex-refresh`), diagnostics (`codex-health`, `codex-metrics`, `codex-doctor`, `codex-diag`, `codex-diff`), backup/secrets (`codex-export`, `codex-import`, `codex-keychain`), and the interactive `codex-dashboard`. Full catalog: [tools-and-cli.md](tools-and-cli.md).
 
-### TUI quota plugin (`tui.ts`)
+### TUI quota plugin (`packages/server/tui.ts`)
 
-Reads the active account, the shared quota cache (`lib/tui-quota-cache.ts`), and usage endpoints to render a compact prompt status line during sessions, plus a `codex.quota.details` command. `quotaStatus.mode` selects `active`, `overview`, or `resets` screens (or a list to rotate). The request path writes quota snapshots from response headers so the line reflects the account that actually served the last request. In V1, `chat.headers` tags each request with its session in an internal header that the request path strips, records a per-session snapshot in `oc-codex-multi-auth-tui-sessions/`, and each session's line shows its own serving account.
+The compact prompt status line shows the pool total, averaging known, unexpired percentages for each quota window independently. The shared quota cache (`packages/core/lib/tui-quota-cache.ts`) stores each account's latest reading from either response headers or usage queries. `quotaStatus.mode` selects the compact total (`active`), `overview`, `resets`, or `credits` screens, or a list to rotate. V1 still records the serving account per session for the `codex.quota.details` command.
 
 ### OpenCode V2 adapter
 
-On OpenCode 2.0.16+, the default exports' `setup` hooks delegate to `lib/opencode-v2.ts` / `lib/opencode-v2-tui.ts`, which reuse the same V1 runtime factory — one account pool, one request pipeline, two loader contracts.
+On OpenCode 2.0.16+, Core owns the shared runtime. Server and Desktop acquire a lease on it, while the optional `./tui` compatibility entry reads status through an RPC.
 
-- `lib/opencode-v2.ts` re-registers the OAuth methods on the `openai` integration, re-points the provider and models at a distinct `aisdk:` package identity (`lib/opencode-v2-provider.ts`), installs `sdk`/`language` hooks that re-apply `store: false` and `reasoning.encrypted_content` and strip server-side conversation references, bridges the `codex-*` tools through `tool.transform`, and registers `CodexStatusRpc` (`lib/opencode-v2-rpc.ts` + `lib/opencode-v2-status.ts`) so remote TUIs need no credentials.
-- `lib/opencode-v2-tui.ts` owns the terminal surface: app poller, `prompt.footer.status`, `sidebar.content`, the `codex.quota.details` / `codex.accounts` palette commands, and `/codex-accounts`.
+- `packages/core/lib/opencode-v2.ts` re-registers the OAuth methods on the `openai` integration, re-points the provider and models at a distinct `aisdk:` package identity (`packages/core/lib/opencode-v2-provider.ts`), installs `sdk`/`language` hooks that re-apply `store: false` and `reasoning.encrypted_content` and strip server-side conversation references, and registers `CodexStatusRpc` (`packages/core/lib/opencode-v2-rpc.ts` + `packages/core/lib/opencode-v2-status.ts`) so remote TUIs need no credentials.
+- `packages/server/index.ts` registers the `codex-*` Agent tools through `tool.transform`.
+- `packages/server/opencode-v2-tui.ts` owns the terminal surface: app poller, `prompt.footer.status`, `sidebar.content`, the `codex.quota.details` / `codex.accounts` palette commands, and `/codex-accounts`.
 - Each registered location runs in its own `createStorageScope()`, and the adapter stays inert until a pooled account or `openai` OAuth connection exists.
-- Install with `npx -y oc-codex-multi-auth@latest --v2`.
+- Install Server with `npx -y @ads/oc-codex-multi-auth@latest --v2`. Use the [V2 package guide](../README.md#opencode-v2) to configure Core or Desktop directly.
 
 ### Storage
 
@@ -127,14 +128,14 @@ The optional keychain backend (`CODEX_KEYCHAIN=1`) stores pools under service `o
 
 ## Design Constraints
 
-- Canonical package/plugin name: `oc-codex-multi-auth`. Exports `"."` (provider) and `"./tui"` (quota status); both default exports satisfy the V1 contract (OpenCode 1.18.29+) and the V2 `setup` contract (2.0.16+).
+- Server (`@ads/oc-codex-multi-auth`) retains the V1 provider and TUI entrypoints (OpenCode 1.18.29+) and supports the V2 `setup` contract (2.0.16+). Core (`@ads/oc-codex-multi-auth-core`) and Desktop (`@ads/oc-codex-multi-auth-desktop`) are V2-only.
 - Node `>=22.19.0`, ESM only.
 - OAuth callback is `http://localhost:1455/auth/callback` on both `127.0.0.1` and `::1`.
 - ChatGPT-backed Codex requests require `store: false`, `stream: true`, `reasoning.encrypted_content`. Multi-turn continuity depends on `reasoning.encrypted_content` plus the host-supplied history.
 - Account pool limits: max 20 accounts, 30s auth-failure cooldown, disable (credentials retained) after 3 consecutive auth failures.
 - Codex CLI hydration from `~/.codex` is on unless `CODEX_AUTH_SYNC_CODEX_CLI=0`.
 - Credentials stay local unless the user exports or migrates them; diagnostics redact tokens and emails by default; keychain fallback never silently deletes JSON credentials.
-- When `sessionRecovery` is enabled the request path classifies recoverable errors and shows a recovery toast. The message/part rewriting and auto-resume engine in `lib/recovery/hook.ts` exists but is not invoked by request handlers or host event streams.
+- When `sessionRecovery` is enabled the request path classifies recoverable errors and shows a recovery toast. The message/part rewriting and auto-resume engine in `packages/core/lib/recovery/hook.ts` exists but is not invoked by request handlers or host event streams.
 - Shutdown handlers drain cleanup on SIGINT/SIGTERM/beforeExit; as a host plugin the process is not the package's to terminate (the standalone CLI opts in and exits 130/143).
 
 ---

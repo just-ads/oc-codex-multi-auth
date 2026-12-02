@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { isRecord, nowMs, toStringValue, sleep } from '../lib/utils.js';
+import { isRecord, nowMs, toStringValue, sleep } from '../packages/core/lib/utils.js';
 
 describe('Utils Module', () => {
 	describe('isRecord', () => {

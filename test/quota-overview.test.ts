@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { getQuotaStatus } from "../lib/config.js";
-import { PluginConfigSchema } from "../lib/schemas.js";
+import { getQuotaStatus } from "../packages/core/lib/config.js";
+import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
 import {
 	computePoolAllotment,
 	computeWeightedLeftPercent,
@@ -17,7 +17,7 @@ import {
 	resolveQuotaOverviewTonePercent,
 	type QuotaOverviewAccount,
 	type QuotaOverviewOptions,
-} from "../lib/quota-overview.js";
+} from "../packages/core/lib/quota-overview.js";
 
 const NOW = Date.UTC(2026, 8, 17, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;

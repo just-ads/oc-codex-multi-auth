@@ -1,0 +1,21 @@
+{
+  "name": "@ads/oc-codex-multi-auth-desktop",
+  "version": "1.2.1",
+  "description": "Optional OpenCode Desktop quota panel for an existing Codex account pool",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./dist/index.js",
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": ["dist/", "README.md", "LICENSE"],
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "build": "tsc -p tsconfig.gui.json && tsc -p tsconfig.server.json && vite build --config vite.gui.config.ts",
+    "prepublishOnly": "npm --prefix ../.. run build:desktop"
+  },
+  "dependencies": {
+    "@ads/oc-codex-multi-auth-core": "1.2.0",
+    "@opencode/plugin": "2.4.3"
+  }
+}

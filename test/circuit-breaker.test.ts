@@ -6,7 +6,7 @@ import {
   getCircuitBreaker,
   resetAllCircuitBreakers,
   clearCircuitBreakers,
-} from "../lib/circuit-breaker.js";
+} from "../packages/core/lib/circuit-breaker.js";
 
 describe("Circuit breaker", () => {
   beforeEach(() => {

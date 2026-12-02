@@ -2,10 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseCodexUsagePayload } from "../lib/codex-usage.js";
-import { formatQuotaResetsCandidates } from "../lib/quota-overview.js";
-import { isTuiQuotaOverviewSnapshot, readTuiQuotaOverviewSnapshot, writeTuiQuotaOverviewSnapshot, type TuiQuotaOverviewSnapshot } from "../lib/tui-quota-cache.js";
-import { toOverviewAccount, toQuotaOverviewAccounts } from "../lib/tui-quota-overview.js";
+import { parseCodexUsagePayload } from "../packages/core/lib/codex-usage.js";
+import { formatQuotaResetsCandidates } from "../packages/core/lib/quota-overview.js";
+import { isTuiQuotaOverviewSnapshot, readTuiQuotaOverviewSnapshot, writeTuiQuotaOverviewSnapshot, type TuiQuotaOverviewSnapshot } from "../packages/core/lib/tui-quota-cache.js";
+import { toOverviewAccount, toQuotaOverviewAccounts } from "../packages/core/lib/tui-quota-overview.js";
 
 describe("reset applicability cache", () => {
 	it.each([

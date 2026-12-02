@@ -1,29 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AccountManager } from "../lib/accounts.js";
-import { MODEL_FAMILIES } from "../lib/prompts/codex.js";
-import type { AccountMetadataV3, AccountStorageV3 } from "../lib/storage.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
+import type { AccountMetadataV3, AccountStorageV3 } from "../packages/core/lib/storage.js";
 import {
 	loadAccounts,
 	withAccountStorageTransaction,
-} from "../lib/storage.js";
-import { clearTuiQuotaSnapshot } from "../lib/tui-quota-cache.js";
-import { createCodexDoctorTool } from "../lib/tools/codex-doctor.js";
-import { repairDoctorAccounts } from "../lib/tools/doctor-repair.js";
-import { readHostOpenAIOAuth } from "../lib/host-auth.js";
-import { describeDisabledReason } from "../lib/accounts/state.js";
-import type { ToolContext } from "../lib/tools/index.js";
-import type { RuntimeMetrics } from "../lib/runtime.js";
+} from "../packages/core/lib/storage.js";
+import { clearTuiQuotaSnapshot } from "../packages/core/lib/tui-quota-cache.js";
+import { createCodexDoctorTool } from "../packages/server/tools/codex-doctor.js";
+import { repairDoctorAccounts } from "../packages/server/tools/doctor-repair.js";
+import { readHostOpenAIOAuth } from "../packages/core/lib/host-auth.js";
+import { describeDisabledReason } from "../packages/core/lib/accounts/state.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { RuntimeMetrics } from "../packages/core/lib/runtime.js";
 import type {
 	BeginnerAccountSnapshot,
 	BeginnerRuntimeSnapshot,
-} from "../lib/ui/beginner.js";
-import type { UiRuntimeOptions } from "../lib/ui/runtime.js";
+} from "../packages/core/lib/ui/beginner.js";
+import type { UiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
 
 // Only the storage entry points the tool uses are replaced — the rest of the
 // barrel (identity helpers, types re-exported through runtime.js) stays real.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		loadAccounts: vi.fn(),
@@ -32,16 +32,16 @@ vi.mock("../lib/storage.js", async (importOriginal) => {
 	};
 });
 
-vi.mock("../lib/tools/doctor-repair.js", () => ({
+vi.mock("../packages/server/tools/doctor-repair.js", () => ({
 	repairDoctorAccounts: vi.fn(),
 }));
 
-vi.mock("../lib/tui-quota-cache.js", () => ({
+vi.mock("../packages/core/lib/tui-quota-cache.js", () => ({
 	clearTuiQuotaSnapshot: vi.fn(),
 }));
 
 // Keep the plugin-origin probe off the real filesystem.
-vi.mock("../lib/plugin-origin.js", () => ({
+vi.mock("../packages/core/lib/plugin-origin.js", () => ({
 	getPluginOrigin: vi.fn(() => null),
 	describePluginOrigin: vi.fn(() => "test-origin"),
 	findReplacedLocalCheckout: vi.fn(() => null),
@@ -49,7 +49,7 @@ vi.mock("../lib/plugin-origin.js", () => ({
 }));
 
 // Host auth.json presence is steered per test — the default reads as absent.
-vi.mock("../lib/host-auth.js", () => ({
+vi.mock("../packages/core/lib/host-auth.js", () => ({
 	readHostOpenAIOAuth: vi.fn(async () => null),
 }));
 
@@ -453,7 +453,7 @@ describe("codex-doctor tool — fix flow", () => {
 describe("codex-doctor — disabled account recovery findings (#288)", () => {
 	it("describes auto-disabled accounts with validate-then-enable guidance", async () => {
 		const { AUTH_FAILURE_DISABLE_NOTE_MARKER } = await import(
-			"../lib/accounts/state.js"
+			"../packages/core/lib/accounts/state.js"
 		);
 		vi.mocked(loadAccounts).mockResolvedValue(
 			buildStorage({

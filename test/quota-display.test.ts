@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getQuotaDisplay } from "../lib/config.js";
+import { getQuotaDisplay } from "../packages/core/lib/config.js";
 import {
 	formatUsageLimitSummary,
 	parseCodexUsagePayload,
 	type UsagePayload,
-} from "../lib/codex-usage.js";
+} from "../packages/core/lib/codex-usage.js";
 import {
 	formatNamedQuotaPercent,
 	formatQuotaPercent,
 	toQuotaDisplayPercent,
-} from "../lib/quota-display.js";
-import { formatQuotaNotification } from "../lib/quota-notifications.js";
-import { PluginConfigSchema } from "../lib/schemas.js";
+} from "../packages/core/lib/quota-display.js";
+import { formatQuotaNotification } from "../packages/core/lib/quota-notifications.js";
+import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
 import {
 	formatPromptStatusText,
 	formatQuotaDetailsText,
 	resolveQuotaPromptTone,
 	type CompactQuotaStatus,
-} from "../lib/tui-status.js";
+} from "../packages/core/lib/tui-status.js";
 
 const ENV_KEY = "CODEX_AUTH_QUOTA_DISPLAY";
 const FIVE_HOUR_SECONDS = 300 * 60;

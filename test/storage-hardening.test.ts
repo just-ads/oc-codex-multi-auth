@@ -23,10 +23,10 @@ import {
 	loadFlaggedAccounts,
 	saveFlaggedAccounts,
 	importAccounts,
-} from "../lib/storage.js";
-import { normalizeAccountStorage } from "../lib/storage/normalize.js";
-import { resolvePath } from "../lib/storage/paths.js";
-import { StorageError } from "../lib/storage/errors.js";
+} from "../packages/core/lib/storage.js";
+import { normalizeAccountStorage } from "../packages/core/lib/storage/normalize.js";
+import { resolvePath } from "../packages/core/lib/storage/paths.js";
+import { StorageError } from "../packages/core/lib/storage/errors.js";
 
 async function allocateDir(): Promise<string> {
 	const dir = join(

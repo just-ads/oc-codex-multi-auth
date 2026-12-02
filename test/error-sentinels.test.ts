@@ -7,8 +7,8 @@ import {
 	isInvalidatedAuthTokenMessage,
 	isUsageRequestTimeoutMessage,
 	USAGE_REQUEST_TIMEOUT_MESSAGE,
-} from "../lib/error-sentinels.js";
-import { CodexAuthError, CodexTimeoutError, ErrorCode } from "../lib/errors.js";
+} from "../packages/core/lib/error-sentinels.js";
+import { CodexAuthError, CodexTimeoutError, ErrorCode } from "../packages/core/lib/errors.js";
 
 describe("error sentinels", () => {
 	it("creates stable sentinel errors for workspace deactivation and usage timeouts", () => {

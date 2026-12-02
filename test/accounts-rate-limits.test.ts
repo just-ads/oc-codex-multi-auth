@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
-import { getTokenTracker, resetTrackers } from "../lib/rotation.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { getTokenTracker, resetTrackers } from "../packages/core/lib/rotation.js";
 import {
 	clearExpiredQuotaExhaustion,
 	clearExpiredRateLimits,
 	isQuotaExhausted,
-} from "../lib/accounts/rate-limits.js";
-import { MAX_QUOTA_RESET_HORIZON_MS } from "../lib/quota-windows.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import type { ManagedAccount } from "../lib/accounts.js";
+} from "../packages/core/lib/accounts/rate-limits.js";
+import { MAX_QUOTA_RESET_HORIZON_MS } from "../packages/core/lib/quota-windows.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import type { ManagedAccount } from "../packages/core/lib/accounts.js";
 
 // Storage writes are irrelevant to these in-memory rotation/eligibility
 // checks; stub the persistence surface so no real accounts file is touched.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,

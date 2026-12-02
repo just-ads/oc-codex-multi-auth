@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createOpencodeClient } from "@opencode-ai/sdk";
 
-vi.mock("../lib/tools/index.js", () => ({ createToolRegistry: () => ({}) }));
-vi.mock("../lib/quota-notifications.js", () => ({
+vi.mock("../packages/server/tools/index.js", () => ({ createToolRegistry: () => ({}) }));
+vi.mock("../packages/core/lib/quota-notifications.js", () => ({
 	createQuotaMonitor: () => ({ start() {}, dispose() {}, runNow: async () => {} }),
 }));
-vi.mock("../lib/auto-update-checker.js", () => ({ checkAndNotify: vi.fn(async () => {}) }));
-vi.mock("../lib/config.js", async (original) => ({
-	...await original<typeof import("../lib/config.js")>(),
+vi.mock("../packages/core/lib/auto-update-checker.js", () => ({ checkAndNotify: vi.fn(async () => {}) }));
+vi.mock("../packages/core/lib/config.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/config.js")>(),
 	loadPluginConfig: () => ({
 		perProjectAccounts: false,
 		startupPrewarm: false,
@@ -18,13 +18,13 @@ vi.mock("../lib/config.js", async (original) => ({
 		retryAllAccountsMaxRetries: 0,
 	}),
 }));
-vi.mock("../lib/storage.js", async (original) => ({
-	...await original<typeof import("../lib/storage.js")>(),
+vi.mock("../packages/core/lib/storage.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/storage.js")>(),
 	setStoragePath: vi.fn(),
 }));
 
-import { OpenAIOAuthPlugin } from "../index.js";
-import { setStoragePathDirect } from "../lib/storage.js";
+import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 
 type Hooks = {
 	"chat.headers": (input: unknown, output: { headers: Record<string, string> }) => Promise<void>;

@@ -19,14 +19,14 @@ import {
 	fsyncParentDirectory,
 	writeFileAtomic,
 	writeFileWithTimeout,
-} from "../lib/storage/atomic-write.js";
-import { writeBackupFileContent } from "../lib/storage/backup.js";
+} from "../packages/core/lib/storage/atomic-write.js";
+import { writeBackupFileContent } from "../packages/core/lib/storage/backup.js";
 import {
 	clearAccounts,
 	exportAccounts,
 	saveAccounts,
 	setStoragePathDirect,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 
 async function allocateDir(): Promise<string> {
 	const dir = join(

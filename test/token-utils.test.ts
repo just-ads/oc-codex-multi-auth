@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("../lib/auth/auth.js", () => ({
+vi.mock("../packages/core/lib/auth/auth.js", () => ({
 	decodeJWT: vi.fn(),
 }));
 
-import { decodeJWT } from "../lib/auth/auth.js";
+import { decodeJWT } from "../packages/core/lib/auth/auth.js";
 import {
 	extractAccountId,
 	extractAccountUserId,
@@ -15,8 +15,8 @@ import {
 	resolveRequestAccountId,
 	sanitizeEmail,
 	isGeneratedAccountLabel,
-} from "../lib/auth/token-utils.js";
-import { JWT_CLAIM_PATH, JWT_PROFILE_CLAIM_PATH } from "../lib/constants.js";
+} from "../packages/core/lib/auth/token-utils.js";
+import { JWT_CLAIM_PATH, JWT_PROFILE_CLAIM_PATH } from "../packages/core/lib/constants.js";
 
 const mockedDecodeJWT = vi.mocked(decodeJWT);
 

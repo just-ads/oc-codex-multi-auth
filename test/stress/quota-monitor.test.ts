@@ -8,10 +8,10 @@
  *  C) dispose() mid-check suppresses the stale check's deliveries.
  */
 import { describe, it, expect, vi } from "vitest";
-import { createQuotaMonitor } from "../../lib/quota-notifications.js";
+import { createQuotaMonitor } from "../../packages/core/lib/quota-notifications.js";
 
-vi.mock("../../lib/config.js", async (importOriginal) => {
-	const orig = await importOriginal<typeof import("../../lib/config.js")>();
+vi.mock("../../packages/core/lib/config.js", async (importOriginal) => {
+	const orig = await importOriginal<typeof import("../../packages/core/lib/config.js")>();
 	return {
 		...orig,
 		loadPluginConfig: vi.fn(() => ({})),
@@ -25,16 +25,16 @@ vi.mock("../../lib/config.js", async (importOriginal) => {
 		getQuotaDisplay: vi.fn(() => ({ mode: "left" })),
 	};
 });
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(), logWarn: vi.fn(), logDebug: vi.fn(), logError: vi.fn(),
 }));
-vi.mock("../../lib/desktop-notifications.js", () => ({
+vi.mock("../../packages/core/lib/desktop-notifications.js", () => ({
 	isDesktopNotificationSupported: () => false,
 	sendDesktopNotification: vi.fn(async () => false),
 }));
-vi.mock("../../lib/codex-usage.js", async (importOriginal) => {
-	const orig = await importOriginal<typeof import("../../lib/codex-usage.js")>();
+vi.mock("../../packages/core/lib/codex-usage.js", async (importOriginal) => {
+	const orig = await importOriginal<typeof import("../../packages/core/lib/codex-usage.js")>();
 	return { ...orig };
 });
 

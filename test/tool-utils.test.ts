@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanupToolDefinitions, ensureFunctionToolStrictFalse } from "../lib/request/helpers/tool-utils.js";
+import { cleanupToolDefinitions, ensureFunctionToolStrictFalse } from "../packages/core/lib/request/helpers/tool-utils.js";
 
 describe("cleanupToolDefinitions", () => {
   it("returns non-array input unchanged", () => {

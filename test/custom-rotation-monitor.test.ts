@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRotationMonitor, type RotationMonitor } from "../lib/custom-rotation/monitor.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
+import { createRotationMonitor, type RotationMonitor } from "../packages/core/lib/custom-rotation/monitor.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 let monitors: RotationMonitor[];
 beforeEach(() => { monitors = []; });

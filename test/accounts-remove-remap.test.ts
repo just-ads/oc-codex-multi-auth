@@ -15,9 +15,9 @@
  *   NEW behavior: each survivor keeps its OWN heuristic state.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
-import { getHealthTracker, getTokenTracker, resetTrackers } from "../lib/rotation.js";
-import { DEFAULT_TOKEN_BUCKET_CONFIG } from "../lib/rotation.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { getHealthTracker, getTokenTracker, resetTrackers } from "../packages/core/lib/rotation.js";
+import { DEFAULT_TOKEN_BUCKET_CONFIG } from "../packages/core/lib/rotation.js";
 
 describe("AccountManager.removeAccount end-to-end tracker remap", () => {
 	beforeEach(() => {

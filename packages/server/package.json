@@ -1,0 +1,84 @@
+{
+  "name": "@ads/oc-codex-multi-auth",
+  "version": "6.36.0",
+  "description": "OpenCode Agent tools for Codex accounts, with automatic activation of Codex Core",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./rotation": {
+      "types": "./dist/rotation.d.ts",
+      "import": "./dist/rotation.js"
+    },
+    "./tui": {
+      "types": "./dist/tui.d.ts",
+      "import": "./dist/tui.js"
+    }
+  },
+  "license": "MIT",
+  "author": "ndycode",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ndycode/oc-codex-multi-auth.git",
+    "directory": "packages/server"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-auth",
+    "openai",
+    "chatgpt",
+    "chatgpt-plus",
+    "chatgpt-pro",
+    "oauth",
+    "oauth2",
+    "oauth-login",
+    "pkce",
+    "codex",
+    "codex-auth",
+    "codex-oauth",
+    "gpt-5",
+    "gpt-5-5",
+    "multi-account",
+    "account-rotation",
+    "account-switching",
+    "account-health",
+    "health-checks",
+    "quota-management",
+    "diagnostics",
+    "recovery-tools",
+    "terminal-ui",
+    "developer-tools",
+    "typescript",
+    "nodejs"
+  ],
+  "homepage": "https://github.com/ndycode/oc-codex-multi-auth#readme",
+  "bugs": {
+    "url": "https://github.com/ndycode/oc-codex-multi-auth/issues"
+  },
+  "bin": {
+    "oc-codex-multi-auth": "scripts/install-oc-codex-multi-auth.js"
+  },
+  "files": ["dist/", "assets/rotation/", "config/", "scripts/", "README.md", "LICENSE"],
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "build": "node ../../scripts/clean-dist.js && tsc -p tsconfig.json",
+    "prepublishOnly": "npm --prefix ../.. run build"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@ads/oc-codex-multi-auth-core": "1.2.0",
+    "@opencode-ai/plugin": "1.19.6",
+    "@opencode-ai/sdk": "1.19.6",
+    "@opencode/plugin": "2.4.3",
+    "@opentui/solid": "0.9.10",
+    "solid-js": "1.9.20"
+  }
+}

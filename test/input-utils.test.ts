@@ -5,8 +5,8 @@ import {
 	getContentText,
 	isOpenCodeSystemPrompt,
 	filterOpenCodeSystemPromptsWithCachedPrompt,
-} from "../lib/request/helpers/input-utils.js";
-import type { InputItem } from "../lib/types.js";
+} from "../packages/core/lib/request/helpers/input-utils.js";
+import type { InputItem } from "../packages/core/lib/types.js";
 
 describe("Tool Output Normalization", () => {
 	describe("injectMissingToolOutputs", () => {

@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
 import {
 	createCodexWarmTool,
 	createWarmOne,
-} from "../lib/tools/codex-warm.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
+} from "../packages/server/tools/codex-warm.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 }));
 
-vi.mock("../lib/codex-usage.js", async (original) => ({
-	...await original<typeof import("../lib/codex-usage.js")>(),
+vi.mock("../packages/core/lib/codex-usage.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/codex-usage.js")>(),
 	fetchCodexUsage: vi.fn(async () => ({ rate_limit: { primary_window: { used_percent: 0, limit_window_seconds: 18000 }, secondary_window: null } })),
 	ensureCodexUsageAccessToken: vi.fn(async () => ({
 		accessToken: "access-token",
@@ -24,16 +24,16 @@ vi.mock("../lib/codex-usage.js", async (original) => ({
 	resolveCodexUsageAccountId: vi.fn(() => "acct-123"),
 }));
 
-vi.mock("../lib/accounts/warm-request.js", () => ({
+vi.mock("../packages/core/lib/accounts/warm-request.js", () => ({
 	warmAccountWindow: vi.fn(async () => ({ status: "opened", model: "gpt-5.5" })),
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
 import {
 	ensureCodexUsageAccessToken,
 	resolveCodexUsageAccountId,
-} from "../lib/codex-usage.js";
-import { warmAccountWindow } from "../lib/accounts/warm-request.js";
+} from "../packages/core/lib/codex-usage.js";
+import { warmAccountWindow } from "../packages/core/lib/accounts/warm-request.js";
 
 function formatCommandAccountLabel(
 	account: { email?: string } | undefined,

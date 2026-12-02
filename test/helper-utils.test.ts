@@ -4,9 +4,9 @@ import {
 	extractRequestUrl,
 	createCodexHeaders,
 	shouldRefreshToken,
-} from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
 import type { Auth } from "@opencode-ai/sdk";
-import { CODEX_BASE_URL, OPENAI_HEADERS, OPENAI_HEADER_VALUES } from "../lib/constants.js";
+import { CODEX_BASE_URL, OPENAI_HEADERS, OPENAI_HEADER_VALUES } from "../packages/core/lib/constants.js";
 
 /**
  * Comprehensive tests for helper utility functions

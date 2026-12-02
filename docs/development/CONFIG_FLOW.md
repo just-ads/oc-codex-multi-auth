@@ -8,7 +8,7 @@ How `~/.opencode/openai-codex-auth-config.json` becomes effective settings.
 └──────┬──────┘   └──────────────┬────────────────┘   └───────┬────────┘
        │ env wins on a set key   │ file wins when env unset   │ fallback
        ▼                         ▼                            ▼
-                    loadPluginConfig()  (lib/config.ts)
+                    loadPluginConfig()  (packages/core/lib/config.ts)
        ┌─────────────────────────────────────────────────────────────┐
        │ 1. statSync(path) → signature (mtime, ctime, size, inode)   │
        │    unchanged        → return cached config                  │
@@ -24,14 +24,14 @@ How `~/.opencode/openai-codex-auth-config.json` becomes effective settings.
 
 ## Sequence
 
-1. A caller (request path in `index.ts`, TUI poll in `tui.ts`/
-   `lib/opencode-v2-status.ts`, quota monitor, CLI) calls `loadPluginConfig()`.
+1. A caller (request path in `packages/server/index.ts`, TUI poll in `packages/server/tui.ts`/
+   `packages/core/lib/opencode-v2-status.ts`, quota monitor, CLI) calls `loadPluginConfig()`.
 2. The loader stats the file. If mtime, ctime, size **and** inode match the
    cached signature, the cached object is returned without reading.
 3. If the signature changed but the file text is identical, the cached config
    is still returned — mtime-only touches do not re-validate.
 4. New text is parsed and validated key-by-key against `PluginConfigSchema`
-   (`lib/schemas.ts`): an out-of-range or wrong-typed key is dropped with a
+   (`packages/core/lib/schemas.ts`): an out-of-range or wrong-typed key is dropped with a
    logged warning; the rest of the file applies. An unreadable, malformed, or
    temporarily missing file keeps the **last usable config** — it does not
    reset to defaults. Write `{}` to reset.
@@ -89,7 +89,7 @@ OpenCode config at process start; OpenCode merges them like `opencode.json`.
 
 ## Installer modes
 
-The npm bin (`npx -y oc-codex-multi-auth@latest`) is an installer, not a
+The npm bin (`npx -y @ads/oc-codex-multi-auth@latest`) is an installer, not a
 daemon:
 
 | flag | writes |
@@ -100,12 +100,12 @@ daemon:
 | `--legacy` | legacy explicit-only catalog (the 77 selector entries) |
 | `--dry-run`, `--no-cache-clear` | preview / skip package-cache cleanup |
 
-Templates live in `config/`: `minimal-opencode.json` (plugin-only skeleton),
+Templates live in `packages/server/config/`: `minimal-opencode.json` (plugin-only skeleton),
 `opencode-modern.json` (compact bases + variants), `opencode-legacy.json`
-(explicit selector entries). Pick one in [config/README.md](../../config/README.md).
+(explicit selector entries). Pick one in [config/README.md](../../packages/server/config/README.md).
 
 ## Related
 
-- [CONFIG_FIELDS.md](CONFIG_FIELDS.md) — field reference built from `lib/schemas.ts` + `lib/config.ts`
+- [CONFIG_FIELDS.md](CONFIG_FIELDS.md) — field reference built from `packages/core/lib/schemas.ts` + `packages/core/lib/config.ts`
 - [configuration.md](../configuration.md) — user-facing guide
 - `test/config-stat-gate.test.ts`, `test/config-hot-reload.test.ts` — behavior coverage

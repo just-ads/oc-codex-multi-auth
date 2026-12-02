@@ -3,8 +3,8 @@ import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createOpencodeClient } from "@opencode-ai/sdk";
-import type { ToolContext } from "../lib/tools/index.js";
-import { resetTrackers } from "../lib/rotation.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import { resetTrackers } from "../packages/core/lib/rotation.js";
 
 /**
  * Regression coverage for the request-runtime hardening fixes:
@@ -67,14 +67,14 @@ vi.mock("node:fs/promises", async (original) => {
 	};
 });
 
-vi.mock("../lib/tools/index.js", () => ({
+vi.mock("../packages/server/tools/index.js", () => ({
 	createToolRegistry: (context: ToolContext) => {
 		captured.contexts.push(context);
 		return {};
 	},
 }));
 
-vi.mock("../lib/quota-notifications.js", () => ({
+vi.mock("../packages/core/lib/quota-notifications.js", () => ({
 	createQuotaMonitor: () => ({
 		start() {},
 		dispose() {
@@ -84,10 +84,10 @@ vi.mock("../lib/quota-notifications.js", () => ({
 	}),
 }));
 
-vi.mock("../lib/auto-update-checker.js", () => ({ checkAndNotify: vi.fn(async () => {}) }));
+vi.mock("../packages/core/lib/auto-update-checker.js", () => ({ checkAndNotify: vi.fn(async () => {}) }));
 
-vi.mock("../lib/config.js", async (original) => ({
-	...await original<typeof import("../lib/config.js")>(),
+vi.mock("../packages/core/lib/config.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/config.js")>(),
 	loadPluginConfig: () => ({
 		perProjectAccounts: false,
 		startupPrewarm: false,
@@ -96,8 +96,8 @@ vi.mock("../lib/config.js", async (original) => ({
 	}),
 }));
 
-vi.mock("../lib/storage.js", async (original) => ({
-	...await original<typeof import("../lib/storage.js")>(),
+vi.mock("../packages/core/lib/storage.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/storage.js")>(),
 	setStoragePath: vi.fn(),
 }));
 
@@ -105,8 +105,8 @@ vi.mock("../lib/storage.js", async (original) => ({
 // as an auth failure. `forceRefresh`/`refreshError` steer the stub so a test
 // can drop the account straight into the auth-refresh catch with whichever
 // failure shape production surfaces.
-vi.mock("../lib/request/fetch-helpers.js", async (original) => {
-	const actual = await original<typeof import("../lib/request/fetch-helpers.js")>();
+vi.mock("../packages/core/lib/request/fetch-helpers.js", async (original) => {
+	const actual = await original<typeof import("../packages/core/lib/request/fetch-helpers.js")>();
 	return {
 		...actual,
 		shouldRefreshToken: () => captured.forceRefresh,
@@ -117,9 +117,9 @@ vi.mock("../lib/request/fetch-helpers.js", async (original) => {
 	};
 });
 
-import { OpenAIOAuthPlugin } from "../index.js";
-import * as logger from "../lib/logger.js";
-import { setStoragePathDirect } from "../lib/storage.js";
+import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import * as logger from "../packages/core/lib/logger.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 
 type PluginInstance = Awaited<ReturnType<typeof OpenAIOAuthPlugin>> & {
 	dispose?: () => Promise<void>;

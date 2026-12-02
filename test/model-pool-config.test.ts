@@ -12,8 +12,8 @@ vi.mock("node:os", async () => {
 	return { ...actual, homedir: () => testHome };
 });
 
-import { updateModelAccountPool } from "../lib/config.js";
-import { ConfigLockContentionError } from "../lib/errors.js";
+import { updateModelAccountPool } from "../packages/core/lib/config.js";
+import { ConfigLockContentionError } from "../packages/core/lib/errors.js";
 
 const configDir = join(testHome, ".opencode");
 const configPath = join(configDir, "openai-codex-auth-config.json");

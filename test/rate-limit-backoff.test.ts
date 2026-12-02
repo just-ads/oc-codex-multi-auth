@@ -6,7 +6,7 @@ import {
 	resetRateLimitBackoff,
 	calculateBackoffMs,
 	getRateLimitBackoffWithReason,
-} from "../lib/request/rate-limit-backoff.js";
+} from "../packages/core/lib/request/rate-limit-backoff.js";
 
 // A neutral roll lands on jitter factor 1.0, reproducing the deterministic
 // pre-jitter delays so the existing assertions stay exact.

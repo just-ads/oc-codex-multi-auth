@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recoverWarmedAccount } from "../lib/accounts/warm-recovery.js";
-import { AccountManager } from "../lib/accounts.js";
-import { loadAccounts, saveAccounts, setStoragePathDirect, withAccountStorageTransaction, type AccountMetadataV3 } from "../lib/storage.js";
+import { recoverWarmedAccount } from "../packages/core/lib/accounts/warm-recovery.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { loadAccounts, saveAccounts, setStoragePathDirect, withAccountStorageTransaction, type AccountMetadataV3 } from "../packages/core/lib/storage.js";
 
 describe("warm recovery evidence", () => {
 	let directory: string;

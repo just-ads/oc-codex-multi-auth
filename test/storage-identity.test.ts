@@ -6,7 +6,7 @@ import {
   findAccountIndexInIdentityIndex,
   toAccountIdentityKey,
   toAccountIdentityKeys,
-} from "../lib/storage/identity.js";
+} from "../packages/core/lib/storage/identity.js";
 
 const account = (overrides: Record<string, string | undefined>) => ({
   organizationId: undefined,

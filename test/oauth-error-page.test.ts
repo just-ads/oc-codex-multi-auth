@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderOAuthErrorHtml } from "../lib/oauth-success.js";
+import { renderOAuthErrorHtml } from "../packages/core/lib/oauth-success.js";
 
 describe("renderOAuthErrorHtml", () => {
 	it("escapes heading and detail interpolated into the page", () => {

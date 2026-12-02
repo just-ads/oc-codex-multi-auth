@@ -13,7 +13,7 @@ export default [
     // errors, none of which belong to the tree being worked on, and the gate
     // was unusable in practice. `.worktrees/` is now gitignored as well.
     ignores: [
-      "dist/**",
+      "**/dist/**",
       "coverage/**",
       "node_modules/**",
       ".worktrees/**",
@@ -23,13 +23,13 @@ export default [
     ],
   },
   {
-    files: ["index.ts", "index-runtime.ts", "tui.ts", "tui-runtime.ts", "lib/**/*.ts"],
+    files: ["packages/**/*.{ts,tsx}"],
     languageOptions: {
       parser: tsparser,
       parserOptions: {
         ecmaVersion: "latest",
         sourceType: "module",
-        project: "./tsconfig.json",
+        project: ["./tsconfig.typecheck.json", "./packages/core/tsconfig.json", "./packages/desktop/tsconfig.gui.json"],
       },
     },
     plugins: {
@@ -57,7 +57,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.js"],
+    files: ["scripts/**/*.js", "packages/server/scripts/**/*.js", "packages/core/copy-oauth-success.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

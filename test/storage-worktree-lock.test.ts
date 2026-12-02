@@ -10,7 +10,7 @@ import {
 	__getOwnedLockPathsForTests,
 	__resetWorktreeLockForTests,
 	type WorktreeLockInfo,
-} from "../lib/storage/worktree-lock.js";
+} from "../packages/core/lib/storage/worktree-lock.js";
 
 /**
  * Allocates a unique storage-file path under tmpdir(). The file itself is

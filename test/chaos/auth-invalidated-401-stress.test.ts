@@ -27,12 +27,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, afterAll, afterEach, beforeAll, vi } from "vitest";
 
-import { AccountManager } from "../../lib/accounts.js";
-import { setStoragePathDirect, type AccountStorageV3 } from "../../lib/storage.js";
-import { ACCOUNT_LIMITS } from "../../lib/constants.js";
-import { isInvalidatedAuthTokenError } from "../../lib/request/fetch-helpers.js";
-import type { ModelFamily } from "../../lib/prompts/codex.js";
-import { MODEL_FAMILIES } from "../../lib/prompts/codex.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import { setStoragePathDirect, type AccountStorageV3 } from "../../packages/core/lib/storage.js";
+import { ACCOUNT_LIMITS } from "../../packages/core/lib/constants.js";
+import { isInvalidatedAuthTokenError } from "../../packages/core/lib/request/fetch-helpers.js";
+import type { ModelFamily } from "../../packages/core/lib/prompts/codex.js";
+import { MODEL_FAMILIES } from "../../packages/core/lib/prompts/codex.js";
 
 const FAMILY: ModelFamily = "codex";
 const COOLDOWN = ACCOUNT_LIMITS.AUTH_FAILURE_COOLDOWN_MS;

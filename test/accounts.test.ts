@@ -9,14 +9,14 @@ import {
   formatCooldown,
   shouldUpdateAccountIdFromToken,
   getAccountIdCandidates,
-} from "../lib/accounts.js";
-import { getModelPoolAccountKey } from "../lib/accounts/pool-identity.js";
-import { getHealthTracker, getTokenTracker, resetTrackers } from "../lib/rotation.js";
-import type { OAuthAuthDetails } from "../lib/types.js";
-import { SCOPE } from "../lib/auth/auth.js";
+} from "../packages/core/lib/accounts.js";
+import { getModelPoolAccountKey } from "../packages/core/lib/accounts/pool-identity.js";
+import { getHealthTracker, getTokenTracker, resetTrackers } from "../packages/core/lib/rotation.js";
+import type { OAuthAuthDetails } from "../packages/core/lib/types.js";
+import { SCOPE } from "../packages/core/lib/auth/auth.js";
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
   const saveAccounts = vi.fn().mockResolvedValue(undefined);
   return {
     ...actual,
@@ -550,7 +550,7 @@ describe("AccountManager", () => {
 	// The repair is applied in memory by initializeFromStorage; without a flush
 	// the TUI and CLI keep reading the stale disabled state and re-auth note.
 	it("persists the scope repair so storage stops reporting the account disabled", async () => {
-		const storage = await import("../lib/storage.js");
+		const storage = await import("../packages/core/lib/storage.js");
 		const loadAccounts = vi.mocked(storage.loadAccounts);
 		const saveAccounts = vi.mocked(storage.saveAccounts);
 		const now = Date.now();
@@ -583,7 +583,7 @@ describe("AccountManager", () => {
 	});
 
 	it("does not write on load when there is no scope repair to persist", async () => {
-		const storage = await import("../lib/storage.js");
+		const storage = await import("../packages/core/lib/storage.js");
 		const loadAccounts = vi.mocked(storage.loadAccounts);
 		const saveAccounts = vi.mocked(storage.saveAccounts);
 		const now = Date.now();
@@ -1923,7 +1923,7 @@ describe("AccountManager", () => {
 
   describe("saveToDisk", () => {
     it("saves accounts with all fields", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockResolvedValueOnce();
 
@@ -1967,7 +1967,7 @@ describe("AccountManager", () => {
     });
 
     it("debounces multiple calls", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
       mockSaveAccounts.mockResolvedValue();
@@ -1993,7 +1993,7 @@ describe("AccountManager", () => {
     });
 
     it("logs warning when debounced save fails", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
       mockSaveAccounts.mockRejectedValueOnce(new Error("Save failed"));
@@ -2016,7 +2016,7 @@ describe("AccountManager", () => {
     });
 
     it("awaits existing pendingSave before starting new save", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
 
@@ -2052,8 +2052,8 @@ describe("AccountManager", () => {
       // after `runCleanup()` drained it externally, so the early-return
       // guard prevented re-registration and the next pending save went
       // unprotected against shutdown.
-      const { saveAccounts } = await import("../lib/storage.js");
-      const { runCleanup, getCleanupCount } = await import("../lib/shutdown.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
+      const { runCleanup, getCleanupCount } = await import("../packages/core/lib/shutdown.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
       mockSaveAccounts.mockResolvedValue();
@@ -2491,7 +2491,7 @@ describe("AccountManager", () => {
 
   describe("flushPendingSave", () => {
     it("flushes pending debounced save", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockResolvedValue();
 
@@ -2513,7 +2513,7 @@ describe("AccountManager", () => {
     });
 
     it("does nothing when no pending save", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
 
@@ -2533,7 +2533,7 @@ describe("AccountManager", () => {
     });
 
     it("waits for pendingSave if it exists during flush", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
       
@@ -2564,7 +2564,7 @@ describe("AccountManager", () => {
     });
 
     it("waits for in-flight pendingSave without timer", async () => {
-      const { saveAccounts } = await import("../lib/storage.js");
+      const { saveAccounts } = await import("../packages/core/lib/storage.js");
       const mockSaveAccounts = vi.mocked(saveAccounts);
       mockSaveAccounts.mockClear();
 
@@ -2594,7 +2594,7 @@ describe("AccountManager", () => {
 
   describe("shutdown cleanup registration", () => {
     it("registers a cleanup handler the first time saveToDiskDebounced runs", async () => {
-      const { getCleanupCount, runCleanup } = await import("../lib/shutdown.js");
+      const { getCleanupCount, runCleanup } = await import("../packages/core/lib/shutdown.js");
       await runCleanup();
 
       const now = Date.now();
@@ -2619,7 +2619,7 @@ describe("AccountManager", () => {
     });
 
     it("disposeShutdownHandler is a no-op when nothing was registered", async () => {
-      const { getCleanupCount, runCleanup } = await import("../lib/shutdown.js");
+      const { getCleanupCount, runCleanup } = await import("../packages/core/lib/shutdown.js");
       await runCleanup();
 
       const now = Date.now();

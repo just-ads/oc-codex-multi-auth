@@ -16,10 +16,10 @@ vi.mock("@opentui/solid", async () => {
 	};
 });
 import { createRoot } from "solid-js";
-import tuiModule, { measureStatusSlot, showsQuotaForSession, withStatusPrefix } from "../tui-runtime.js";
-import * as status from "../lib/tui-status.js";
-import * as storage from "../lib/storage.js";
-import { formatPromptStatusText, type CompactQuotaStatus } from "../lib/tui-status.js";
+import tuiModule, { measureStatusSlot, showsQuotaForSession, withStatusPrefix } from "../packages/server/tui-runtime.js";
+import * as status from "../packages/core/lib/tui-status.js";
+import * as storage from "../packages/core/lib/storage.js";
+import { formatPromptStatusText, type CompactQuotaStatus } from "../packages/core/lib/tui-status.js";
 
 /**
  * A stand-in for the host's laid-out prompt row.

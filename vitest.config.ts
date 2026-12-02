@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Per-run throwaway home. The suite writes real account storage, so without
@@ -24,6 +25,12 @@ if (!inheritedHome) process.env.OC_CODEX_TEST_HOME_OWNED = '1';
 else delete process.env.OC_CODEX_TEST_HOME_OWNED;
 
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^@ads\/oc-codex-multi-auth-core$/, replacement: fileURLToPath(new URL('./packages/core/index.ts', import.meta.url)) },
+      { find: /^@ads\/oc-codex-multi-auth-core\/quota-rpc$/, replacement: fileURLToPath(new URL('./packages/core/quota-rpc.ts', import.meta.url)) },
+    ],
+  },
   test: {
     globals: true,
     environment: 'node',
@@ -62,7 +69,7 @@ export default defineConfig({
       reporter: ['text', 'json', 'html'],
       // Production sources only: test files, scripts, configs, and generated
       // output never belong in the instrumented set.
-      include: ['lib/**/*.ts', 'index.ts', 'index-runtime.ts', 'tui.ts', 'tui-runtime.ts'],
+      include: ['packages/core/lib/**/*.ts', 'packages/core/index-runtime.ts', 'packages/server/**/*.ts'],
       exclude: [
         'node_modules/',
         'dist/',
@@ -90,7 +97,7 @@ export default defineConfig({
         lines: 0,
         // Top-level lib modules (cli.ts ~70, opencode-v2.ts branches ~64 and
         // quotation-state.ts functions ~67 pin the floor).
-        'lib/*.ts': {
+        'packages/core/lib/*.ts': {
           statements: 64,
           branches: 58,
           functions: 60,
@@ -98,27 +105,27 @@ export default defineConfig({
         },
         // accounts/recovery.ts (~48 stmts, ~25 branches) and pool-identity.ts
         // functions (~83) pin this floor.
-        'lib/accounts/**/*.ts': {
+        'packages/core/lib/accounts/**/*.ts': {
           statements: 41,
           branches: 18,
           functions: 76,
           lines: 43,
         },
         // device-code.ts (~76 stmts, ~74 branches) pins this floor.
-        'lib/auth/**/*.ts': {
+        'packages/core/lib/auth/**/*.ts': {
           statements: 70,
           branches: 68,
           functions: 80,
           lines: 75,
         },
         // codex-opencode-bridge.ts branches (~67) pins this floor.
-        'lib/prompts/**/*.ts': {
+        'packages/core/lib/prompts/**/*.ts': {
           statements: 84,
           branches: 60,
           functions: 80,
           lines: 86,
         },
-        'lib/recovery/**/*.ts': {
+        'packages/core/lib/recovery/**/*.ts': {
           statements: 91,
           branches: 84,
           functions: 91,
@@ -126,7 +133,7 @@ export default defineConfig({
         },
         // request-transformer.ts (~90 stmts) and helpers/effort-suffix.ts
         // branches (~83) pin this floor.
-        'lib/request/**/*.ts': {
+        'packages/core/lib/request/**/*.ts': {
           statements: 84,
           branches: 78,
           functions: 88,
@@ -136,7 +143,7 @@ export default defineConfig({
         // credential store is opt-in and flagged-account handling is only
         // partially exercised, so this floor is intentionally the weakest of
         // the directory gates until more tests land.
-        'lib/storage/**/*.ts': {
+        'packages/core/lib/storage/**/*.ts': {
           statements: 45,
           branches: 48,
           functions: 52,
@@ -144,13 +151,13 @@ export default defineConfig({
         },
         // codex-dashboard.ts (~43 stmts, ~40 branches) pins this floor; the
         // remaining tools sit at ~64+.
-        'lib/tools/**/*.ts': {
+        'packages/server/tools/**/*.ts': {
           statements: 36,
           branches: 33,
           functions: 54,
           lines: 36,
         },
-        'index-runtime.ts': {
+        'packages/core/index-runtime.ts': {
           statements: 69,
           branches: 50,
           functions: 70,
@@ -165,26 +172,26 @@ export default defineConfig({
         // than excluded — keeps the gap visible so coverage can trend UP
         // from here. Track increases in
         // https://github.com/ndycode/oc-codex-multi-auth/issues/149.
-        'tui-runtime.ts': {
+        'packages/server/tui-runtime.ts': {
           statements: 25,
           branches: 30,
           functions: 22,
           lines: 26,
         },
-        'lib/ui/**/*.ts': {
+        'packages/core/lib/ui/**/*.ts': {
           statements: 0,
           branches: 0,
           functions: 0,
           lines: 0,
         },
 
-        'lib/recovery.ts': {
+        'packages/core/lib/recovery.ts': {
           statements: 25,
           branches: 15,
           functions: 25,
           lines: 25,
         },
-        'lib/storage.ts': {
+        'packages/core/lib/storage.ts': {
           statements: 25,
           branches: 15,
           functions: 25,
@@ -194,4 +201,3 @@ export default defineConfig({
     },
   },
 });
-

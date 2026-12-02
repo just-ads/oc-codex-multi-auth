@@ -9,10 +9,10 @@ let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), "rotation-cli-")); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
-function validateFixtures(path: string, module = fileURLToPath(new URL("../assets/rotation/my-policy.mjs", import.meta.url))) {
+function validateFixtures(path: string, module = fileURLToPath(new URL("../packages/server/assets/rotation/my-policy.mjs", import.meta.url))) {
 	return spawnSync(process.execPath, [
 		"--input-type=module", "--eval",
-		`import { runRotationValidate } from ${JSON.stringify(new URL("../scripts/rotation-validate.js", import.meta.url).href)};
+		`import { runRotationValidate } from ${JSON.stringify(new URL("../packages/server/scripts/rotation-validate.js", import.meta.url).href)};
 		const result = await runRotationValidate(['validate', ${JSON.stringify(module)}, '--fixtures', process.argv[1], '--json']);
 		process.exitCode = result.exitCode;`,
 		path,

@@ -22,7 +22,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isEmptyResponse } from "../../lib/request/response-handler.js";
+import { isEmptyResponse } from "../../packages/core/lib/request/response-handler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(

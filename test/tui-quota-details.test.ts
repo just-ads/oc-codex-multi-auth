@@ -3,9 +3,11 @@ import type { TuiPluginApi, TuiPluginMeta, TuiRouteCurrent } from "@opencode-ai/
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as storage from "../lib/storage.js";
-import { createUsageAccountFingerprint, createUsageAccountKey } from "../lib/codex-usage.js";
-import { createTuiQuotaSnapshot, getTuiQuotaCachePath, writeSessionQuotaEntry, writeTuiQuotaSnapshot } from "../lib/tui-quota-cache.js";
+import * as storage from "../packages/core/lib/storage.js";
+import { createUsageAccountFingerprint, createUsageAccountKey } from "../packages/core/lib/codex-usage.js";
+import { createTuiQuotaSnapshot, getTuiQuotaOverviewCachePath, writeSessionQuotaEntry, writeTuiQuotaOverviewSnapshot } from "../packages/core/lib/tui-quota-cache.js";
+
+import { createStorageScope, setStoragePathDirect } from "../packages/core/lib/storage/state.js";
 
 const mocks = vi.hoisted(() => ({ cleanups: [] as Array<() => void> }));
 vi.mock("@opentui/solid", () => ({
@@ -19,7 +21,7 @@ vi.mock("solid-js", () => ({
 	},
 	onCleanup: (cleanup: () => void) => mocks.cleanups.push(cleanup),
 }));
-import tuiModule from "../tui.js";
+import tuiModule from "../packages/server/tui.js";
 
 type Command = { value: string; onSelect?: () => void };
 
@@ -31,10 +33,10 @@ afterEach(() => {
 
 describe("quota details command", () => {
 	it.each<[string, TuiRouteCurrent, string, string]>([
-		["the open session's account", { name: "session", params: { sessionID: "ses_0" } }, "first@example.test", "second@example.test"],
-		["the last served account outside a session", { name: "home" }, "second@example.test", "first@example.test"],
+		["the open session's account", { name: "session", params: { sessionID: "ses_1" } }, "second@example.test", "first@example.test"],
+		["the selected pool account outside a session", { name: "home" }, "first@example.test", "second@example.test"],
 	])("shows %s", async (_name, route, shown, hidden) => {
-		// Given two sessions on different accounts, the second one served last.
+		// Given a session pinned to an account other than the pool selection.
 		const dir = await mkdtemp(join(tmpdir(), "tui-quota-details-"));
 		vi.stubEnv("OPENCODE_STATE_DIR", dir);
 		const accounts = ["first", "second"].map((name) => ({
@@ -48,8 +50,11 @@ describe("quota details command", () => {
 					accountCount: 2, accountEmail: account.email, limits: [{ label: "5h", leftPercent: 80 - index * 30 }],
 				});
 				await writeSessionQuotaEntry(`ses_${index}`, { accountKey: createUsageAccountKey(account), snapshot }, dir);
-				await writeTuiQuotaSnapshot(snapshot, getTuiQuotaCachePath(dir));
 			}
+			await writeTuiQuotaOverviewSnapshot({ version: 1, fetchedAt: Date.now(), accounts: accounts.map((account, index) => ({
+				fingerprint: createUsageAccountFingerprint(account), index: index + 1,
+				limits: [{ label: "5h", leftPercent: 80 - index * 30, windowMinutes: 300 }],
+			})) }, getTuiQuotaOverviewCachePath(dir));
 			let commands: Command[] = [];
 			const dialog = Promise.withResolvers<string>();
 			const api = {
@@ -68,7 +73,10 @@ describe("quota details command", () => {
 			} as unknown as TuiPluginApi;
 			await tuiModule.tui(api, undefined, {} as TuiPluginMeta);
 			// When the user opens the quota details dialog.
-			commands.find((command) => command.value === "codex.quota.details")?.onSelect?.();
+			createStorageScope()(() => {
+				setStoragePathDirect(join(dir, "accounts.json"));
+				commands.find((command) => command.value === "codex.quota.details")?.onSelect?.();
+			});
 			// Then it describes the account for the current route.
 			const message = await dialog.promise;
 			expect(message).toContain(shown);

@@ -37,9 +37,9 @@ import {
 	setStoragePathDirect,
 	StorageError,
 	type AccountStorageV3,
-} from "../../lib/storage.js";
-import { AccountManager } from "../../lib/accounts.js";
-import { registerCleanup, runCleanup } from "../../lib/shutdown.js";
+} from "../../packages/core/lib/storage.js";
+import { AccountManager } from "../../packages/core/lib/accounts.js";
+import { registerCleanup, runCleanup } from "../../packages/core/lib/shutdown.js";
 
 // Tiny helper: build a single-account V3 payload with a deterministic timestamp
 function makeStorage(refreshToken = "token-1"): AccountStorageV3 {
@@ -260,7 +260,7 @@ describe("chaos/storage-faults — real fault injection", () => {
 			// Persistence saves through the storage transaction; spy on it so we
 			// can observe the flush without blocking on disk I/O through the
 			// AccountManager wrapper.
-			const storageModule = await import("../../lib/storage.js");
+			const storageModule = await import("../../packages/core/lib/storage.js");
 			const saveSpy = vi
 				.spyOn(storageModule, "withAccountStorageTransaction")
 				.mockImplementation(async (handler) =>
@@ -290,7 +290,7 @@ describe("chaos/storage-faults — real fault injection", () => {
 		});
 
 		it("multiple rotations inside the debounce window are coalesced into one flushed save", async () => {
-			const storageModule = await import("../../lib/storage.js");
+			const storageModule = await import("../../packages/core/lib/storage.js");
 			const saveSpy = vi
 				.spyOn(storageModule, "withAccountStorageTransaction")
 				.mockImplementation(async (handler) =>
@@ -320,7 +320,7 @@ describe("chaos/storage-faults — real fault injection", () => {
 		it("additional cleanup callbacks still run even if flush-on-shutdown fails", async () => {
 			// Defense-in-depth: if the AccountManager flush throws, the rest
 			// of the cleanup queue (log drains, server closes) must still run.
-			const storageModule = await import("../../lib/storage.js");
+			const storageModule = await import("../../packages/core/lib/storage.js");
 			const saveSpy = vi
 				.spyOn(storageModule, "withAccountStorageTransaction")
 				.mockRejectedValueOnce(new Error("simulated disk failure"));

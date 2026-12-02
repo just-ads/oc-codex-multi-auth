@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	hostAuthFilePath,
 	readHostOpenAIOAuth,
-} from "../lib/host-auth.js";
+} from "../packages/core/lib/host-auth.js";
 
 describe("readHostOpenAIOAuth", () => {
 	let dataHome: string;

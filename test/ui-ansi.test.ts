@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchKeyInput, parseKey } from "../lib/ui/ansi.js";
+import { matchKeyInput, parseKey } from "../packages/core/lib/ui/ansi.js";
 
 describe("matchKeyInput", () => {
 	it("returns null for empty input", () => {

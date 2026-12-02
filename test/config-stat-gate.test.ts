@@ -50,7 +50,7 @@ vi.mock("node:fs", async (original) => {
 	};
 });
 
-vi.mock("../lib/logger.js", () => ({ logWarn: vi.fn() }));
+vi.mock("../packages/core/lib/logger.js", () => ({ logWarn: vi.fn() }));
 
 describe("loadPluginConfig stat gate", () => {
 	let configPath: string;
@@ -73,7 +73,7 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("skips readFileSync while the file stat is unchanged", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 
 		const first = loadPluginConfig();
 		expect(fsCalls.readFileSync).toBe(1);
@@ -95,7 +95,7 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("re-reads identical recent stat fields instead of trusting them provisionally", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		expect(loadPluginConfig().rotationStrategy).toBe("sticky");
 		const fixedStat = statSync(configPath);
 		writeFileSync(configPath, '{"rotationStrategy":"hybrid"}');
@@ -107,7 +107,7 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("confirms a hidden same-signature rewrite once after the rapid window", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		expect(loadPluginConfig().rotationStrategy).toBe("sticky");
 		const fixedStat = statSync(configPath);
 		writeFileSync(configPath, '{"rotationStrategy":"hybrid"}');
@@ -124,7 +124,7 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("re-reads and re-validates when the file changes", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		expect(loadPluginConfig().rotationStrategy).toBe("sticky");
 
 		writeFileSync(configPath, '{"rotationStrategy":"round-robin"}');
@@ -135,7 +135,7 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("does not re-read content it already parsed", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const first = loadPluginConfig();
 		expect(fsCalls.readFileSync).toBe(1);
 
@@ -146,7 +146,7 @@ describe("loadPluginConfig stat gate", () => {
 	});
 
 	it("answers from the cache while the file is missing without extra reads", async () => {
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 
 		const defaults = loadPluginConfig();
 		expect(fsCalls.readFileSync).toBe(0);
@@ -163,8 +163,8 @@ describe("loadPluginConfig stat gate", () => {
 
 	it("keeps the error path for non-ENOENT failures: warn + last usable config", async () => {
 		writeFileSync(configPath, '{"rotationStrategy":"sticky"}');
-		const { loadPluginConfig } = await import("../lib/config.js");
-		const { logWarn } = await import("../lib/logger.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
+		const { logWarn } = await import("../packages/core/lib/logger.js");
 		const sticky = loadPluginConfig();
 
 		// A directory satisfies statSync but fails readFileSync with EISDIR,
@@ -201,7 +201,7 @@ describe("__proto__-keyed config and pool keys stay inert", () => {
 			configPath,
 			'{"__proto__":{"polluted":true},"codexMode":false}',
 		);
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const config = loadPluginConfig();
 
 		expect(config.codexMode).toBe(false);
@@ -216,7 +216,7 @@ describe("__proto__-keyed config and pool keys stay inert", () => {
 			configPath,
 			'{"codexMode":"nope","__proto__":{"polluted":true},"rotationStrategy":"sticky"}',
 		);
-		const { loadPluginConfig } = await import("../lib/config.js");
+		const { loadPluginConfig } = await import("../packages/core/lib/config.js");
 		const config = loadPluginConfig();
 
 		expect(config.rotationStrategy).toBe("sticky");
@@ -226,7 +226,7 @@ describe("__proto__-keyed config and pool keys stay inert", () => {
 	});
 
 	it("a __proto__ model pool key persists as data, not a prototype write", async () => {
-		const { updateModelAccountPool } = await import("../lib/config.js");
+		const { updateModelAccountPool } = await import("../packages/core/lib/config.js");
 		const result = await updateModelAccountPool("__proto__", "set", ["acc-1"]);
 
 		expect(result.changed).toBe(true);

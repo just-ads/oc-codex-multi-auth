@@ -36,17 +36,17 @@ import {
 	writeFlaggedToKeychain,
 	writeToKeychain,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
+} from "../packages/core/lib/storage/keychain.js";
 import {
 	clearAccounts,
 	loadAccounts,
 	saveAccounts,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 import {
 	setStoragePathDirect,
 	getStoragePath,
-} from "../lib/storage/state.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
+} from "../packages/core/lib/storage/state.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 /**
  * Deterministic in-memory keychain. Records every call so tests can
@@ -262,7 +262,7 @@ describe("lib/storage/keychain: low-level backend", () => {
 			await vi.resetModules();
 			vi.doMock("@napi-rs/keyring", () => ({}));
 			try {
-				const fresh = await import("../lib/storage/keychain.js");
+				const fresh = await import("../packages/core/lib/storage/keychain.js");
 				fresh._resetBackendForTests();
 				const read = await fresh.readFromKeychain("any-key");
 				expect(read).toBeNull();

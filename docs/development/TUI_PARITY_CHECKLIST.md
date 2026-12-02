@@ -1,6 +1,6 @@
 # TUI Parity Checklist
 
-Manual QA checklist for the interactive auth dashboard (`lib/ui/auth-menu.ts`, `lib/cli.ts`) and the quota status surface (`tui.ts`). Run through it before releases that touch the auth menu, account actions, or quota display — the items below mirror the live code, so a drift here is a real regression.
+Manual QA checklist for the interactive auth dashboard (`packages/core/lib/ui/auth-menu.ts`, `packages/core/lib/cli.ts`) and the quota status surface (`packages/server/tui.ts`). Run through it before releases that touch the auth menu, account actions, or quota display — the items below mirror the live code, so a drift here is a real regression.
 
 ## Dashboard Structure
 
@@ -37,7 +37,7 @@ Manual QA checklist for the interactive auth dashboard (`lib/ui/auth-menu.ts`, `
 - `codexTuiV2` / `CODEX_TUI_V2` (default on) selects the V2-styled menu; `0`/`false` falls back to the legacy look.
 - `codexTuiColorProfile`: `truecolor` (default) / `ansi256` / `ansi16`.
 - `codexTuiGlyphMode`: `ascii` (default) / `unicode` / `auto`.
-- `maskEmail: true` / `CODEX_TUI_MASK_EMAIL=1` masks the account email on every human-facing surface — auth menu, `codex-list`/`codex-status`/`codex-limits`/`codex-health`/`codex-dashboard`, runtime/log messages, standalone CLI login menu, and the prompt quota line. A user-defined account label wins over the email where one exists. `maskEmailInQuotaDetails: true` / `CODEX_TUI_MASK_EMAIL_DETAILS=1` additionally masks the quota **details** view. Shared helpers live in `lib/account-display.ts` — new surfaces must route through them.
+- `maskEmail: true` / `CODEX_TUI_MASK_EMAIL=1` masks the account email on every human-facing surface — auth menu, `codex-list`/`codex-status`/`codex-limits`/`codex-health`/`codex-dashboard`, runtime/log messages, standalone CLI login menu, and the prompt quota line. A user-defined account label wins over the email where one exists. `maskEmailInQuotaDetails: true` / `CODEX_TUI_MASK_EMAIL_DETAILS=1` additionally masks the quota **details** view. Shared helpers live in `packages/core/lib/account-display.ts` — new surfaces must route through them.
 
 ## Quota Status Line
 

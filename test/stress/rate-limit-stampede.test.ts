@@ -23,11 +23,11 @@ import {
 	getRateLimitBackoffWithReason,
 	clearRateLimitBackoffState,
 	calculateBackoffMs,
-} from "../../lib/request/rate-limit-backoff.js";
+} from "../../packages/core/lib/request/rate-limit-backoff.js";
 import {
 	TokenBucketTracker,
 	DEFAULT_TOKEN_BUCKET_CONFIG,
-} from "../../lib/rotation.js";
+} from "../../packages/core/lib/rotation.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

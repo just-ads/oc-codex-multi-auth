@@ -26,14 +26,14 @@ import {
 	withAccountStorageTransaction,
 	withFlaggedAccountStorageTransaction,
 	type AccountStorageV3,
-} from "../lib/storage.js";
-import { getFlaggedAccountsPath } from "../lib/storage/flagged.js";
+} from "../packages/core/lib/storage.js";
+import { getFlaggedAccountsPath } from "../packages/core/lib/storage/flagged.js";
 import {
 	getCurrentProjectStorageKey,
 	withPinnedStorageScope,
-} from "../lib/storage/state.js";
-import { getProjectGlobalConfigDir } from "../lib/storage/paths.js";
-import { FLAGGED_ACCOUNTS_FILE_NAME } from "../lib/constants.js";
+} from "../packages/core/lib/storage/state.js";
+import { getProjectGlobalConfigDir } from "../packages/core/lib/storage/paths.js";
+import { FLAGGED_ACCOUNTS_FILE_NAME } from "../packages/core/lib/constants.js";
 
 function makeStorage(accountId: string): AccountStorageV3 {
 	return {

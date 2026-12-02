@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { convertSseToJson } from "../lib/request/response-handler.js";
+import { convertSseToJson } from "../packages/core/lib/request/response-handler.js";
 
 vi.mock("@opencode-ai/plugin/tool", () => {
 	const makeSchema = () => ({
@@ -24,7 +24,7 @@ const transformState = vi.hoisted(() => ({
 }));
 const accountState = vi.hoisted(() => ({ refunds: 0 }));
 
-vi.mock("../lib/request/fetch-helpers.js", () => ({
+vi.mock("../packages/core/lib/request/fetch-helpers.js", () => ({
 	applyServiceTier: () => undefined,
 	extractRequestUrl: (input: any) => (typeof input === "string" ? input : String(input)),
 	rewriteUrlForCodex: (url: string) => url,
@@ -97,11 +97,11 @@ vi.mock("../lib/request/fetch-helpers.js", () => ({
 	},
 }));
 
-vi.mock("../lib/request/request-transformer.js", () => ({
+vi.mock("../packages/core/lib/request/request-transformer.js", () => ({
 	applyFastSessionDefaults: <T>(config: T) => config,
 }));
 
-vi.mock("../lib/accounts.js", () => {
+vi.mock("../packages/core/lib/accounts.js", () => {
 	class AccountManager {
 		private calls = 0;
 		private readonly accounts = [
@@ -230,7 +230,7 @@ vi.mock("../lib/accounts.js", () => {
 	};
 });
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	getStoragePath: () => "",
 	loadAccounts: async () => null,
 	saveAccounts: async () => {},
@@ -247,7 +247,7 @@ vi.mock("../lib/storage.js", () => ({
 	createTimestampedBackupPath: () => "/tmp/codex-backup-test.json",
 }));
 
-vi.mock("../lib/auto-update-checker.js", () => ({
+vi.mock("../packages/core/lib/auto-update-checker.js", () => ({
 	checkAndNotify: async () => {},
 	checkForUpdates: async () => ({ hasUpdate: false, currentVersion: "4.5.0", latestVersion: null, updateCommand: "" }),
 	clearUpdateCache: () => {},
@@ -325,12 +325,12 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 	});
 
 	it("waits and retries a local throttle without calling it an upstream rate limit", async () => {
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		vi.spyOn(AccountManager.prototype, "getSelectionExplainability").mockReturnValue([
 			{ index: 0, enabled: true, isCurrentForFamily: true, eligible: false,
 				reasons: ["token-bucket-empty"], healthScore: 100, tokensAvailable: 0, lastUsed: 0 },
 		]);
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = {
 			tui: { showToast: vi.fn() },
 			auth: { set: vi.fn() },
@@ -370,7 +370,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 		["mixed upstream and local", { rateLimitedUntil: 1000 }, 503, "accounts_temporarily_unavailable", "local request throttle"],
 	])("classifies %s separately from disabled accounts", async (label, block, status, code, detail) => {
 		process.env.CODEX_AUTH_RETRY_ALL_RATE_LIMITED = "0";
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const mixed = label === "mixed upstream and local";
 		const getSnapshot = AccountManager.prototype.getAccountsSnapshot;
 		vi.spyOn(AccountManager.prototype, "getAccountsSnapshot").mockImplementation(function () {
@@ -382,7 +382,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 			{ index: 1, enabled: true, isCurrentForFamily: true, eligible: false,
 				reasons: [], healthScore: 100, tokensAvailable: 50, lastUsed: 0, ...block },
 		]);
-		const { OpenAIAuthPlugin } = await import("../index.js");
+		const { OpenAIAuthPlugin } = await import("../packages/server/index.js");
 		const client = { tui: { showToast: vi.fn() }, auth: { set: vi.fn() } };
 		const plugin = await OpenAIAuthPlugin({ client } as unknown as Parameters<typeof OpenAIAuthPlugin>[0]);
 		trackPluginDisposal(plugin);
@@ -403,7 +403,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 	});
 
 	it("rejects with a named AbortError when the caller aborts mid retry-wait (#176)", async () => {
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = {
 			tui: { showToast: vi.fn() },
 			auth: { set: vi.fn() },
@@ -463,7 +463,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 			},
 		],
 	])("retries when the upstream returns %s", async (_label, overloadPayload) => {
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = {
 			tui: { showToast: vi.fn() },
 			auth: { set: vi.fn() },
@@ -506,7 +506,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 	});
 
 	it("retries when the upstream returns a live server_error payload", async () => {
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = {
 			tui: { showToast: vi.fn() },
 			auth: { set: vi.fn() },
@@ -557,7 +557,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 	});
 
 	it("fails over to the next account when one returns a 401 token-invalidated error", async () => {
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = {
 			tui: { showToast: vi.fn() },
 			auth: { set: vi.fn() },
@@ -610,7 +610,7 @@ describe("OpenAIAuthPlugin rate-limit retry", () => {
 			);
 
 		const loadFetcher = async () => {
-			const { OpenAIAuthPlugin } = await import("../index.js");
+			const { OpenAIAuthPlugin } = await import("../packages/server/index.js");
 			const client = { tui: { showToast: vi.fn() }, auth: { set: vi.fn() } };
 			const plugin = await OpenAIAuthPlugin({ client } as unknown as Parameters<typeof OpenAIAuthPlugin>[0]);
 		trackPluginDisposal(plugin);

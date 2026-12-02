@@ -40,19 +40,19 @@ docs/
     └── GITHUB_DISCOVERABILITY.md  # repo description, topics, search wording
 ```
 
-## config/ — Shipped Templates
+## Shipped Templates
 
 | File | Purpose |
 | --- | --- |
-| `config/opencode-modern.json` | variant-picker template (14 bases / 77 variants) |
-| `config/opencode-legacy.json` | explicit-only template (77 entries) |
-| `config/minimal-opencode.json` | minimal debug template |
-| `config/README.md` | template selection + install modes |
+| `packages/server/config/opencode-modern.json` | variant-picker template (14 bases / 77 variants) |
+| `packages/server/config/opencode-legacy.json` | explicit-only template (77 entries) |
+| `packages/server/config/minimal-opencode.json` | minimal debug template |
+| `packages/server/config/README.md` | template selection + install modes |
 
 ## Nested Agent Guides
 
-- `lib/AGENTS.md` — runtime module map
-- `lib/tools/AGENTS.md` — per-tool factory pattern
+- `packages/core/lib/AGENTS.md` — runtime module map
+- `packages/server/tools/AGENTS.md` — per-tool factory pattern
 - `test/AGENTS.md` — test-suite conventions
 - `skills/oc-codex-setup/SKILL.md` — repo-local setup skill
 

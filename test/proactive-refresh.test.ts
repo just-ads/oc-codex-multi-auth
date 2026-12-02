@@ -7,16 +7,16 @@ import {
 	applyRefreshResult,
 	DEFAULT_PROACTIVE_BUFFER_MS,
 	MIN_PROACTIVE_BUFFER_MS,
-} from "../lib/proactive-refresh.js";
-import type { ManagedAccount } from "../lib/accounts.js";
-import * as refreshQueue from "../lib/refresh-queue.js";
-import * as refreshCoordinator from "../lib/storage/coordinated-refresh.js";
+} from "../packages/core/lib/proactive-refresh.js";
+import type { ManagedAccount } from "../packages/core/lib/accounts.js";
+import * as refreshQueue from "../packages/core/lib/refresh-queue.js";
+import * as refreshCoordinator from "../packages/core/lib/storage/coordinated-refresh.js";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
-vi.mock("../lib/storage/coordinated-refresh.js", () => ({
+vi.mock("../packages/core/lib/storage/coordinated-refresh.js", () => ({
 	coordinatePersistedRefresh: vi.fn(),
 }));
 

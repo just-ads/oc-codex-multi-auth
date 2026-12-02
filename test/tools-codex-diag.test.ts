@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearCircuitBreakers,
 	getCircuitBreaker,
-} from "../lib/circuit-breaker.js";
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexDiagTool } from "../lib/tools/codex-diag.js";
-import type { RuntimeMetrics, RoutingVisibilitySnapshot } from "../lib/runtime.js";
+} from "../packages/core/lib/circuit-breaker.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexDiagTool } from "../packages/server/tools/codex-diag.js";
+import type { RuntimeMetrics, RoutingVisibilitySnapshot } from "../packages/core/lib/runtime.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 }));
 
-import { loadAccounts } from "../lib/storage.js";
+import { loadAccounts } from "../packages/core/lib/storage.js";
 
 function buildRuntimeMetrics(
 	overrides: Partial<RuntimeMetrics> = {},

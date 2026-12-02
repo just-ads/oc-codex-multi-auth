@@ -17,15 +17,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountStorageV3 } from "../lib/storage.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 const { saveAccountsMock, diskStateRef } = vi.hoisted(() => ({
 	saveAccountsMock: vi.fn(async (_storage: unknown) => {}),
 	diskStateRef: { current: null as unknown },
 }));
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		saveAccounts: saveAccountsMock,
@@ -40,19 +40,19 @@ vi.mock("../lib/storage.js", async (importOriginal) => {
 	};
 });
 
-vi.mock("../lib/auth/auth.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/auth/auth.js")>();
+vi.mock("../packages/core/lib/auth/auth.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/auth/auth.js")>();
 	return {
 		...actual,
 		refreshAccessToken: vi.fn(),
 	};
 });
 
-import { AccountPersistence } from "../lib/accounts/persistence.js";
-import { AccountState } from "../lib/accounts/state.js";
-import * as authModule from "../lib/auth/auth.js";
-import { shouldRefreshProactively } from "../lib/proactive-refresh.js";
-import { RefreshQueue } from "../lib/refresh-queue.js";
+import { AccountPersistence } from "../packages/core/lib/accounts/persistence.js";
+import { AccountState } from "../packages/core/lib/accounts/state.js";
+import * as authModule from "../packages/core/lib/auth/auth.js";
+import { shouldRefreshProactively } from "../packages/core/lib/proactive-refresh.js";
+import { RefreshQueue } from "../packages/core/lib/refresh-queue.js";
 
 function makeStoredAccount(
 	overrides: Partial<AccountStorageV3["accounts"][number]> = {},

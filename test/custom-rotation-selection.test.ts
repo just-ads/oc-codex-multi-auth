@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { AccountManager } from "../lib/accounts.js";
-import { resetTrackers, getTokenTracker } from "../lib/rotation.js";
-import { RotationObservations, rotationAccountId } from "../lib/custom-rotation/observations.js";
-import { selectCustomAccount, type CustomSelectionRequest } from "../lib/custom-rotation/selection.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { resetTrackers, getTokenTracker } from "../packages/core/lib/rotation.js";
+import { RotationObservations, rotationAccountId } from "../packages/core/lib/custom-rotation/observations.js";
+import { selectCustomAccount, type CustomSelectionRequest } from "../packages/core/lib/custom-rotation/selection.js";
 
 let directory: string;
 let manager: AccountManager;

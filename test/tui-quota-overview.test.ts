@@ -3,8 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("../lib/codex-usage.js", async (importActual) => {
-	const actual = await importActual<typeof import("../lib/codex-usage.js")>();
+vi.mock("../packages/core/lib/codex-usage.js", async (importActual) => {
+	const actual = await importActual<typeof import("../packages/core/lib/codex-usage.js")>();
 	return {
 		...actual,
 		ensureCodexUsageAccessToken: vi.fn(),
@@ -16,11 +16,13 @@ import {
 	createUsageAccountFingerprint,
 	ensureCodexUsageAccessToken,
 	fetchCodexUsage,
-} from "../lib/codex-usage.js";
-import { CodexAuthError } from "../lib/errors.js";
-import { isPoolFullySpent } from "../lib/quota-overview.js";
+} from "../packages/core/lib/codex-usage.js";
+import { CodexAuthError } from "../packages/core/lib/errors.js";
+import { isPoolFullySpent } from "../packages/core/lib/quota-overview.js";
 import {
 	getTuiQuotaOverviewCachePath,
+	mergeTuiQuotaOverviewAccounts,
+	invalidateTuiQuotaOverviewAccount,
 	isFreshTuiQuotaSnapshot,
 	isTuiQuotaOverviewSnapshot,
 	readTuiQuotaOverviewSnapshot,
@@ -30,13 +32,13 @@ import {
 	TUI_QUOTA_OVERVIEW_CACHE_FILE,
 	type TuiQuotaOverviewSnapshot,
 	type TuiQuotaSnapshot,
-} from "../lib/tui-quota-cache.js";
+} from "../packages/core/lib/tui-quota-cache.js";
 import {
 	fetchTuiQuotaOverview,
 	mergeOverviewWithLatestAccount,
 	toOverviewAccount,
 	toQuotaOverviewAccounts,
-} from "../lib/tui-quota-overview.js";
+} from "../packages/core/lib/tui-quota-overview.js";
 
 const NOW = Date.UTC(2026, 8, 17, 12, 0, 0);
 
@@ -125,7 +127,27 @@ describe("overview cache round trip", () => {
 	it("reads back what it wrote", async () => {
 		const path = join(dir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
 		await writeTuiQuotaOverviewSnapshot(snapshot(), path);
-		expect(await readTuiQuotaOverviewSnapshot(path)).toEqual(snapshot());
+		expect((await readTuiQuotaOverviewSnapshot(path))?.accounts).toEqual(snapshot().accounts.map(row => ({ ...row, fetchedAt: NOW })));
+	});
+
+	it("merges concurrent readers and headers by credential and inherits legacy row times", async () => {
+		const path = join(dir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
+		const [a, b] = snapshot().accounts;
+		await writeFile(path, JSON.stringify(snapshot()));
+		await Promise.all([
+			mergeTuiQuotaOverviewAccounts(path, [{ ...a!, limits: [], resetCredits: undefined }], NOW + 3, "headers"),
+			mergeTuiQuotaOverviewAccounts(path, [{ ...a!, resetCredits: 7 }], NOW - 1),
+			mergeTuiQuotaOverviewAccounts(path, [{ ...b!, resetCredits: 4 }], NOW + 2),
+		]);
+		const current = await readTuiQuotaOverviewSnapshot(path);
+		expect(current?.accounts).toEqual([{ ...a, limits: [], fetchedAt: NOW + 3 }, { ...b, resetCredits: 4, fetchedAt: NOW + 2 }]);
+		expect(current?.fetchedAt).toBe(NOW + 2);
+		await invalidateTuiQuotaOverviewAccount(path, a!.fingerprint, NOW + 4);
+		await mergeTuiQuotaOverviewAccounts(path, [a!], NOW + 4);
+		expect((await readTuiQuotaOverviewSnapshot(path))?.accounts[0]).toMatchObject({ limits: [], invalidatedAt: NOW + 4 });
+		await mergeTuiQuotaOverviewAccounts(path, [a!], NOW + 5);
+		await invalidateTuiQuotaOverviewAccount(path, a!.fingerprint, NOW + 4);
+		expect((await readTuiQuotaOverviewSnapshot(path))?.accounts[0]).toEqual({ ...a, fetchedAt: NOW + 5 });
 	});
 
 	it("treats a missing or corrupt cache as absent rather than throwing", async () => {
@@ -135,20 +157,22 @@ describe("overview cache round trip", () => {
 		expect(await readTuiQuotaOverviewSnapshot(path)).toBeUndefined();
 	});
 
-	it("serves a fresh cache without touching storage or the network", async () => {
+	it("serves a fresh cache for the current pool without querying usage", async () => {
 		const path = join(dir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
-		await writeTuiQuotaOverviewSnapshot(snapshot(), path);
+		const accounts = ["a", "b"].map(id => ({ refreshToken: id, accountId: id }));
+		const saved = snapshot();
+		saved.accounts.forEach((row, index) => { row.fingerprint = createUsageAccountFingerprint(accounts[index]!); });
+		await writeTuiQuotaOverviewSnapshot(saved, path);
 		const result = await fetchTuiQuotaOverview({
 			cachePath: path,
 			now: NOW + 1000,
-			loadStorage: async () => {
-				throw new Error("storage must not be read while the cache is fresh");
-			},
+			loadStorage: async () => ({ version: 3, accounts, activeIndex: 0 }) as never,
 		});
 		expect(result?.accounts).toHaveLength(2);
+		expect(fetchCodexUsage).not.toHaveBeenCalled();
 	});
 
-	it("keeps the last known pool when every account fails to report", async () => {
+	it("does not serve orphaned rows when the current pool cannot report", async () => {
 		const path = join(dir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
 		await writeTuiQuotaOverviewSnapshot(snapshot(), path);
 		const stale = await fetchTuiQuotaOverview({
@@ -161,7 +185,7 @@ describe("overview cache round trip", () => {
 				activeIndex: 0,
 			}) as never,
 		});
-		expect(stale?.fetchedAt).toBe(NOW);
+		expect(stale).toBeUndefined();
 	});
 
 	it("reports nothing when there are no accounts at all", async () => {

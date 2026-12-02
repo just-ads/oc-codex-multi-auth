@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(), logWarn: vi.fn(), logDebug: vi.fn(), logError: vi.fn(),
 }));
@@ -21,8 +21,8 @@ import {
 	setStoragePathDirect,
 	withAccountStorageTransaction,
 	type AccountStorageV3,
-} from "../../lib/storage.js";
-import { getRateLimitBackoff, clearRateLimitBackoffState } from "../../lib/request/rate-limit-backoff.js";
+} from "../../packages/core/lib/storage.js";
+import { getRateLimitBackoff, clearRateLimitBackoffState } from "../../packages/core/lib/request/rate-limit-backoff.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // /proc/self/fd is Linux-only; on other platforms report -1 and skip the fd
@@ -91,7 +91,7 @@ describe("A) sustained transaction load — RSS/FD boundedness", () => {
 describe("B) debounced-save coalescing under a mutation storm", () => {
 	it("500 markRateLimited+debouncedSave within the debounce window -> 1-2 real writes", async () => {
 		// Use AccountManager through its public debounced API, real storage.
-		const { AccountManager } = await import("../../lib/accounts.js");
+		const { AccountManager } = await import("../../packages/core/lib/accounts.js");
 		const manager = new AccountManager(undefined, {
 			version: 3,
 			accounts: [{ refreshToken: "r0", addedAt: Date.now(), lastUsed: Date.now() }],
@@ -116,7 +116,7 @@ describe("B) debounced-save coalescing under a mutation storm", () => {
 		// file writes actually happened by instrumenting: we can't see count
 		// directly, so measure the *content* — the last mark wins (monotonic
 		// extendRateLimitReset keeps the longest block).
-		const stored = await (await import("../../lib/storage.js")).loadAccounts();
+		const stored = await (await import("../../packages/core/lib/storage.js")).loadAccounts();
 		const resets = stored?.accounts[0]?.rateLimitResetTimes ?? {};
 		console.log(`[debounce-storm] 500 debounced saves -> persisted rateLimitResetTimes: ${JSON.stringify(resets)}`);
 		// The monotonic merge keeps the longest block — final value must be the

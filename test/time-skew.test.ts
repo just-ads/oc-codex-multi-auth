@@ -21,81 +21,81 @@ import { join } from "node:path";
 import {
 	shouldRefreshToken,
 	handleErrorResponse,
-} from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
 import {
 	exchangeAuthorizationCode,
 	refreshAccessToken,
-} from "../lib/auth/auth.js";
-import { safeParseOAuthTokenResponse } from "../lib/schemas.js";
+} from "../packages/core/lib/auth/auth.js";
+import { safeParseOAuthTokenResponse } from "../packages/core/lib/schemas.js";
 import {
 	shouldRefreshProactively,
 	getTimeUntilExpiry,
 	MIN_PROACTIVE_BUFFER_MS,
-} from "../lib/proactive-refresh.js";
-import type { ManagedAccount } from "../lib/accounts.js";
+} from "../packages/core/lib/proactive-refresh.js";
+import type { ManagedAccount } from "../packages/core/lib/accounts.js";
 import {
 	MAX_QUOTA_RESET_HORIZON_MS,
 	getQuotaExhaustedResetAtMs,
 	parseCodexQuotaWindows,
 	parseQuotaResetAtMs,
 	isQuotaWindowExhausted,
-} from "../lib/quota-windows.js";
+} from "../packages/core/lib/quota-windows.js";
 import {
 	getRateLimitBackoff,
 	clearRateLimitBackoffState,
-} from "../lib/request/rate-limit-backoff.js";
+} from "../packages/core/lib/request/rate-limit-backoff.js";
 import {
 	RetryBudgetTracker,
 	resolveRetryBudgetLimits,
 	RETRY_WAIT_BUDGET_UNIT_MS,
-} from "../lib/request/retry-budget.js";
+} from "../packages/core/lib/request/retry-budget.js";
 import {
 	HealthScoreTracker,
 	TokenBucketTracker,
 	addJitter,
 	resetTrackers,
-} from "../lib/rotation.js";
-import { getAccountHealth } from "../lib/health.js";
-import { CircuitBreaker } from "../lib/circuit-breaker.js";
-import { AccountManager } from "../lib/accounts.js";
+} from "../packages/core/lib/rotation.js";
+import { getAccountHealth } from "../packages/core/lib/health.js";
+import { CircuitBreaker } from "../packages/core/lib/circuit-breaker.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import {
 	clearExpiredRateLimits,
 	isQuotaExhausted,
 	formatWaitTime,
-} from "../lib/accounts/rate-limits.js";
-import { normalizeAccountStorage } from "../lib/storage/normalize.js";
+} from "../packages/core/lib/accounts/rate-limits.js";
+import { normalizeAccountStorage } from "../packages/core/lib/storage/normalize.js";
 import {
 	acquireOrDetectLock,
 	releaseLock,
 	__resetWorktreeLockForTests,
 	FUTURE_LOCK_TOLERANCE_MS,
-} from "../lib/storage/worktree-lock.js";
+} from "../packages/core/lib/storage/worktree-lock.js";
 import {
 	transitionQuotaState,
 	aggregateQuotaUsage,
 	createQuotaMonitor,
-} from "../lib/quota-notifications.js";
+} from "../packages/core/lib/quota-notifications.js";
 import {
 	updateQuotaNotificationState,
 	readQuotaNotificationState,
-} from "../lib/quota-notification-state.js";
-import { setStoragePathDirect } from "../lib/storage.js";
+} from "../packages/core/lib/quota-notification-state.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 import {
 	withRefreshLease,
 	withStorageTransaction,
 	getRefreshLeasePath,
 	getStorageTransactionLockPath,
-} from "../lib/storage/transaction-lock.js";
-import { StorageTransactionContentionError } from "../lib/errors.js";
+} from "../packages/core/lib/storage/transaction-lock.js";
+import { StorageTransactionContentionError } from "../packages/core/lib/errors.js";
 import {
 	formatCompactDuration,
 	formatQuotaResetsCandidates,
 	formatQuotaOverviewText,
-} from "../lib/quota-overview.js";
+} from "../packages/core/lib/quota-overview.js";
 import {
 	resolveNextQuotaRecovery,
 	resolveQuotaRecoveryEvents,
-} from "../lib/quota-recovery.js";
+} from "../packages/core/lib/quota-recovery.js";
 import {
 	mapUsageWindow,
 	isUsageWindowNotStarted,
@@ -105,18 +105,18 @@ import {
 	formatUsageCountdown,
 	formatUsageResetTimestamp,
 	type CodexUsageSummary,
-} from "../lib/codex-usage.js";
-import { isFreshTuiQuotaSnapshot } from "../lib/tui-quota-cache.js";
-import { formatQuotaDetailsText } from "../lib/tui-status.js";
-import { getQuotaNotifications } from "../lib/config.js";
-import type { Auth } from "../lib/types.js";
-import type { QuotaNotificationsConfig } from "../lib/config.js";
+} from "../packages/core/lib/codex-usage.js";
+import { isFreshTuiQuotaSnapshot } from "../packages/core/lib/tui-quota-cache.js";
+import { formatQuotaDetailsText } from "../packages/core/lib/tui-status.js";
+import { getQuotaNotifications } from "../packages/core/lib/config.js";
+import type { Auth } from "../packages/core/lib/types.js";
+import type { QuotaNotificationsConfig } from "../packages/core/lib/config.js";
 
 // ---------------------------------------------------------------------------
 // fetch-helpers transitively pulls the storage barrel; stub the disk surface.
 // ---------------------------------------------------------------------------
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,

@@ -38,7 +38,7 @@ vi.mock("@opencode-ai/plugin/tool", () => {
 	return { tool };
 });
 
-vi.mock("../lib/request/fetch-helpers.js", () => ({
+vi.mock("../packages/core/lib/request/fetch-helpers.js", () => ({
 	applyServiceTier: () => undefined,
 	extractRequestUrl: (input: any) => (typeof input === "string" ? input : String(input)),
 	rewriteUrlForCodex: (url: string) => url,
@@ -71,11 +71,11 @@ vi.mock("../lib/request/fetch-helpers.js", () => ({
 	handleSuccessResponse: async (response: Response) => response,
 }));
 
-vi.mock("../lib/request/request-transformer.js", () => ({
+vi.mock("../packages/core/lib/request/request-transformer.js", () => ({
 	applyFastSessionDefaults: <T>(config: T) => config,
 }));
 
-vi.mock("../lib/accounts.js", () => {
+vi.mock("../packages/core/lib/accounts.js", () => {
 	class AccountManager {
 		private calls = 0;
 		private readonly accounts = [
@@ -186,7 +186,7 @@ vi.mock("../lib/accounts.js", () => {
 	};
 });
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	getStoragePath: () => "",
 	loadAccounts: async () => null,
 	saveAccounts: async () => {},
@@ -203,7 +203,7 @@ vi.mock("../lib/storage.js", () => ({
 	createTimestampedBackupPath: () => "/tmp/codex-backup-test.json",
 }));
 
-vi.mock("../lib/auto-update-checker.js", () => ({
+vi.mock("../packages/core/lib/auto-update-checker.js", () => ({
 	checkAndNotify: async () => {},
 	checkForUpdates: async () => ({ hasUpdate: false, currentVersion: "4.5.0", latestVersion: null, updateCommand: "" }),
 	clearUpdateCache: () => {},
@@ -225,7 +225,7 @@ describe("clock audit — sleepWithCountdown under wall-clock jumps", () => {
 	let originalFetch: typeof globalThis.fetch;
 
 	const bootPlugin = async () => {
-		const { OpenAIAuthPlugin } = (await import("../index.js")) as any;
+		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
 		const client = { tui: { showToast: vi.fn() }, auth: { set: vi.fn() } } as any;
 		const plugin = await OpenAIAuthPlugin({ client } as any);
 		const getAuth = async () => ({

@@ -17,7 +17,7 @@ import { mkdtempSync, writeFileSync, readFileSync, readdirSync, mkdirSync } from
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 
-vi.mock("../../lib/logger.js", () => ({
+vi.mock("../../packages/core/lib/logger.js", () => ({
 	createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 	logInfo: vi.fn(),
 	logWarn: vi.fn(),
@@ -26,9 +26,9 @@ vi.mock("../../lib/logger.js", () => ({
 }));
 
 import { lock } from "proper-lockfile";
-import { setStoragePathDirect, withAccountStorageTransaction, type AccountStorageV3 } from "../../lib/storage.js";
-import { getStorageTransactionLockPath } from "../../lib/storage/transaction-lock.js";
-import { StorageTransactionContentionError } from "../../lib/errors.js";
+import { setStoragePathDirect, withAccountStorageTransaction, type AccountStorageV3 } from "../../packages/core/lib/storage.js";
+import { getStorageTransactionLockPath } from "../../packages/core/lib/storage/transaction-lock.js";
+import { StorageTransactionContentionError } from "../../packages/core/lib/errors.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

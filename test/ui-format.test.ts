@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createUiTheme } from "../lib/ui/theme.js";
+import { createUiTheme } from "../packages/core/lib/ui/theme.js";
 import {
 	formatUiBadge,
 	formatUiHeader,
@@ -7,8 +7,8 @@ import {
 	formatUiKeyValue,
 	formatUiSection,
 	paintUiText,
-} from "../lib/ui/format.js";
-import type { UiRuntimeOptions } from "../lib/ui/runtime.js";
+} from "../packages/core/lib/ui/format.js";
+import type { UiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
 
 const v2Ui: UiRuntimeOptions = {
 	v2Enabled: true,

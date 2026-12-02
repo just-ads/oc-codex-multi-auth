@@ -3,7 +3,7 @@ import {
 	createUiTheme,
 	resolveUiGlyphMode,
 	terminalSupportsAnsi,
-} from "../lib/ui/theme.js";
+} from "../packages/core/lib/ui/theme.js";
 
 afterEach(() => {
 	vi.unstubAllEnvs();

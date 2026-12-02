@@ -5,14 +5,14 @@ import {
 	normalizeCyberAccessProgram,
 	peekServedCyberAccessProgram,
 	stripDaybreakSelector,
-} from "../lib/request/helpers/cyber-access.js";
+} from "../packages/core/lib/request/helpers/cyber-access.js";
 import {
 	getRequestedCyberAccessProgram,
 	transformRequestForCodex,
-} from "../lib/request/fetch-helpers.js";
-import { normalizeModel } from "../lib/request/request-transformer.js";
-import { getModelAccountPool, getModelAccountPoolMode } from "../lib/config.js";
-import type { PluginConfig } from "../lib/types.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
+import { normalizeModel } from "../packages/core/lib/request/request-transformer.js";
+import { getModelAccountPool, getModelAccountPoolMode } from "../packages/core/lib/config.js";
+import type { PluginConfig } from "../packages/core/lib/types.js";
 
 afterEach(() => {
 	vi.useRealTimers();

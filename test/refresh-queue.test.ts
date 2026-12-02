@@ -5,14 +5,14 @@ import {
 	getRefreshQueueMetrics,
 	resetRefreshQueue,
 	queuedRefresh,
-} from "../lib/refresh-queue.js";
-import * as authModule from "../lib/auth/auth.js";
+} from "../packages/core/lib/refresh-queue.js";
+import * as authModule from "../packages/core/lib/auth/auth.js";
 
-vi.mock("../lib/auth/auth.js", () => ({
+vi.mock("../packages/core/lib/auth/auth.js", () => ({
   refreshAccessToken: vi.fn(),
 }));
 
-vi.mock("../lib/logger.js", () => ({
+vi.mock("../packages/core/lib/logger.js", () => ({
   createLogger: () => ({
     info: vi.fn(),
     warn: vi.fn(),

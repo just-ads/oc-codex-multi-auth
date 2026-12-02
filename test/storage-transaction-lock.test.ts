@@ -10,7 +10,7 @@ import {
 	setStoragePathDirect,
 	withAccountStorageTransaction,
 	withFlaggedAccountStorageTransaction,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 
 function isMissingFile(error: unknown): boolean {
 	return error instanceof Error && "code" in error && error.code === "ENOENT";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { LOG_DIR } from "../lib/logger.js";
+import { LOG_DIR } from "../packages/core/lib/logger.js";
 
 const { rewriteUrlForCodexMock } = vi.hoisted(() => ({
 	rewriteUrlForCodexMock: vi.fn((url: string) => url),
@@ -28,9 +28,9 @@ vi.mock("@opencode-ai/plugin/tool", () => {
 	return { tool };
 });
 
-vi.mock("../lib/auth/auth.js", async () => {
-	const actual = await vi.importActual<typeof import("../lib/auth/auth.js")>(
-		"../lib/auth/auth.js",
+vi.mock("../packages/core/lib/auth/auth.js", async () => {
+	const actual = await vi.importActual<typeof import("../packages/core/lib/auth/auth.js")>(
+		"../packages/core/lib/auth/auth.js",
 	);
 	return {
 		...actual,
@@ -65,9 +65,9 @@ vi.mock("../lib/auth/auth.js", async () => {
 // Only the refresh lease is stubbed: `getStoragePath()` is mocked to a path that
 // does not exist, and acquiring a real cross-process lockfile there would create
 // directories outside the test sandbox. Everything else stays real.
-vi.mock("../lib/storage/transaction-lock.js", async () => {
-	const actual = await vi.importActual<typeof import("../lib/storage/transaction-lock.js")>(
-		"../lib/storage/transaction-lock.js",
+vi.mock("../packages/core/lib/storage/transaction-lock.js", async () => {
+	const actual = await vi.importActual<typeof import("../packages/core/lib/storage/transaction-lock.js")>(
+		"../packages/core/lib/storage/transaction-lock.js",
 	);
 	return {
 		...actual,
@@ -80,7 +80,7 @@ vi.mock("../lib/storage/transaction-lock.js", async () => {
 	};
 });
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(async () => ({
 		type: "success" as const,
 		access: "refreshed-access",
@@ -102,11 +102,11 @@ vi.mock("../lib/refresh-queue.js", () => ({
 	})),
 }));
 
-vi.mock("../lib/auth/browser.js", () => ({
+vi.mock("../packages/core/lib/auth/browser.js", () => ({
 	openBrowserUrl: vi.fn(() => true),
 }));
 
-vi.mock("../lib/auth/server.js", () => ({
+vi.mock("../packages/core/lib/auth/server.js", () => ({
 	startLocalOAuthServer: vi.fn(async () => ({
 		ready: true,
 		close: vi.fn(),
@@ -114,7 +114,7 @@ vi.mock("../lib/auth/server.js", () => ({
 	})),
 }));
 
-vi.mock("../lib/auth/device-code.js", () => ({
+vi.mock("../packages/core/lib/auth/device-code.js", () => ({
 	createDeviceCodeSession: vi.fn(async () => ({
 		type: "ready" as const,
 		session: {
@@ -137,7 +137,7 @@ vi.mock("../lib/auth/device-code.js", () => ({
 	})),
 }));
 
-vi.mock("../lib/cli.js", () => ({
+vi.mock("../packages/core/lib/cli.js", () => ({
 	promptLoginMode: vi.fn(async () => ({ mode: "add" })),
 	promptAddAnotherAccount: vi.fn(async () => false),
 }));
@@ -146,7 +146,7 @@ vi.mock("../lib/cli.js", () => ({
 // production returns for an empty PluginConfig with no env overrides, and the
 // config-aware getters keep the real `config.field ?? default` shape so a test
 // can still steer behavior through the loadPluginConfig mock.
-vi.mock("../lib/config.js", () => ({
+vi.mock("../packages/core/lib/config.js", () => ({
 	getCodexMode: () => true,
 	getRequestTransformMode: () => "native",
 	getFastSession: () => false,
@@ -154,31 +154,31 @@ vi.mock("../lib/config.js", () => ({
 	getFastSessionMaxInputItems: () => 30,
 	getRetryProfile: () => "balanced",
 	getRetryBudgetOverrides: () => ({}),
-	getRateLimitToastDebounceMs: (config: import("../lib/types.js").PluginConfig) => config.rateLimitToastDebounceMs ?? 60_000,
-	getRetryAllAccountsMaxRetries: (config: import("../lib/types.js").PluginConfig) => config.retryAllAccountsMaxRetries ?? Infinity,
-	getRetryAllAccountsMaxWaitMs: (config: import("../lib/types.js").PluginConfig) => config.retryAllAccountsMaxWaitMs ?? 0,
-	getRetryAllAccountsRateLimited: (config: import("../lib/types.js").PluginConfig) => config.retryAllAccountsRateLimited ?? true,
+	getRateLimitToastDebounceMs: (config: import("../packages/core/lib/types.js").PluginConfig) => config.rateLimitToastDebounceMs ?? 60_000,
+	getRetryAllAccountsMaxRetries: (config: import("../packages/core/lib/types.js").PluginConfig) => config.retryAllAccountsMaxRetries ?? Infinity,
+	getRetryAllAccountsMaxWaitMs: (config: import("../packages/core/lib/types.js").PluginConfig) => config.retryAllAccountsMaxWaitMs ?? 0,
+	getRetryAllAccountsRateLimited: (config: import("../packages/core/lib/types.js").PluginConfig) => config.retryAllAccountsRateLimited ?? true,
 	getUnsupportedCodexPolicy: vi.fn(
-		(config: import("../lib/types.js").PluginConfig) =>
+		(config: import("../packages/core/lib/types.js").PluginConfig) =>
 			config.unsupportedCodexPolicy ??
 			(config.fallbackOnUnsupportedCodexModel ? "fallback" : "strict"),
 	),
 	getFallbackOnUnsupportedCodexModel: vi.fn(
-		(config: import("../lib/types.js").PluginConfig) =>
+		(config: import("../packages/core/lib/types.js").PluginConfig) =>
 			(config.unsupportedCodexPolicy ??
 				(config.fallbackOnUnsupportedCodexModel ? "fallback" : "strict")) === "fallback",
 	),
 	getFallbackToGpt52OnUnsupportedGpt53: vi.fn(
-		(config: import("../lib/types.js").PluginConfig) => config.fallbackToGpt52OnUnsupportedGpt53 ?? true,
+		(config: import("../packages/core/lib/types.js").PluginConfig) => config.fallbackToGpt52OnUnsupportedGpt53 ?? true,
 	),
 	getUnsupportedCodexFallbackChain: () => ({}),
 	getTokenRefreshSkewMs: () => 60000,
-	getSessionRecovery: (config: import("../lib/types.js").PluginConfig) => config.sessionRecovery ?? true,
-	getAutoResume: (config: import("../lib/types.js").PluginConfig) => config.autoResume ?? true,
+	getSessionRecovery: (config: import("../packages/core/lib/types.js").PluginConfig) => config.sessionRecovery ?? true,
+	getAutoResume: (config: import("../packages/core/lib/types.js").PluginConfig) => config.autoResume ?? true,
 	getAutoUpdate: () => true,
 	getToastDurationMs: () => 5000,
 	getAccountToastsEnabled: vi.fn(() => true),
-	getPerProjectAccounts: (config: import("../lib/types.js").PluginConfig) => config.perProjectAccounts ?? false,
+	getPerProjectAccounts: (config: import("../packages/core/lib/types.js").PluginConfig) => config.perProjectAccounts ?? false,
 	getEmptyResponseMaxRetries: () => 2,
 	getEmptyResponseRetryDelayMs: () => 1000,
 	getPidOffsetEnabled: () => false,
@@ -196,19 +196,19 @@ vi.mock("../lib/config.js", () => ({
 	getQuotaDisplay: vi.fn(() => "free"),
 	getBeginnerSafeMode: () => false,
 	resolveAccountIdOverride: () => undefined,
-	loadPluginConfig: vi.fn((): import("../lib/types.js").PluginConfig => ({})),
+	loadPluginConfig: vi.fn((): import("../packages/core/lib/types.js").PluginConfig => ({})),
 }));
 
-vi.mock("../lib/request/request-transformer.js", () => ({
+vi.mock("../packages/core/lib/request/request-transformer.js", () => ({
 	applyFastSessionDefaults: <T>(config: T) => config,
 	clampReasoningForModel: <T>(reasoning: T) => reasoning,
 	upsertBackendModelIdentityMessage: (input: unknown) => input,
 }));
 
-vi.mock("../lib/logger.js", async (importOriginal) => {
+vi.mock("../packages/core/lib/logger.js", async (importOriginal) => {
 	// Keep the real redaction helpers — tool error paths call maskString so
 	// upstream failure text stays masked/truncated under this mock too.
-	const actual = await importOriginal<typeof import("../lib/logger.js")>();
+	const actual = await importOriginal<typeof import("../packages/core/lib/logger.js")>();
 	return {
 		initLogger: vi.fn(),
 		logRequest: vi.fn(),
@@ -234,7 +234,7 @@ vi.mock("../lib/logger.js", async (importOriginal) => {
 	};
 });
 
-vi.mock("../lib/auto-update-checker.js", () => ({
+vi.mock("../packages/core/lib/auto-update-checker.js", () => ({
 	checkAndNotify: vi.fn(async () => {}),
 }));
 
@@ -248,28 +248,28 @@ const { quotaMonitorMock } = vi.hoisted(() => ({
 
 // The factory is a plain function, not a `vi.fn`, so the `resetAllMocks` in the
 // fetch-handler suite cannot reset it to returning `undefined`.
-vi.mock("../lib/quota-notifications.js", () => ({
+vi.mock("../packages/core/lib/quota-notifications.js", () => ({
 	createQuotaMonitor: () => quotaMonitorMock,
 }));
 
-vi.mock("../lib/context-overflow.js", () => ({
+vi.mock("../packages/core/lib/context-overflow.js", () => ({
 	handleContextOverflow: vi.fn(async () => ({ handled: false })),
 }));
 
-vi.mock("../lib/rotation.js", async (importOriginal) => ({
-	...await importOriginal<typeof import("../lib/rotation.js")>(),
+vi.mock("../packages/core/lib/rotation.js", async (importOriginal) => ({
+	...await importOriginal<typeof import("../packages/core/lib/rotation.js")>(),
 	addJitter: (ms: number) => ms,
 }));
 
 // The interactive account picker (`promptAccountIndexSelection`) and setup
 // wizard dynamically import this; mocking it lets us capture the menu items
 // (account labels) without a real TTY. Only active when a test stubs isTTY.
-vi.mock("../lib/ui/select.js", () => ({
+vi.mock("../packages/core/lib/ui/select.js", () => ({
 	select: vi.fn(async () => null),
 }));
 
-vi.mock("../lib/prompts/codex.js", async (importOriginal) => ({
-	...await importOriginal<typeof import("../lib/prompts/codex.js")>(),
+vi.mock("../packages/core/lib/prompts/codex.js", async (importOriginal) => ({
+	...await importOriginal<typeof import("../packages/core/lib/prompts/codex.js")>(),
 	getModelFamily: (model: string) => {
 		if (model.includes("codex-max")) return "codex-max";
 		if (model.includes("codex")) return "codex";
@@ -279,24 +279,24 @@ vi.mock("../lib/prompts/codex.js", async (importOriginal) => ({
 	prewarmCodexInstructions: vi.fn(),
 }));
 
-vi.mock("../lib/prompts/opencode-codex.js", () => ({
+vi.mock("../packages/core/lib/prompts/opencode-codex.js", () => ({
 	prewarmOpenCodeCodexPrompt: vi.fn(),
 }));
 
-vi.mock("../lib/recovery.js", () => ({
+vi.mock("../packages/core/lib/recovery.js", () => ({
 	createSessionRecoveryHook: vi.fn(),
 	isRecoverableError: () => false,
 	detectErrorType: () => "unknown",
 	getRecoveryToastContent: () => ({ title: "Error", message: "Test" }),
 }));
 
-vi.mock("../lib/request/rate-limit-backoff.js", () => ({
+vi.mock("../packages/core/lib/request/rate-limit-backoff.js", () => ({
 	getRateLimitBackoff: () => ({ attempt: 1, delayMs: 1000 }),
 	RATE_LIMIT_SHORT_RETRY_THRESHOLD_MS: 5000,
 	resetRateLimitBackoff: vi.fn(),
 }));
 
-	vi.mock("../lib/request/fetch-helpers.js", () => ({
+	vi.mock("../packages/core/lib/request/fetch-helpers.js", () => ({
 	applyServiceTier: () => undefined,
 		extractRequestUrl: (input: unknown) => (typeof input === "string" ? input : String(input)),
 		rewriteUrlForCodex: rewriteUrlForCodexMock,
@@ -443,8 +443,8 @@ const mockSaveFlaggedAccounts = vi.fn(async (nextStorage: typeof mockFlaggedStor
 	await persistMockFlaggedStorage(nextStorage);
 });
 
-vi.mock("../lib/storage.js", async () => {
-	const actual = await vi.importActual<typeof import("../lib/storage.js")>("../lib/storage.js");
+vi.mock("../packages/core/lib/storage.js", async () => {
+	const actual = await vi.importActual<typeof import("../packages/core/lib/storage.js")>("../packages/core/lib/storage.js");
 
 	return {
 	getStoragePath: () => "/mock/path/accounts.json",
@@ -513,7 +513,7 @@ vi.mock("../lib/storage.js", async () => {
 	};
 });
 
-vi.mock("../lib/accounts.js", () => {
+vi.mock("../packages/core/lib/accounts.js", () => {
 	class MockAccountManager {
 		// A getter, not a field: the list is owned by `mockManagedAccounts` so a
 		// test can reshape it after the manager has already been constructed.
@@ -754,7 +754,7 @@ describe("OpenAIOAuthPlugin", () => {
 		mockStorage.activeIndexByFamily = {};
 		mockFlaggedStorage.accounts = [];
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 	});
 
@@ -765,7 +765,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 	describe("plugin structure", () => {
 		it("keeps the V1 server entrypoint alongside the V2 setup method", async () => {
-			const { default: entrypoint, OpenAIOAuthPlugin } = await import("../index.js");
+			const { default: entrypoint, OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 			expect(entrypoint.server).toBe(OpenAIOAuthPlugin);
 			expect(typeof entrypoint.setup).toBe("function");
 		});
@@ -806,7 +806,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("rejects manual OAuth callbacks with mismatched state", async () => {
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
 					validate: (input: string) => string | undefined;
@@ -825,7 +825,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("suggests device code when browser callback server is unavailable", async () => {
-			const serverModule = await import("../lib/auth/server.js");
+			const serverModule = await import("../packages/core/lib/auth/server.js");
 			vi.mocked(serverModule.startLocalOAuthServer).mockResolvedValueOnce({
 				ready: false,
 				close: vi.fn(),
@@ -850,7 +850,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("completes device code login and persists the account", async () => {
-			const deviceModule = await import("../lib/auth/device-code.js");
+			const deviceModule = await import("../packages/core/lib/auth/device-code.js");
 			const deviceMethod = plugin.auth.methods[2] as unknown as {
 				authorize: () => Promise<{
 					instructions: string;
@@ -912,7 +912,7 @@ describe("OpenAIOAuthPlugin", () => {
 			// Programmatic input from a headless caller or script. Ignoring it
 			// would enter the multi-account loop, try to launch a browser, and
 			// bind port 1455 — the opposite of what was asked for.
-			const browserModule = await import("../lib/auth/browser.js");
+			const browserModule = await import("../packages/core/lib/auth/browser.js");
 			vi.mocked(browserModule.openBrowserUrl).mockClear();
 			const oauthMethod = plugin.auth.methods[0] as unknown as {
 				authorize: (inputs?: Record<string, string>) => Promise<{
@@ -931,7 +931,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual-browser method returns a non-empty URL with method:auto and does not open the default browser", async () => {
-			const browserModule = await import("../lib/auth/browser.js");
+			const browserModule = await import("../packages/core/lib/auth/browser.js");
 			vi.mocked(browserModule.openBrowserUrl).mockClear();
 			const manualBrowserMethod = plugin.auth.methods[1] as unknown as {
 				authorize: () => Promise<{
@@ -946,8 +946,8 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual-browser method awaits the callback server, exchanges the code, and persists a successful account", async () => {
-			const authModule = await import("../lib/auth/auth.js");
-			const serverModule = await import("../lib/auth/server.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
+			const serverModule = await import("../packages/core/lib/auth/server.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			vi.mocked(serverModule.startLocalOAuthServer).mockClear();
 			const manualBrowserMethod = plugin.auth.methods[1] as unknown as {
@@ -968,14 +968,14 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual-browser method with unavailable listener returns a failed callback naming Device Code and Manual URL Paste and never opens the browser", async () => {
-			const serverModule = await import("../lib/auth/server.js");
+			const serverModule = await import("../packages/core/lib/auth/server.js");
 			vi.mocked(serverModule.startLocalOAuthServer).mockResolvedValueOnce({
 				ready: false,
 				close: vi.fn(),
 				waitForCode: vi.fn(async () => null),
 				port: 1455,
 			});
-			const browserModule = await import("../lib/auth/browser.js");
+			const browserModule = await import("../packages/core/lib/auth/browser.js");
 			vi.mocked(browserModule.openBrowserUrl).mockClear();
 			const manualBrowserMethod = plugin.auth.methods[1] as unknown as {
 				authorize: () => Promise<{
@@ -997,7 +997,7 @@ describe("OpenAIOAuthPlugin", () => {
 			// would delegate that binding entirely to the authorization server's
 			// PKCE enforcement and hand anything a user was talked into pasting
 			// to the exchange with this attempt's verifier.
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1014,7 +1014,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual paste accepts a full callback URL with matching state and calls exchange", async () => {
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1035,7 +1035,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual paste with mismatched supplied state fails validation and callback without calling exchange", async () => {
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1063,7 +1063,7 @@ describe("OpenAIOAuthPlugin", () => {
 			"manual paste rejects structured input carrying no usable state (%s) before exchange",
 			async (_label, input) => {
 				// Given a manual-paste flow and structured input that omits its state
-				const authModule = await import("../lib/auth/auth.js");
+				const authModule = await import("../packages/core/lib/auth/auth.js");
 				vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 				const manualMethod = plugin.auth.methods[3] as unknown as {
 					authorize: () => Promise<{
@@ -1089,7 +1089,7 @@ describe("OpenAIOAuthPlugin", () => {
 			// Given a manual-paste flow and the URL shape the provider actually
 			// redirects to: an opaque dotted code, a scope parameter between code
 			// and state, and plus-encoded scope values
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1119,7 +1119,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("manual paste rejects that same provider code pasted on its own", async () => {
 			// Given a manual-paste flow and only the opaque code from that callback
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1143,7 +1143,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("manual paste accepts code#state whose state matches the login attempt", async () => {
 			// Given a manual-paste flow and code#state input for this attempt
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1168,7 +1168,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("manual paste with no code returns invalid_response without calling exchange", async () => {
-			const authModule = await import("../lib/auth/auth.js");
+			const authModule = await import("../packages/core/lib/auth/auth.js");
 			vi.mocked(authModule.exchangeAuthorizationCode).mockClear();
 			const manualMethod = plugin.auth.methods[3] as unknown as {
 				authorize: () => Promise<{
@@ -1213,7 +1213,7 @@ describe("OpenAIOAuthPlugin", () => {
 		// file lock, a partially-written save) keeps failing every later request
 		// until opencode is restarted, long after the cause is gone.
 		it("recovers on the next call when a load fails transiently", async () => {
-			const accountsModule = await import("../lib/accounts.js");
+			const accountsModule = await import("../packages/core/lib/accounts.js");
 			const healthyManager = {
 				getAccountCount: () => 1,
 				getSelectionExplainability: () => null,
@@ -1254,7 +1254,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("returns SDK config for non-oauth auth when no stored accounts exist", async () => {
-			const accountsModule = await import("../lib/accounts.js");
+			const accountsModule = await import("../packages/core/lib/accounts.js");
 			vi.spyOn(accountsModule.AccountManager, "loadFromDisk").mockResolvedValue({
 				getAccountCount: () => 0,
 				getSelectionExplainability: () => null,
@@ -1312,10 +1312,10 @@ describe("OpenAIOAuthPlugin", () => {
 			// Given a host session and one eligible account.
 			const account = { accountId: "account-1", refreshToken: "FAKE_REFRESH", accessToken: "FAKE_ACCESS", expiresAt: Date.now() + 60_000, addedAt: 1, lastUsed: 1 };
 			mockStorage.accounts = [account];
-			const cache = await import("../lib/tui-quota-cache.js");
-			const { createUsageAccountKey } = await import("../lib/codex-usage.js");
+			const cache = await import("../packages/core/lib/tui-quota-cache.js");
+			const { createUsageAccountKey } = await import("../packages/core/lib/codex-usage.js");
 			const record = vi.spyOn(cache, "writeSessionQuotaEntry").mockResolvedValue();
-			vi.spyOn(cache, "writeTuiQuotaSnapshot").mockResolvedValue();
+			vi.spyOn(cache, "mergeTuiQuotaOverviewAccounts").mockResolvedValue({ version: 1, fetchedAt: 0, accounts: [] });
 			vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ content: "ok" }), {
 				status: 200, headers: hasQuota ? { "x-codex-primary-used-percent": "20", "x-codex-primary-window-minutes": "300" } : {},
 			}));
@@ -1336,9 +1336,9 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it.each(["session", "global"] as const)("still attempts both quota snapshot writes when the %s write fails", async (failure) => {
 			mockStorage.accounts = [{ accountId: "FAKE_ACCOUNT", refreshToken: "FAKE_REFRESH", accessToken: "FAKE_ACCESS", expiresAt: Date.now() + 60_000 }];
-			const cache = await import("../lib/tui-quota-cache.js");
+			const cache = await import("../packages/core/lib/tui-quota-cache.js");
 			const sessionWrite = vi.spyOn(cache, "writeSessionQuotaEntry").mockResolvedValue();
-			const globalWrite = vi.spyOn(cache, "writeTuiQuotaSnapshot").mockResolvedValue();
+			const globalWrite = vi.spyOn(cache, "mergeTuiQuotaOverviewAccounts").mockResolvedValue({ version: 1, fetchedAt: 0, accounts: [] });
 			const failedWrite = failure === "session" ? sessionWrite : globalWrite;
 			failedWrite.mockRejectedValue(new Error("FAKE_STORAGE_FAILURE"));
 			vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ content: "ok" }), {
@@ -1353,8 +1353,8 @@ describe("OpenAIOAuthPlugin", () => {
 			});
 			expect(response.ok).toBe(true);
 			expect(sessionWrite).toHaveBeenCalledWith("FAKE_SESSION", expect.objectContaining({ snapshot: expect.objectContaining({ limits: [expect.objectContaining({ leftPercent: 80 })] }) }));
-			expect(globalWrite).toHaveBeenCalledWith(expect.objectContaining({ limits: [expect.objectContaining({ leftPercent: 80 })] }));
-			const logger = await import("../lib/logger.js");
+			expect(globalWrite).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ limits: [expect.objectContaining({ leftPercent: 80 })] })], expect.any(Number), "headers");
+			const logger = await import("../packages/core/lib/logger.js");
 			expect(logger.logDebug).toHaveBeenCalledWith(expect.stringContaining("FAKE_STORAGE_FAILURE"));
 		});
 
@@ -1383,7 +1383,7 @@ describe("OpenAIOAuthPlugin", () => {
 			const result = await plugin.auth.loader(getAuth, { options: {}, models: {} });
 
 			expect(result.baseURL).toBe("https://gateway.example/v1");
-			const logger = await import("../lib/logger.js");
+			const logger = await import("../packages/core/lib/logger.js");
 			expect(vi.mocked(logger.logWarn)).toHaveBeenCalledWith(
 				"Routing ChatGPT OAuth inference through OPENAI_BASE_URL",
 				{ origin: "https://gateway.example" },
@@ -1733,7 +1733,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("reloads account manager from disk when cached manager exists", async () => {
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			const loadFromDiskSpy = vi.spyOn(AccountManager, "loadFromDisk");
 			const getAuth = async () => ({
 				type: "oauth" as const,
@@ -1762,7 +1762,7 @@ describe("OpenAIOAuthPlugin", () => {
 			{ state: "transient-only", rate: true, quota: false },
 			{ state: "quota-only", rate: false, quota: true },
 		])("renders exactly the $state badges", async ({ rate, quota }) => {
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getCodexTuiV2").mockReturnValue(true);
 			mockStorage.accounts = [{
 				accountId: "acc-1", refreshToken: "refresh-1",
@@ -1923,7 +1923,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it.each([true, false])("reports banked resets per account, including zero but not missing data (UI v2: %s)", async (v2Enabled) => {
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getCodexTuiV2").mockReturnValue(v2Enabled);
 			mockStorage.accounts = [
 				{
@@ -2092,7 +2092,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("reports consumption instead of headroom when quotaDisplay is used", async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getQuotaDisplay).mockReturnValue("used");
 			mockStorage.accounts = [
 				{
@@ -2140,7 +2140,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("keeps the numeric usage fields identical to the free-mode reading", async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getQuotaDisplay).mockReturnValue("used");
 			mockStorage.accounts = [
 				{
@@ -2285,7 +2285,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("keeps same-token workspace accounts separate and keeps the active marker", async () => {
-			const { createCodexHeaders } = await import("../lib/request/fetch-helpers.js");
+			const { createCodexHeaders } = await import("../packages/core/lib/request/fetch-helpers.js");
 			mockStorage.accounts = [
 				{
 					refreshToken: "rt_same",
@@ -2445,8 +2445,8 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("propagates refreshed credentials to duplicate stored accounts", async () => {
-			const { loadAccounts } = await import("../lib/storage.js");
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { loadAccounts } = await import("../packages/core/lib/storage.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			const rotatedExpires = Date.now() + 7200_000;
 			vi.mocked(queuedRefresh).mockResolvedValueOnce({
 				type: "success",
@@ -2502,8 +2502,8 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("updates the current account when transactional refresh fallback matches by identity", async () => {
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
-			const { loadAccounts, withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
+			const { loadAccounts, withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			const refreshedExpires = Date.now() + 7200_000;
 			vi.mocked(queuedRefresh).mockResolvedValueOnce({
 				type: "success",
@@ -2577,8 +2577,8 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("updates only the single matching stored account during refresh propagation", async () => {
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
-			const { loadAccounts } = await import("../lib/storage.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
+			const { loadAccounts } = await import("../packages/core/lib/storage.js");
 			const refreshedExpires = Date.now() + 7200_000;
 			vi.mocked(queuedRefresh).mockResolvedValueOnce({
 				type: "success",
@@ -2626,8 +2626,8 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("fails closed when stable identity no longer exists in authoritative storage", async () => {
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
-			const { loadAccounts, withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
+			const { loadAccounts, withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			const transactionStorage = {
 				version: 3 as const,
 				accounts: [
@@ -2717,7 +2717,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("reports missing refresh tokens instead of attempting a blank-token refresh", async () => {
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			mockStorage.accounts = [
 				{
 					refreshToken: "",
@@ -3056,7 +3056,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("reports when no eligible account exists for auto-switch during fix mode", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1", email: "user@example.com" }];
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValue({
 				getSelectionExplainability: () => [
 					{
@@ -3146,7 +3146,7 @@ describe("OpenAIOAuthPlugin", () => {
 				},
 			];
 
-			const { withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			const originalTransaction = vi.mocked(withAccountStorageTransaction).getMockImplementation();
 			const committingTransaction = async <T>(
 				callback: (
@@ -3205,7 +3205,7 @@ describe("OpenAIOAuthPlugin", () => {
 			mockStorage.accounts = [
 				{ refreshToken: "dead-token", email: "user@example.com", accountId: "org-AAA", organizationId: "org-AAA", accountIdSource: "org" },
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockResolvedValueOnce({
 				type: "failed",
 				reason: "invalid_grant",
@@ -3224,7 +3224,7 @@ describe("OpenAIOAuthPlugin", () => {
 				refreshToken: `dead-${index + 1}`,
 				email: `user${index + 1}@example.com`,
 			}));
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockResolvedValue({
 				type: "failed",
 				reason: "invalid_grant",
@@ -3251,7 +3251,7 @@ describe("OpenAIOAuthPlugin", () => {
 				{ refreshToken: "alive-token", email: "alive@example.com" },
 				{ refreshToken: "dead-token", email: "dead@example.com" },
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockImplementation(async (token: string) =>
 				token === "alive-token"
 					? {
@@ -3299,14 +3299,14 @@ describe("OpenAIOAuthPlugin", () => {
 					refreshToken: "best-token",
 				},
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockImplementation(async () => ({
 				type: "success" as const,
 				access: "refreshed-access",
 				refresh: "refreshed-refresh",
 				expires: Date.now() + 3_600_000,
 			}));
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValue({
 				getSelectionExplainability: () => [
 					{
@@ -3337,7 +3337,7 @@ describe("OpenAIOAuthPlugin", () => {
 					rateLimitResetTimes: account.rateLimitResetTimes ?? {},
 				})),
 			} as unknown as InstanceType<typeof AccountManager>);
-			const { withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			const originalTransaction = vi.mocked(withAccountStorageTransaction).getMockImplementation();
 			let transactionCount = 0;
 			vi.mocked(withAccountStorageTransaction).mockImplementation(
@@ -3382,14 +3382,14 @@ describe("OpenAIOAuthPlugin", () => {
 					rateLimitResetTimes: { "gpt-5.4": Date.now() + 3_600_000 },
 				},
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockResolvedValueOnce({
 				type: "success" as const,
 				access: "rotated-access",
 				refresh: "rotated-refresh",
 				expires: Date.now() + 3_600_000,
 			});
-			const { withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			const originalTransaction = vi.mocked(withAccountStorageTransaction).getMockImplementation();
 			const persistSnapshot = async (nextStorage: typeof mockStorage) => {
 				mockStorage.version = nextStorage.version;
@@ -3632,7 +3632,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 			// Deterministic per-token rotations keep the shared credential tests
 			// independent of this test's rotated mock storage.
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockImplementation(async (token: string) => ({
 				type: "success" as const,
 				access: `${token}-access`,
@@ -3651,7 +3651,7 @@ describe("OpenAIOAuthPlugin", () => {
 						"Disabled automatically after repeated authentication failures.",
 				},
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockImplementation(async (token: string) => ({
 				type: "success" as const,
 				access: `${token}-access`,
@@ -3676,7 +3676,7 @@ describe("OpenAIOAuthPlugin", () => {
 				{ refreshToken: "old-r1", email: "one@example.com" },
 				{ refreshToken: "old-r2", email: "two@example.com" },
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh).mockImplementation(async (token: string) => ({
 				type: "success" as const,
 				access: `${token}-access`,
@@ -3722,7 +3722,7 @@ describe("OpenAIOAuthPlugin", () => {
 					expiresAt: Date.now() + 3_600_000,
 				},
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 			vi.mocked(queuedRefresh)
 				.mockResolvedValueOnce({
 					type: "success" as const,
@@ -3753,7 +3753,7 @@ describe("OpenAIOAuthPlugin", () => {
 				{ refreshToken: "active-old", email: "active@example.com" },
 				{ refreshToken: "disabled-old", email: "disabled@example.com", enabled: false },
 			];
-			const { queuedRefresh } = await import("../lib/refresh-queue.js");
+			const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 
 			const result = parseJsonOutput<{
 				healthyCount: number;
@@ -3775,7 +3775,7 @@ describe("OpenAIOAuthPlugin", () => {
 			mockStorage.accounts = [
 				{ refreshToken: "old-r1", email: "one@example.com" },
 			];
-			const { withAccountStorageTransaction } = await import("../lib/storage.js");
+			const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 			// Every transaction shares a persist that always fails: probe reads
 			// never persist, so this simulates a storage outage across the commit
 			// AND the post-commit salvage the coordinated refresh now attempts.
@@ -3998,7 +3998,7 @@ describe("OpenAIOAuthPlugin", () => {
 	describe("codex-export tool", () => {
 		it("exports accounts to file", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-export"].execute({
 				path: "/tmp/backup.json",
 			});
@@ -4008,7 +4008,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("exports to timestamped path when path is omitted", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-export"].execute({});
 			expect(result).toContain("Exported");
 			expect(result).toContain("codex-backup");
@@ -4021,7 +4021,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("uses non-timestamped default path when timestamped=false", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-export"].execute({ timestamped: false });
 			expect(result).toContain("codex-backup.json");
 			expect(storageModule.createTimestampedBackupPath).not.toHaveBeenCalled();
@@ -4030,7 +4030,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("passes explicit force=true when the caller opts into overwrite", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-export"].execute({
 				path: "/tmp/backup.json",
 				force: true,
@@ -4042,7 +4042,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 	describe("codex-import tool", () => {
 		it("imports accounts from file", async () => {
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-import"].execute({
 				path: "/tmp/backup.json",
 			});
@@ -4058,7 +4058,7 @@ describe("OpenAIOAuthPlugin", () => {
 		});
 
 		it("supports dry-run preview mode", async () => {
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const result = await plugin.tool["codex-import"].execute({
 				path: "/tmp/backup.json",
 				dryRun: true,
@@ -4072,7 +4072,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("skips pre-import backup when no accounts exist yet", async () => {
 			mockStorage.accounts = [];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			vi.mocked(storageModule.importAccounts).mockResolvedValueOnce({
 				imported: 2,
 				skipped: 1,
@@ -4094,7 +4094,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("fails import when required pre-import backup cannot be created", async () => {
 			mockStorage.accounts = [{ refreshToken: "r1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			vi.mocked(storageModule.importAccounts).mockRejectedValueOnce(
 				new Error("Pre-import backup failed: backup locked by antivirus"),
 			);
@@ -4110,7 +4110,7 @@ describe("OpenAIOAuthPlugin", () => {
 
 		it("delegates backup+apply sequencing to storage import to avoid race windows", async () => {
 			mockStorage.accounts = [{ refreshToken: "s1" }];
-			const storageModule = await import("../lib/storage.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
 			const observedSnapshots: string[] = [];
 			vi.mocked(storageModule.importAccounts).mockImplementationOnce(
 				async (_path, _options) => {
@@ -4158,11 +4158,11 @@ describe("OpenAIOAuthPlugin", () => {
 		const MASKED_EMAIL = "al***@example.com";
 
 		const enableMasking = async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(true);
 		};
 		const disableMasking = async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(false);
 		};
 
@@ -4329,7 +4329,7 @@ describe("OpenAIOAuthPlugin", () => {
 				{ refreshToken: "r2", email: "bob@other.org", accountId: "acc-2" },
 			];
 
-			const { select } = await import("../lib/ui/select.js");
+			const { select } = await import("../packages/core/lib/ui/select.js");
 			vi.mocked(select).mockResolvedValueOnce(null);
 
 			// promptAccountIndexSelection only runs when an interactive TTY is
@@ -4376,12 +4376,12 @@ describe("OpenAIOAuthPlugin", () => {
 		// into the label as `seat:<suffix>`. These cases target the column
 		// layout, so the supported legacy mode is pinned for this suite.
 		beforeEach(async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.spyOn(configModule, "getCodexTuiV2").mockReturnValue(false);
 		});
 
 		const setMaskEmail = async (value: boolean) => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(value);
 		};
 
@@ -4619,7 +4619,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	it("handles event handler errors gracefully", async () => {
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({ event: { type: "account.select", properties: { index: "not-a-number" } } });
@@ -4628,7 +4628,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	it("starts the quota monitor and disposes it when the server instance is disposed", async () => {
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		expect(quotaMonitorMock.start).toHaveBeenCalled();
@@ -4644,7 +4644,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 		// `persist` callback (not the standalone saveAccounts export), so the
 		// failure must be injected there to exercise the tool's save-failed
 		// branch.
-		const { withAccountStorageTransaction } = await import("../lib/storage.js");
+		const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 		vi.mocked(withAccountStorageTransaction).mockImplementationOnce(
 			async <T>(
 				callback: (
@@ -4664,7 +4664,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-switch"].execute({ index: 1 });
@@ -4673,12 +4673,12 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	});
 
 	it("handles export errors", async () => {
-		const { exportAccounts } = await import("../lib/storage.js");
+		const { exportAccounts } = await import("../packages/core/lib/storage.js");
 		vi.mocked(exportAccounts).mockRejectedValueOnce(new Error("Export failed"));
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		// The tool contract has no isError flag — a failed export rejects.
@@ -4690,12 +4690,12 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	});
 
 	it("handles import errors", async () => {
-		const { importAccounts } = await import("../lib/storage.js");
+		const { importAccounts } = await import("../packages/core/lib/storage.js");
 		vi.mocked(importAccounts).mockRejectedValueOnce(new Error("Import failed"));
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await expect(
@@ -4706,14 +4706,14 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	});
 
 	it("handles health check failures", async () => {
-		const { queuedRefresh } = await import("../lib/refresh-queue.js");
+		const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 		vi.mocked(queuedRefresh).mockRejectedValueOnce(new Error("Network error"));
 
 		mockStorage.accounts = [{ refreshToken: "r1", email: "user@example.com" }];
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-health"].execute();
@@ -4722,7 +4722,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	});
 
 	it("handles refresh failures", async () => {
-		const { queuedRefresh } = await import("../lib/refresh-queue.js");
+		const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 		vi.mocked(queuedRefresh).mockResolvedValueOnce({
 			type: "failed" as const,
 			reason: "http_error",
@@ -4733,7 +4733,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-refresh"].execute();
@@ -4741,14 +4741,14 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	});
 
 	it("handles refresh throwing errors", async () => {
-		const { queuedRefresh } = await import("../lib/refresh-queue.js");
+		const { queuedRefresh } = await import("../packages/core/lib/refresh-queue.js");
 		vi.mocked(queuedRefresh).mockRejectedValueOnce(new Error("Network timeout"));
 
 		mockStorage.accounts = [{ refreshToken: "r1", email: "user@example.com" }];
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-refresh"].execute();
@@ -4760,7 +4760,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 		// `persist` callback (not the standalone saveAccounts export), so the
 		// failure must be injected there to exercise the tool's save-failed
 		// branch.
-		const { withAccountStorageTransaction } = await import("../lib/storage.js");
+		const { withAccountStorageTransaction } = await import("../packages/core/lib/storage.js");
 		vi.mocked(withAccountStorageTransaction).mockImplementationOnce(
 			async <T>(
 				callback: (
@@ -4783,7 +4783,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-remove"].execute({ index: 1, confirm: true });
@@ -4804,7 +4804,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.tool["codex-remove"].execute({ index: 1, confirm: true });
@@ -4824,7 +4824,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.tool["codex-remove"].execute({ index: 2, confirm: true });
@@ -4863,7 +4863,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 
 	const setupPlugin = async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
@@ -4887,8 +4887,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			// maxRetries bounds the enabled case: production's default is an
 			// unbounded Infinity, which would wait out the rate limit forever.
 			writeFileSync(configPath, '{"retryAllAccountsRateLimited":true,"retryAllAccountsMaxRetries":3,"perProjectAccounts":false}');
-			const config = await import("../lib/config.js");
-			const { PluginConfigSchema } = await import("../lib/schemas.js");
+			const config = await import("../packages/core/lib/config.js");
+			const { PluginConfigSchema } = await import("../packages/core/lib/schemas.js");
 			vi.mocked(config.loadPluginConfig).mockImplementation(() =>
 				PluginConfigSchema.parse(JSON.parse(readFileSync(configPath, "utf8"))),
 			);
@@ -4899,7 +4899,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("returns 429 without waiting when retries are disabled between requests", async () => {
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			vi.spyOn(AccountManager.prototype, "getAccountForStrategy").mockReturnValue(null);
 			vi.spyOn(AccountManager.prototype, "getMinWaitTimeForFamily").mockReturnValue(1000);
 			vi.spyOn(AccountManager.prototype, "getSelectionExplainability").mockReturnValue([
@@ -4931,8 +4931,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("switches storage and reloads the manager when perProjectAccounts changes", async () => {
-			const { AccountManager } = await import("../lib/accounts.js");
-			const { setStoragePath } = await import("../lib/storage.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
+			const { setStoragePath } = await import("../packages/core/lib/storage.js");
 			const load = vi.spyOn(AccountManager, "loadFromDisk");
 			const dispose = vi.spyOn(AccountManager.prototype, "disposeShutdownHandler");
 			const flush = vi.spyOn(AccountManager.prototype, "flushPendingSave");
@@ -5040,10 +5040,10 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			});
 
 		it("shows the account-selection toast when accountToasts is enabled", async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getAccountToastsEnabled).mockReturnValue(true);
 
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			const manager = buildMultiAccountManager();
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValueOnce(manager as never);
 			globalThis.fetch = vi
@@ -5062,10 +5062,10 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("suppresses ONLY the selection toast when accountToasts is disabled", async () => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getAccountToastsEnabled).mockReturnValue(false);
 
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			const manager = buildMultiAccountManager();
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValueOnce(manager as never);
 			globalThis.fetch = vi
@@ -5179,9 +5179,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		};
 
 		const withSpendCredits = async (enabled: boolean, seats: Seat[]) => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getSpendCredits).mockReturnValue(enabled);
-			const { AccountManager } = await import("../lib/accounts.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 			const manager = buildManager(seats);
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValue(manager as never);
 			return { ...(await setupPlugin()), manager };
@@ -5197,12 +5197,12 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			);
 
 		afterEach(async () => {
-			const { creditsLedger } = await import("../lib/codex-credits.js");
+			const { creditsLedger } = await import("../packages/core/lib/codex-credits.js");
 			creditsLedger.clear();
 		});
 
 		it("keeps credits unspent by default, and says where they are and how to use them", async () => {
-			const { getCreditsAccountKey, creditsLedger } = await import("../lib/codex-credits.js");
+			const { getCreditsAccountKey, creditsLedger } = await import("../packages/core/lib/codex-credits.js");
 			const seats = [exhausted("a@example.com", "acc-a"), exhausted("b@example.com", "acc-b")];
 			const fetchRoute = routeFetch([]);
 			const { sdk, manager } = await withSpendCredits(false, seats);
@@ -5245,7 +5245,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("does not let a seat that cannot serve the model hold credits back", async () => {
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(fetchHelpers.getUnsupportedCodexModelInfo).mockReturnValueOnce({
 				isUnsupported: true,
 				unsupportedModel: "gpt-5.1",
@@ -5293,7 +5293,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			);
 			const { sdk, manager } = await withSpendCredits(true, [exhausted("a@example.com", "acc-a")]);
 			await prompt(sdk);
-			const { creditsLedger, getCreditsAccountKey } = await import("../lib/codex-credits.js");
+			const { creditsLedger, getCreditsAccountKey } = await import("../packages/core/lib/codex-credits.js");
 			expect(creditsLedger.isRefused(getCreditsAccountKey(manager.accounts[0]!))).toBe(false);
 		});
 
@@ -5303,7 +5303,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			);
 			const { sdk, manager } = await withSpendCredits(true, [exhausted("a@example.com", "acc-a")]);
 			await prompt(sdk);
-			const { creditsLedger, getCreditsAccountKey } = await import("../lib/codex-credits.js");
+			const { creditsLedger, getCreditsAccountKey } = await import("../packages/core/lib/codex-credits.js");
 			expect(creditsLedger.isRefused(getCreditsAccountKey(manager.accounts[0]!))).toBe(false);
 		});
 
@@ -5335,7 +5335,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	] as const)(
 		"reports $mode account pool routing diagnostics",
 		async ({ pool, policy, mode, size }) => {
-			const configModule = await import("../lib/config.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			vi.mocked(configModule.getModelAccountPool).mockReturnValueOnce([...pool]);
 			vi.mocked(configModule.getModelAccountPoolMode).mockReturnValueOnce(policy);
 			globalThis.fetch = vi.fn().mockResolvedValue(
@@ -5363,7 +5363,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	);
 
 	it("fails immediately when a strict model pool has no selectable account", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		vi.mocked(configModule.getModelAccountPool).mockReturnValueOnce([
 			"unavailable-account",
 		]);
@@ -5397,6 +5397,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	it("does not record TUI quota cache from a non-authoritative error response", async () => {
 		const previousStateDir = process.env.OPENCODE_STATE_DIR;
 		const stateDir = await mkdtemp(join(tmpdir(), "tui-quota-error-"));
+		vi.spyOn(await import("../packages/core/lib/storage.js"), "getStoragePath").mockReturnValue(join(stateDir, "accounts.json"));
 		process.env.OPENCODE_STATE_DIR = stateDir;
 		const quotaHeaders = {
 			"x-codex-primary-used-percent": "100",
@@ -5414,10 +5415,10 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			});
 		};
 		try {
-			const { getTuiQuotaCachePath, readTuiQuotaSnapshot } = await import(
-				"../lib/tui-quota-cache.js"
+			const { getTuiQuotaOverviewCachePath, readTuiQuotaOverviewSnapshot } = await import(
+				"../packages/core/lib/tui-quota-cache.js"
 			);
-			const cachePath = getTuiQuotaCachePath(stateDir);
+			const cachePath = getTuiQuotaOverviewCachePath(stateDir);
 
 			// An entitlement-style failure carrying a stale 0%-left snapshot. The
 			// router ignores those headers, so the status line must not report the
@@ -5432,7 +5433,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			for (let attempt = 0; attempt < 20; attempt += 1) {
 				await new Promise((resolve) => setTimeout(resolve, 10));
 			}
-			expect(await readTuiQuotaSnapshot(cachePath)).toBeFalsy();
+			expect(await readTuiQuotaOverviewSnapshot(cachePath)).toBeFalsy();
 
 			// Positive control: the same headers on a served request still land, so
 			// the assertion above is about the authority gate and not a broken write.
@@ -5443,13 +5444,13 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				}),
 			);
 			await sendPrompt();
-			let snapshot = await readTuiQuotaSnapshot(cachePath);
+			let snapshot = await readTuiQuotaOverviewSnapshot(cachePath);
 			for (let attempt = 0; !snapshot && attempt < 20; attempt += 1) {
 				await new Promise((resolve) => setTimeout(resolve, 10));
-				snapshot = await readTuiQuotaSnapshot(cachePath);
+				snapshot = await readTuiQuotaOverviewSnapshot(cachePath);
 			}
-			expect(snapshot).toEqual(
-				expect.objectContaining({ source: "headers", planType: "plus" }),
+			expect(snapshot?.accounts[0]).toEqual(
+				expect.objectContaining({ planType: "plus" }),
 			);
 		} finally {
 			if (previousStateDir === undefined) {
@@ -5464,6 +5465,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	it("records TUI quota cache from successful Codex response headers", async () => {
 		const previousStateDir = process.env.OPENCODE_STATE_DIR;
 		const stateDir = await mkdtemp(join(tmpdir(), "tui-quota-index-"));
+		vi.spyOn(await import("../packages/core/lib/storage.js"), "getStoragePath").mockReturnValue(join(stateDir, "accounts.json"));
 		process.env.OPENCODE_STATE_DIR = stateDir;
 		try {
 			globalThis.fetch = vi.fn().mockResolvedValue(
@@ -5485,28 +5487,25 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				method: "POST",
 				body: JSON.stringify({ model: "gpt-5.1" }),
 			});
-			const { getTuiQuotaCachePath, readTuiQuotaSnapshot } = await import(
-				"../lib/tui-quota-cache.js"
+			const { getTuiQuotaOverviewCachePath, readTuiQuotaOverviewSnapshot, getTuiQuotaCachePath, readTuiQuotaSnapshot } = await import(
+				"../packages/core/lib/tui-quota-cache.js"
 			);
-			let snapshot = await readTuiQuotaSnapshot(getTuiQuotaCachePath(stateDir));
+			let snapshot = await readTuiQuotaOverviewSnapshot(getTuiQuotaOverviewCachePath(stateDir));
 			for (let attempt = 0; !snapshot && attempt < 20; attempt += 1) {
 				await new Promise((resolve) => setTimeout(resolve, 10));
-				snapshot = await readTuiQuotaSnapshot(getTuiQuotaCachePath(stateDir));
+				snapshot = await readTuiQuotaOverviewSnapshot(getTuiQuotaOverviewCachePath(stateDir));
 			}
 
 			expect(response.status).toBe(200);
-			expect(snapshot).toEqual(
+			expect(await readTuiQuotaSnapshot(getTuiQuotaCachePath(stateDir))).toBeUndefined();
+			expect(snapshot?.accounts[0]).toEqual(
 				expect.objectContaining({
-					source: "headers",
-					accountIndex: 1,
-					accountCount: 1,
-					accountEmail: "user@example.com",
-					accountLabel: "Account 1",
+					index: 1,
+					email: "user@example.com",
 					planType: "plus",
-					activeLimit: 40,
 				}),
 			);
-			expect(snapshot?.limits).toEqual([
+			expect(snapshot?.accounts[0]?.limits).toEqual([
 				expect.objectContaining({
 					label: "5h",
 					leftPercent: 94,
@@ -5624,7 +5623,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				},
 				429,
 			);
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(fetchHelpers.handleErrorResponse).mockImplementationOnce(async (response) => ({
 				response,
 				rateLimit: { retryAfterMs: 60_000, code: "usage_limit_reached" },
@@ -5654,7 +5653,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				},
 				429,
 			);
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(fetchHelpers.handleErrorResponse).mockImplementationOnce(async (response) => ({
 				response,
 				rateLimit: { retryAfterMs: 1_750, code: "server_is_overloaded" },
@@ -5662,7 +5661,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				quotaHeadersAuthoritative: false,
 			}));
 
-			const { resetAllCircuitBreakers } = await import("../lib/circuit-breaker.js");
+			const { resetAllCircuitBreakers } = await import("../packages/core/lib/circuit-breaker.js");
 			try {
 				await sendPrompt();
 				// A ten-second upstream blip must not park the account until the reset.
@@ -5676,10 +5675,11 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("persists the selected account before writing TUI quota snapshots", async () => {
-		const accountsModule = await import("../lib/accounts.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
 		const { AccountManager } = accountsModule;
 		const previousStateDir = process.env.OPENCODE_STATE_DIR;
 		const stateDir = await mkdtemp(join(tmpdir(), "tui-quota-selected-"));
+		vi.spyOn(await import("../packages/core/lib/storage.js"), "getStoragePath").mockReturnValue(join(stateDir, "accounts.json"));
 		const selectedAccount = {
 			index: 1,
 			accountId: "acc-2",
@@ -5761,22 +5761,20 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				method: "POST",
 				body: JSON.stringify({ model: "gpt-5.1" }),
 			});
-			const { getTuiQuotaCachePath, readTuiQuotaSnapshot } = await import(
-				"../lib/tui-quota-cache.js"
+			const { getTuiQuotaOverviewCachePath, readTuiQuotaOverviewSnapshot } = await import(
+				"../packages/core/lib/tui-quota-cache.js"
 			);
-			let snapshot = await readTuiQuotaSnapshot(getTuiQuotaCachePath(stateDir));
+			let snapshot = await readTuiQuotaOverviewSnapshot(getTuiQuotaOverviewCachePath(stateDir));
 			for (let attempt = 0; !snapshot && attempt < 20; attempt += 1) {
 				await new Promise((resolve) => setTimeout(resolve, 10));
-				snapshot = await readTuiQuotaSnapshot(getTuiQuotaCachePath(stateDir));
+				snapshot = await readTuiQuotaOverviewSnapshot(getTuiQuotaOverviewCachePath(stateDir));
 			}
 
 			expect(response.status).toBe(200);
 			expect(saveToDiskDebounced).toHaveBeenCalledTimes(1);
-			expect(snapshot).toEqual(
+			expect(snapshot?.accounts[0]).toEqual(
 				expect.objectContaining({
-					source: "headers",
-					accountIndex: 2,
-					accountCount: 2,
+					index: 2,
 				}),
 			);
 		} finally {
@@ -5803,8 +5801,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("retries single-account overloads when retry-after is preserved on server overloads", async () => {
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-		const accountsModule = await import("../lib/accounts.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
 		const { AccountManager } = accountsModule;
 
 		vi.useFakeTimers();
@@ -5939,18 +5937,18 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 
 	describe("quota fallback safety with real account eligibility", () => {
 		const entryModel = "gpt-5.6-sol";
-		const makeManager = async (accounts: import("../lib/storage.js").AccountMetadataV3[]) => {
-			const prompts = await import("../lib/prompts/codex.js");
-			const realPrompts = await vi.importActual<typeof prompts>("../lib/prompts/codex.js");
+		const makeManager = async (accounts: import("../packages/core/lib/storage.js").AccountMetadataV3[]) => {
+			const prompts = await import("../packages/core/lib/prompts/codex.js");
+			const realPrompts = await vi.importActual<typeof prompts>("../packages/core/lib/prompts/codex.js");
 			vi.spyOn(prompts, "getModelFamily").mockImplementation(realPrompts.getModelFamily);
-			const actual = await vi.importActual<typeof import("../lib/accounts.js")>("../lib/accounts.js");
-			const { AccountManager, resolveRequestAccountId } = await import("../lib/accounts.js");
+			const actual = await vi.importActual<typeof import("../packages/core/lib/accounts.js")>("../packages/core/lib/accounts.js");
+			const { AccountManager, resolveRequestAccountId } = await import("../packages/core/lib/accounts.js");
 			vi.mocked(resolveRequestAccountId).mockImplementation((storedId) => storedId);
 			const manager = new actual.AccountManager(undefined, { version: 3, activeIndex: 0, accounts });
 			vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValue(manager);
 			vi.spyOn(manager, "saveToDiskDebounced").mockImplementation(() => {});
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-			const realHelpers = await vi.importActual<typeof fetchHelpers>("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+			const realHelpers = await vi.importActual<typeof fetchHelpers>("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(fetchHelpers.transformRequestForCodex).mockImplementation(async (init) => ({
 				updatedInit: init, body: JSON.parse(String(init?.body)),
 			}));
@@ -5958,8 +5956,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			vi.mocked(fetchHelpers.pickFallbackChainTarget).mockImplementation(realHelpers.pickFallbackChainTarget);
 			vi.mocked(fetchHelpers.handleErrorResponse).mockImplementation(realHelpers.handleErrorResponse);
 			vi.mocked(fetchHelpers.createCodexHeaders).mockImplementation((_init, accountId) => new Headers({ "x-test-account": accountId }));
-			const quotaCache = await import("../lib/tui-quota-cache.js");
-			vi.spyOn(quotaCache, "writeTuiQuotaSnapshot").mockResolvedValue(undefined);
+			const quotaCache = await import("../packages/core/lib/tui-quota-cache.js");
+			vi.spyOn(quotaCache, "mergeTuiQuotaOverviewAccounts").mockResolvedValue({ version: 1, fetchedAt: 0, accounts: [] });
 			globalThis.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ content: "ok" })));
 			return manager;
 		};
@@ -5977,13 +5975,13 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		beforeEach(async () => {
 			vi.useFakeTimers();
 			vi.setSystemTime(new Date("2026-09-11T00:00:00Z"));
-			const { resetTrackers } = await import("../lib/rotation.js");
+			const { resetTrackers } = await import("../packages/core/lib/rotation.js");
 			resetTrackers();
 		});
 		afterEach(async () => {
 			vi.useRealTimers();
 			vi.unstubAllEnvs();
-			const { resetTrackers } = await import("../lib/rotation.js");
+			const { resetTrackers } = await import("../packages/core/lib/rotation.js");
 			resetTrackers();
 		});
 
@@ -5991,7 +5989,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			const manager = await makeManager([accountRecord()]);
 			// Production's unbounded wait cap (0) would sleep out the multi-day
 			// block under fake timers; a finite cap returns 429 without waiting.
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getRetryAllAccountsMaxWaitMs").mockReturnValue(30_000);
 			const resetAt = Date.now() + 604_800_000;
 			vi.mocked(globalThis.fetch).mockImplementationOnce(async () => new Response(
@@ -6040,7 +6038,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 
 		it("replays x-codex-turn-state within a turn and drops it on the next user turn", async () => {
 			await makeManager([accountRecord()]);
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(globalThis.fetch).mockImplementationOnce(async () => new Response(
 				JSON.stringify({ content: "ok" }),
 				{ status: 200, headers: { "x-codex-turn-state": "turn-token-1" } },
@@ -6073,7 +6071,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			await makeManager([
 				{ ...accountRecord(), rateLimitResetTimes: { "gpt-5.4:gpt-5.5": Date.now() + 600_000 } },
 			]);
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getRotationStrategy").mockReturnValue("sticky");
 			const blocked = new Set(["gpt-6-sol", "gpt-5.6-sol", "gpt-5.6-terra"]);
 			vi.mocked(globalThis.fetch).mockImplementation(async (_input, init) =>
@@ -6104,10 +6102,10 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			if (!account) throw new Error("Missing test account");
 			if (block === "cooldown") manager.markAccountCoolingDown(account, 600_000, "auth-failure");
 			else {
-				const { getTokenTracker } = await import("../lib/rotation.js");
+				const { getTokenTracker } = await import("../packages/core/lib/rotation.js");
 				getTokenTracker().drain(account.index, `${entryModel}:${entryModel}`, 100);
 			}
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getRetryAllAccountsRateLimited").mockReturnValue(false);
 			vi.spyOn(config, "getRotationStrategy").mockReturnValue("sticky");
 			const { sdk } = await setupPlugin();
@@ -6115,7 +6113,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			expect(response.status).toBe(503);
 			expect(await response.json()).toMatchObject({ error: { code: "accounts_temporarily_unavailable" } });
 			expect(globalThis.fetch).not.toHaveBeenCalled();
-			const helpers = await import("../lib/request/fetch-helpers.js");
+			const helpers = await import("../packages/core/lib/request/fetch-helpers.js");
 			expect(helpers.pickFallbackChainTarget).not.toHaveBeenCalled();
 		});
 
@@ -6125,7 +6123,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 				{ ...accountRecord("acc-2"), rateLimitResetTimes: { [`${entryModel}:${entryModel}`]: Date.now() + 600_000 } },
 				{ ...accountRecord("disabled"), enabled: false },
 			]);
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getRotationStrategy").mockReturnValue("sticky");
 			vi.mocked(config.getModelAccountPool).mockImplementation((_config, model) => model === "gpt-5.6-terra"
 				? [state === "blocked" ? "acc-1" : state === "unresolved" ? "missing" : "disabled"]
@@ -6144,7 +6142,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			await makeManager([{ ...accountRecord(), rateLimitResetTimes: { [`${entryModel}:${entryModel}`]: Date.now() + 600_000 } }]);
 			// The opt-out case lands in the all-accounts-blocked wait; cap it so
 			// the 600s block resolves to 429 instead of sleeping under fake timers.
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.spyOn(config, "getRetryAllAccountsMaxWaitMs").mockReturnValue(30_000);
 			if (optOut) vi.stubEnv(optOut, "1");
 			const { sdk } = await setupPlugin();
@@ -6155,11 +6153,11 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 
 		it("uses the exact custom fallback row for an unknown selector with an effort-like suffix", async () => {
 			await makeManager([accountRecord()]);
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-			const realHelpers = await vi.importActual<typeof fetchHelpers>("../lib/request/fetch-helpers.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+			const realHelpers = await vi.importActual<typeof fetchHelpers>("../packages/core/lib/request/fetch-helpers.js");
 			vi.mocked(fetchHelpers.getUnsupportedCodexModelInfo).mockImplementation(realHelpers.getUnsupportedCodexModelInfo);
 			vi.mocked(fetchHelpers.resolveUnsupportedCodexFallbackModel).mockImplementation(realHelpers.resolveUnsupportedCodexFallbackModel);
-			const config = await import("../lib/config.js");
+			const config = await import("../packages/core/lib/config.js");
 			vi.mocked(config.getUnsupportedCodexPolicy).mockReturnValue("fallback");
 			vi.mocked(config.getFallbackOnUnsupportedCodexModel).mockReturnValue(true);
 			vi.spyOn(config, "getUnsupportedCodexFallbackChain").mockReturnValue({
@@ -6190,8 +6188,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	it("degrades to the next chain model when every account is blocked for the requested one", async () => {
 		// Given a pool that is fully blocked for the requested default selector,
 		// while the next chain model is servable right now.
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-		const { AccountManager } = await import("../lib/accounts.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 
 		const account = {
 			index: 0,
@@ -6264,9 +6262,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("cools down the account when grouped auth disabling changes zero entries", async () => {
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-		const { AccountManager } = await import("../lib/accounts.js");
-		const { ACCOUNT_LIMITS } = await import("../lib/constants.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
+		const { ACCOUNT_LIMITS } = await import("../packages/core/lib/constants.js");
 
 		vi.spyOn(fetchHelpers, "shouldRefreshToken").mockReturnValue(true);
 		vi.mocked(fetchHelpers.refreshAndUpdateToken).mockRejectedValue(
@@ -6305,11 +6303,11 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("passes maskEmail to the account label on the auth-failure disable path", async () => {
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-		const accountsModule = await import("../lib/accounts.js");
-		const configModule = await import("../lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		const { AccountManager } = accountsModule;
-		const { ACCOUNT_LIMITS } = await import("../lib/constants.js");
+		const { ACCOUNT_LIMITS } = await import("../packages/core/lib/constants.js");
 
 		vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(true);
 		vi.spyOn(fetchHelpers, "shouldRefreshToken").mockReturnValue(true);
@@ -6348,7 +6346,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("skips fetch when local token bucket is depleted", async () => {
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const consumeSpy = vi.spyOn(AccountManager.prototype, "consumeToken").mockReturnValue(false);
 		globalThis.fetch = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify({ content: "should-not-be-returned" }), { status: 200 }),
@@ -6367,8 +6365,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("falls back from gpt-5.4-pro to gpt-5.4 when unsupported fallback is enabled", async () => {
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 
 		vi.mocked(configModule.getFallbackOnUnsupportedCodexModel).mockReturnValueOnce(true);
 		vi.mocked(configModule.getFallbackToGpt52OnUnsupportedGpt53).mockReturnValueOnce(false);
@@ -6421,8 +6419,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("surfaces fallback routing visibility through json ops tools", async () => {
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 
 		mockStorage.accounts = [
 			{ refreshToken: "r1", email: "user@example.com", accountId: "acc-1" },
@@ -6592,8 +6590,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("surfaces strict blocked-model routing visibility without fallback", async () => {
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 
 		vi.mocked(configModule.getUnsupportedCodexPolicy).mockReturnValue("strict");
 		vi.mocked(fetchHelpers.transformRequestForCodex).mockResolvedValueOnce({
@@ -6708,9 +6706,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 			{ accountId: "acc-2", email: "user2@example.com", refreshToken: "refresh-2" },
 		],
 	) => {
-		const accountsModule = await import("../lib/accounts.js");
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 		// Strict policy: no model fallback, so the traversal exhausts accounts and
 		// reaches the terminal diagnostics under test.
 		vi.mocked(configModule.getUnsupportedCodexPolicy).mockReturnValue("strict");
@@ -6760,9 +6758,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 	const setupRemovedAccountThenUnsupportedModel = async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 		setMockManagedAccounts([
 			{ accountId: "acc-1", email: "removed@example.com", refreshToken: "refresh-1" },
 			{ accountId: "acc-2", email: "unsupported@example.com", refreshToken: "refresh-2" },
@@ -6847,8 +6845,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		globalThis.fetch = vi.fn();
 		const mixed = reason === "mixed upstream and local";
 		const enabled = reason !== "all disabled";
-		const configModule = await import("../lib/config.js");
-		const { AccountManager } = await import("../lib/accounts.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		setMockManagedAccounts([
 			{ accountId: "acc-1", refreshToken: "refresh-1", selectable: false, enabled },
 			{ accountId: "acc-2", refreshToken: "refresh-2", selectable: false, enabled: mixed },
@@ -6873,7 +6871,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("reports actual strict-pool attempts without trying general accounts", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		await setupUnsupportedModelOnEveryAccount();
 		vi.mocked(configModule.getModelAccountPool).mockReturnValue(["acc-1"]);
 		vi.mocked(configModule.getModelAccountPoolMode).mockReturnValue("strict");
@@ -6893,7 +6891,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("counts each legacy Business seat attempted through one workspace pool key", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		await setupUnsupportedModelOnEveryAccount([
 			{
 				accountId: "workspace-1",
@@ -6936,7 +6934,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("treats an empty strict-pool snapshot as available", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		setMockManagedAccounts([]);
 		vi.mocked(configModule.getModelAccountPool).mockReturnValue(["removed-account"]);
 		vi.mocked(configModule.getModelAccountPoolMode).mockReturnValue("strict");
@@ -6953,7 +6951,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("counts a disabled pooled account after auth failure", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		await setupRemovedAccountThenUnsupportedModel();
 		vi.mocked(configModule.getModelAccountPool).mockReturnValue([
 			"acc-1",
@@ -6986,7 +6984,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("spills onto the general account when the same pool is preferred, not strict", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		await setupUnsupportedModelOnEveryAccount();
 		vi.mocked(configModule.getModelAccountPool).mockReturnValue(["acc-1"]);
 		vi.mocked(configModule.getModelAccountPoolMode).mockReturnValue("preferred");
@@ -7003,7 +7001,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("names an unresolved strict-pool key instead of counting it as an account", async () => {
-		const configModule = await import("../lib/config.js");
+		const configModule = await import("../packages/core/lib/config.js");
 		await setupUnsupportedModelOnEveryAccount();
 		vi.mocked(configModule.getModelAccountPool).mockReturnValue([
 			"acc-1",
@@ -7095,8 +7093,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 	it("falls back from gpt-5.3-codex to gpt-5.2-codex when unsupported fallback is enabled", async () => {
-		const configModule = await import("../lib/config.js");
-		const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+		const configModule = await import("../packages/core/lib/config.js");
+		const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 
 		vi.mocked(configModule.getFallbackOnUnsupportedCodexModel).mockReturnValueOnce(true);
 		vi.mocked(configModule.getFallbackToGpt52OnUnsupportedGpt53).mockReturnValueOnce(true);
@@ -7149,8 +7147,8 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 	});
 
 		it("cascades Spark fallback from gpt-5.3-codex-spark -> gpt-5.3-codex -> gpt-5.2-codex", async () => {
-			const configModule = await import("../lib/config.js");
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
+			const configModule = await import("../packages/core/lib/config.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
 
 		vi.mocked(configModule.getFallbackOnUnsupportedCodexModel).mockReturnValueOnce(true);
 		vi.mocked(configModule.getFallbackToGpt52OnUnsupportedGpt53).mockReturnValueOnce(true);
@@ -7211,9 +7209,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("restarts account traversal after fallback model switch", async () => {
-			const configModule = await import("../lib/config.js");
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-			const { AccountManager } = await import("../lib/accounts.js");
+			const configModule = await import("../packages/core/lib/config.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+			const { AccountManager } = await import("../packages/core/lib/accounts.js");
 
 			const accountOne = {
 				index: 0,
@@ -7408,9 +7406,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("removes only the deactivated workspace (not refresh-token siblings) and fails over to a healthy account", async () => {
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-			const storageModule = await import("../lib/storage.js");
-			const accountsModule = await import("../lib/accounts.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
+			const accountsModule = await import("../packages/core/lib/accounts.js");
 			const { AccountManager } = accountsModule;
 
 			const deadWorkspace = {
@@ -7600,9 +7598,9 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("cools down the deactivated workspace when disabling changes zero entries", async () => {
-			const fetchHelpers = await import("../lib/request/fetch-helpers.js");
-			const storageModule = await import("../lib/storage.js");
-			const accountsModule = await import("../lib/accounts.js");
+			const fetchHelpers = await import("../packages/core/lib/request/fetch-helpers.js");
+			const storageModule = await import("../packages/core/lib/storage.js");
+			const accountsModule = await import("../packages/core/lib/accounts.js");
 			const { AccountManager } = accountsModule;
 
 			const deadWorkspace = {
@@ -7711,10 +7709,10 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 		});
 
 		it("reports all_accounts_disabled with the auto-disable reason instead of masquerading as rate-limited (#288)", async () => {
-			const accountsModule = await import("../lib/accounts.js");
-			const configModule = await import("../lib/config.js");
+			const accountsModule = await import("../packages/core/lib/accounts.js");
+			const configModule = await import("../packages/core/lib/config.js");
 			const { AUTH_FAILURE_DISABLE_NOTE_MARKER } = await import(
-				"../lib/accounts/state.js"
+				"../packages/core/lib/accounts/state.js"
 			);
 			setMockManagedAccounts([
 				{
@@ -7851,7 +7849,7 @@ describe("OpenAIOAuthPlugin resolveAccountSelection", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
@@ -7874,7 +7872,7 @@ describe("OpenAIOAuthPlugin resolveAccountSelection", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
@@ -7914,7 +7912,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		await OpenAIOAuthPlugin({ client: mockClient } as never);
 
 		expect(mockStorage.accounts).toHaveLength(1);
@@ -7931,15 +7929,15 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		await OpenAIOAuthPlugin({ client: mockClient } as never);
 
 		expect(mockStorage.accounts).toHaveLength(1);
 	});
 
 	it("persists one token-scoped account per login instead of one per organization", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		vi.mocked(authModule.exchangeAuthorizationCode).mockResolvedValueOnce({
 			type: "success",
@@ -7958,7 +7956,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
@@ -7984,8 +7982,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("binds the login to the token account even when the best candidate is an organization", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		vi.mocked(authModule.exchangeAuthorizationCode).mockResolvedValueOnce({
 			type: "success",
@@ -8003,7 +8001,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
@@ -8021,8 +8019,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("collapses duplicate organization candidates onto the single token account", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		vi.mocked(authModule.exchangeAuthorizationCode).mockResolvedValueOnce({
 			type: "success",
@@ -8051,7 +8049,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
@@ -8068,8 +8066,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("persists a single token-scoped entry when a login yields org and token candidates", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 // Simulate a single OAuth login that produces an org candidate + a token
 		// candidate. They share one refresh token because they are one login, so
@@ -8102,7 +8100,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
@@ -8127,8 +8125,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("updates a unique org-scoped entry when later login lacks organization metadata", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		vi.mocked(authModule.exchangeAuthorizationCode)
 			.mockResolvedValueOnce({
@@ -8163,7 +8161,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8181,8 +8179,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("preserves org-scoped variants when organizationId differs despite shared account/refresh context", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		mockStorage.accounts = [
 			{
@@ -8216,7 +8214,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8239,8 +8237,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("preserves entries with different accountId values even when they share the same refresh token (org-scoped vs no-org)", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		mockStorage.accounts = [
 			{
@@ -8289,7 +8287,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8310,8 +8308,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("keeps latest rate-limit reset windows when collapsing same-organization duplicates", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		mockStorage.accounts = [
 			{
@@ -8353,7 +8351,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8375,8 +8373,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("keeps restrictive enabled/cooldown metadata when collapsing same-organization duplicates", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		mockStorage.accounts = [
 			{
@@ -8414,7 +8412,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8436,8 +8434,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("preserves same-organization entries when accountId differs", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		mockStorage.accounts = [
 			{
@@ -8471,7 +8469,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8490,8 +8488,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("persists non-team login and updates same record via accountId/refresh fallback", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const authModule = await import("../lib/auth/auth.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
 
 		vi.mocked(authModule.exchangeAuthorizationCode)
 			.mockResolvedValueOnce({
@@ -8514,7 +8512,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			.mockReturnValueOnce(undefined);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
@@ -8531,10 +8529,10 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("preserves flagged organization identity during verify-flagged restore for cached and refreshed paths", async () => {
-		const cliModule = await import("../lib/cli.js");
-		const storageModule = await import("../lib/storage.js");
-		const accountsModule = await import("../lib/accounts.js");
-		const refreshQueueModule = await import("../lib/refresh-queue.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const refreshQueueModule = await import("../packages/core/lib/refresh-queue.js");
 
 		const flaggedAccounts = [
 			{
@@ -8602,7 +8600,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8625,8 +8623,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("masks the email in the interactive delete confirmation when maskEmail is enabled", async () => {
-		const cliModule = await import("../lib/cli.js");
-		const configModule = await import("../lib/config.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const configModule = await import("../packages/core/lib/config.js");
 
 		vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(true);
 
@@ -8642,7 +8640,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8660,8 +8658,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("masks the email in the interactive enable/disable confirmation when maskEmail is enabled", async () => {
-		const cliModule = await import("../lib/cli.js");
-		const configModule = await import("../lib/config.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const configModule = await import("../packages/core/lib/config.js");
 
 		vi.mocked(configModule.getCodexTuiMaskEmail).mockReturnValue(true);
 
@@ -8677,7 +8675,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8695,9 +8693,9 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("keeps workspace-deactivated flagged entries out of verify-flagged restore", async () => {
-		const cliModule = await import("../lib/cli.js");
-		const storageModule = await import("../lib/storage.js");
-		const refreshQueueModule = await import("../lib/refresh-queue.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
+		const refreshQueueModule = await import("../packages/core/lib/refresh-queue.js");
 
 		mockFlaggedStorage.accounts = [
 			{
@@ -8720,7 +8718,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			.mockResolvedValueOnce({ mode: "cancel" });
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8745,9 +8743,9 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("removes only the token-invalid org-scoped workspace during deep-check cleanup", async () => {
-		const cliModule = await import("../lib/cli.js");
-		const refreshQueueModule = await import("../lib/refresh-queue.js");
-		const storageModule = await import("../lib/storage.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const refreshQueueModule = await import("../packages/core/lib/refresh-queue.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
 
 		mockStorage.accounts = [
 			{
@@ -8788,7 +8786,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8816,11 +8814,11 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("uses model-independent usage for free plans and removes only a deactivated workspace", async () => {
-		const accountsModule = await import("../lib/accounts.js");
-		const cliModule = await import("../lib/cli.js");
-		const refreshQueueModule = await import("../lib/refresh-queue.js");
-		const fetchHelpersModule = await import("../lib/request/fetch-helpers.js");
-		const storageModule = await import("../lib/storage.js");
+		const accountsModule = await import("../packages/core/lib/accounts.js");
+		const cliModule = await import("../packages/core/lib/cli.js");
+		const refreshQueueModule = await import("../packages/core/lib/refresh-queue.js");
+		const fetchHelpersModule = await import("../packages/core/lib/request/fetch-helpers.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
 
 		mockStorage.accounts = [
 			{
@@ -8917,7 +8915,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8951,8 +8949,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("clears the flagged store when a form-driven start fresh replaces the pool", async () => {
-		const authModule = await import("../lib/auth/auth.js");
-		const storageModule = await import("../lib/storage.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
 
 		mockStorage.accounts = [
 			{ refreshToken: "old-r1", email: "old@example.com", accountId: "old-acc" },
@@ -8974,7 +8972,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -8992,8 +8990,8 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 	});
 
 	it("keeps the flagged store when the form adds rather than starting fresh", async () => {
-		const authModule = await import("../lib/auth/auth.js");
-		const storageModule = await import("../lib/storage.js");
+		const authModule = await import("../packages/core/lib/auth/auth.js");
+		const storageModule = await import("../packages/core/lib/storage.js");
 
 		mockStorage.accounts = [
 			{ refreshToken: "old-r1", email: "old@example.com", accountId: "old-acc" },
@@ -9015,7 +9013,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = (await OpenAIOAuthPlugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
@@ -9053,7 +9051,7 @@ describe("OpenAIOAuthPlugin showToast error handling", () => {
 			session: { prompt: vi.fn() },
 		};
 
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-switch"].execute({ index: 1 });
@@ -9078,7 +9076,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles account.select with accountIndex property", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
@@ -9098,9 +9096,9 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("flushes and disposes the cached manager when handling account.select", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const loadFromDiskSpy = vi.spyOn(AccountManager, "loadFromDisk");
 		const flushSpy = vi.spyOn(AccountManager.prototype, "flushPendingSave");
 		const disposeSpy = vi.spyOn(AccountManager.prototype, "disposeShutdownHandler");
@@ -9135,9 +9133,9 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("keeps the cached manager when an account.select reload fails", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const loadFromDiskSpy = vi.spyOn(AccountManager, "loadFromDisk");
 		const flushSpy = vi.spyOn(AccountManager.prototype, "flushPendingSave");
 		const disposeSpy = vi.spyOn(AccountManager.prototype, "disposeShutdownHandler");
@@ -9175,7 +9173,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles openai.account.select with openai provider", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
@@ -9198,7 +9196,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("ignores account.select when cachedAccountManager is null", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({
@@ -9208,7 +9206,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles non-numeric index gracefully", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../index.js");
+		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
 		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({

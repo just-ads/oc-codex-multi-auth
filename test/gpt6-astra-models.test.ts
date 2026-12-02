@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, afterEach } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
 import {
 	getEffortSuffix,
 	stripEffortSuffix,
-} from "../lib/request/helpers/effort-suffix.js";
+} from "../packages/core/lib/request/helpers/effort-suffix.js";
 import {
 	extractCatalogInstructions,
 	getModelFamily,
 	MODEL_FAMILIES,
-} from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig } from "../lib/request/request-transformer.js";
-import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../lib/request/fetch-helpers.js";
-import { usesResponsesLite } from "../lib/request/helpers/responses-lite.js";
-import { resolveClientIdentity } from "../lib/request/helpers/client-identity.js";
+} from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
+import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../packages/core/lib/request/fetch-helpers.js";
+import { usesResponsesLite } from "../packages/core/lib/request/helpers/responses-lite.js";
+import { resolveClientIdentity } from "../packages/core/lib/request/helpers/client-identity.js";
 
 /**
  * GPT-6 Astra (launched 2026-09-03) and the Daybreak cyber tiers.
@@ -316,7 +316,7 @@ describe("GPT-6 Astra and Daybreak Model Support", () => {
 	// three cyber tiers need Daybreak program approval, and Blue/Red are
 	// `visibility: "hide"` in the catalog, so the same rule applies to them.
 	describe("shipped config templates", () => {
-		const templates = ["config/opencode-modern.json", "config/opencode-legacy.json"];
+		const templates = ["packages/server/config/opencode-modern.json", "packages/server/config/opencode-legacy.json"];
 
 		it("ships Astra but no Daybreak-gated cyber tier", () => {
 			for (const template of templates) {

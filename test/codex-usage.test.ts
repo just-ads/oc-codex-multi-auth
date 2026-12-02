@@ -26,10 +26,10 @@ import {
 	summarizeUsagePool,
 	type UsagePayload,
 	type UsagePoolMember,
-} from "../lib/codex-usage.js";
-import { loadAccounts, saveAccounts, type AccountStorageV3 } from "../lib/storage.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
-import { formatQuotaDetailsText, type CompactQuotaStatus } from "../lib/tui-status.js";
+} from "../packages/core/lib/codex-usage.js";
+import { loadAccounts, saveAccounts, type AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
+import { formatQuotaDetailsText, type CompactQuotaStatus } from "../packages/core/lib/tui-status.js";
 
 describe("Codex subscription dates", () => {
 	it("parses Unix-second timestamps and preserves missing dates as null", () => {
@@ -878,7 +878,7 @@ describe("usage formatter hostile inputs", () => {
 
 describe("usage account resolution hostile storage", () => {
 	it("resolveCodexUsageActiveAccount tolerates empty and all-disabled pools", async () => {
-		const { resolveCodexUsageActiveAccount } = await import("../lib/codex-usage.js");
+		const { resolveCodexUsageActiveAccount } = await import("../packages/core/lib/codex-usage.js");
 		expect(
 			resolveCodexUsageActiveAccount({ version: 3, accounts: [], activeIndex: 0 }),
 		).toBeNull();
@@ -892,7 +892,7 @@ describe("usage account resolution hostile storage", () => {
 	});
 
 	it("deduplicateUsageAccountIndices skips disabled and identity-less entries", async () => {
-		const { deduplicateUsageAccountIndices } = await import("../lib/codex-usage.js");
+		const { deduplicateUsageAccountIndices } = await import("../packages/core/lib/codex-usage.js");
 		const indices = deduplicateUsageAccountIndices({
 			version: 3,
 			accounts: [

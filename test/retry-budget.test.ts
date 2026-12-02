@@ -4,7 +4,7 @@ import {
 	resolveRetryBudgetLimits,
 	RETRY_WAIT_BUDGET_UNIT_MS,
 	type RetryBudgetLimits,
-} from "../lib/request/retry-budget.js";
+} from "../packages/core/lib/request/retry-budget.js";
 
 describe("retry-budget", () => {
 	it("resolves profile defaults", () => {

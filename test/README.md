@@ -16,7 +16,7 @@ test/
 └── global-setup.ts           # teardown for the minted test home
 ```
 
-Naming convention: a suite is named after what it covers — `lib/storage/keychain.ts` → `storage-keychain.test.ts`, `lib/tools/codex-pool.ts` → `tools-codex-pool.test.ts`. Follow this when adding coverage.
+Naming convention: a suite is named after what it covers — `packages/core/lib/storage/keychain.ts` → `storage-keychain.test.ts`, `packages/server/tools/codex-pool.ts` → `tools-codex-pool.test.ts`. Follow this when adding coverage.
 
 ## Running
 
@@ -28,7 +28,7 @@ npm test -- <substring>           # targeted subset, e.g. `npm test -- storage`
 npx vitest run test/doc-parity.test.ts   # one file
 ```
 
-Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` are 15 s. Suites import from source (`lib/`, `index.ts`, `tui.ts`) — never `dist/`.
+Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` are 15 s. Suites import from source (`packages/core/lib/`, `packages/server/index.ts`, `packages/server/tui.ts`) — never `dist/`.
 
 ## Property seeds
 
@@ -39,24 +39,24 @@ Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` 
 
 ## Coverage floors (`vitest.config.ts`)
 
-V8 coverage over `lib/**/*.ts`, `index.ts`, `index-runtime.ts`, `tui.ts`, `tui-runtime.ts`. `perFile: true` makes every threshold — including the global one — apply file by file, so the global floor is 0 (no instrumented file may be entirely unmeasured) and the real gates are per-directory:
+V8 coverage over `packages/core/lib/**/*.ts`, `packages/server/index.ts`, `packages/core/index-runtime.ts`, `packages/server/tui.ts`, `packages/server/tui-runtime.ts`. `perFile: true` makes every threshold — including the global one — apply file by file, so the global floor is 0 (no instrumented file may be entirely unmeasured) and the real gates are per-directory:
 
 | Glob | stmts | branches | funcs | lines |
 |------|------:|---------:|------:|------:|
-| `lib/*.ts` | 64 | 58 | 60 | 68 |
-| `lib/accounts/**` | 41 | 18 | 76 | 43 |
-| `lib/auth/**` | 70 | 68 | 80 | 75 |
-| `lib/prompts/**` | 84 | 60 | 80 | 86 |
-| `lib/recovery/**` | 91 | 84 | 91 | 95 |
-| `lib/request/**` | 84 | 78 | 88 | 90 |
-| `lib/storage/**` | 45 | 48 | 52 | 45 |
-| `lib/tools/**` | 36 | 33 | 54 | 36 |
-| `index-runtime.ts` | 69 | 50 | 70 | 70 |
-| `tui-runtime.ts` | 25 | 30 | 22 | 26 |
-| `lib/ui/**` | 0 | 0 | 0 | 0 |
-| `lib/recovery.ts`, `lib/storage.ts` (barrels) | 25 | 15 | 25 | 25 |
+| `packages/core/lib/*.ts` | 64 | 58 | 60 | 68 |
+| `packages/core/lib/accounts/**` | 41 | 18 | 76 | 43 |
+| `packages/core/lib/auth/**` | 70 | 68 | 80 | 75 |
+| `packages/core/lib/prompts/**` | 84 | 60 | 80 | 86 |
+| `packages/core/lib/recovery/**` | 91 | 84 | 91 | 95 |
+| `packages/core/lib/request/**` | 84 | 78 | 88 | 90 |
+| `packages/core/lib/storage/**` | 45 | 48 | 52 | 45 |
+| `packages/server/tools/**` | 36 | 33 | 54 | 36 |
+| `packages/core/index-runtime.ts` | 69 | 50 | 70 | 70 |
+| `packages/server/tui-runtime.ts` | 25 | 30 | 22 | 26 |
+| `packages/core/lib/ui/**` | 0 | 0 | 0 | 0 |
+| `packages/core/lib/recovery.ts`, `packages/core/lib/storage.ts` (barrels) | 25 | 15 | 25 | 25 |
 
-The `lib/ui/**` floor is intentionally 0 (interactive widgets can't run headless) and the barrel files sit at 25 — both stay instrumented so the gap is visible and coverage can only trend up.
+The `packages/core/lib/ui/**` floor is intentionally 0 (interactive widgets can't run headless) and the barrel files sit at 25 — both stay instrumented so the gap is visible and coverage can only trend up.
 
 ## Real port 1455
 
@@ -69,7 +69,7 @@ Two suites bind the actual OAuth callback port — `oauth-server.integration.tes
 Two guards make that safe:
 
 - `test/global-setup.ts` removes the throwaway home after the run — but only when the config minted it (`OC_CODEX_TEST_HOME_OWNED=1`), the path sits under `tmpdir()`, and it carries the `oc-codex-multi-auth-test-home-` prefix.
-- `lib/storage/test-home-guard.ts` throws `TEST_HOME_ESCAPE` on any account-storage write that would land inside the developer's real home during a vitest run, regardless of `$HOME`.
+- `packages/core/lib/storage/test-home-guard.ts` throws `TEST_HOME_ESCAPE` on any account-storage write that would land inside the developer's real home during a vitest run, regardless of `$HOME`.
 
 ## Adding tests
 
@@ -81,4 +81,4 @@ Two guards make that safe:
 
 ## Example configs
 
-`config/` holds working examples: `opencode-modern.json` (variant-based), `opencode-legacy.json` (explicit entries), `minimal-opencode.json` (minimal).
+`packages/server/config/` holds working examples: `opencode-modern.json` (variant-based), `opencode-legacy.json` (explicit entries), `minimal-opencode.json` (minimal).

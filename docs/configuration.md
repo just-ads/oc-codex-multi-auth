@@ -42,7 +42,7 @@ per field, per request.
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["oc-codex-multi-auth"],
+  "plugin": ["@ads/oc-codex-multi-auth"],
   "provider": {
     "openai": {
       "options": {
@@ -204,7 +204,7 @@ Legacy display names can still normalize. If no model is supplied, the default i
 - legacy `gpt-5` maps to `gpt-6-sol`
 - legacy `gpt-5-mini` maps to `gpt-6-luna`; `gpt-5-nano` maps to `gpt-5.4-nano`
 - `gpt-5.1-codex` normalizes to `gpt-5-codex`; `gpt-5.1-codex-max` and `gpt-5.1-codex-mini` are their own families
-- `MODEL_MAP` in `lib/request/helpers/model-map.ts` is the authoritative mapping
+- `MODEL_MAP` in `packages/core/lib/request/helpers/model-map.ts` is the authoritative mapping
 
 | Selected model | Backend model ID |
 | --- | --- |
@@ -279,7 +279,7 @@ Format: `field | env override | type | default | bounds | meaning`.
 | `credentialSnapshots` | `CODEX_AUTH_CREDENTIAL_SNAPSHOTS` | boolean | `true` | — | copy the previous account store into `backups/` before a significant write; JSON backend only, not `CODEX_KEYCHAIN` |
 | `credentialSnapshotsMaxCount` | `CODEX_AUTH_CREDENTIAL_SNAPSHOTS_MAX_COUNT` | integer | `10` | int ≥0 (`0` = keep all) | snapshots kept; env is strict — a non-integer or negative env value is rejected, not clamped |
 | `autoUpdate` | `CODEX_AUTH_AUTO_UPDATE` | boolean | `true` | — | daily npm check; clear the OpenCode plugin cache on exit when a newer version exists |
-| `parallelProbing` | `CODEX_AUTH_PARALLEL_PROBING` | boolean | `false` | — | concurrent account health probes. Probe code exists (`lib/parallel-probe.ts`) but the fetch loop probes sequentially, so this flag has no runtime consumer today |
+| `parallelProbing` | `CODEX_AUTH_PARALLEL_PROBING` | boolean | `false` | — | concurrent account health probes. Probe code exists (`packages/core/lib/parallel-probe.ts`) but the fetch loop probes sequentially, so this flag has no runtime consumer today |
 | `parallelProbingMaxConcurrency` | `CODEX_AUTH_PARALLEL_PROBING_MAX_CONCURRENCY` | integer | `2` | file: int 1–5; env: int clamped 1–5 | max concurrent probes when enabled |
 
 **How "project" is decided.** With `perProjectAccounts` on, the plugin walks
@@ -342,7 +342,7 @@ config `fallbackOnUnsupportedCodexModel` > `strict`.
 
 | field | env | type | default | bounds | meaning |
 | --- | --- | --- | --- | --- | --- |
-| `quotaStatus.mode` | (file only) | `active` \| `overview` \| `resets` \| `credits`, or array | `active` | unknown names dropped | which screens to show; a list alternates every `rotateMs` |
+| `quotaStatus.mode` | (file only) | `active` \| `overview` \| `resets` \| `credits`, or array | `active` | unknown names dropped | which screens to show; `active` shows the compact pool total, and a list alternates every `rotateMs` |
 | `quotaStatus.rotateMs` | (file only) | number (ms) | `5000` | 1000–86400000 | per-screen dwell when `mode` is a list |
 | `quotaStatus.layout` | (file only) | `accounts` \| `aggregate` \| `count` \| `total` | `accounts` | — | per-account segments, grouped percentages, a count, or only the pool total |
 | `quotaStatus.accountNames` | (file only) | `number` \| `label` \| `none` | `number` | — | `#1`, the `codex-label`/email local part, or nothing |
@@ -399,7 +399,7 @@ Still startup-bound:
 ### Retry budgets by profile
 
 `retryProfile` picks the per-class retry budgets; `retryBudgetOverrides`
-replaces any single class. Values from `lib/request/retry-budget.ts`.
+replaces any single class. Values from `packages/core/lib/request/retry-budget.ts`.
 
 | profile | authRefresh | network | server | rateLimitShort | rateLimitGlobal | emptyResponse |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -412,7 +412,7 @@ accumulate on a per-class carry until they add up to one
 (`RETRY_WAIT_BUDGET_UNIT_MS`).
 
 The two rate-limit classes split on a 5000 ms threshold
-(`RATE_LIMIT_SHORT_RETRY_THRESHOLD_MS` in `lib/request/rate-limit-backoff.ts`).
+(`RATE_LIMIT_SHORT_RETRY_THRESHOLD_MS` in `packages/core/lib/request/rate-limit-backoff.ts`).
 A 429's wait is computed from `retry-after` (default 1000 ms, doubling per
 consecutive 429, capped at 60 s). A wait of at most 5000 ms on a non-exhausted
 quota window consumes `rateLimitShort` and retries the same account; anything
@@ -576,7 +576,7 @@ the fallback only moves to a model with an eligible account under that pool's
 policy — an unavailable strict pool stays a strict-pool error — and a shared
 subscription block follows the account to every model, so changing models
 cannot bypass it. A single request hops across at most 8 quota-exhausted
-models (`MAX_QUOTA_FALLBACK_SWITCHES` in `lib/constants.ts`).
+models (`MAX_QUOTA_FALLBACK_SWITCHES` in `packages/core/lib/constants.ts`).
 
 Custom chain example:
 
@@ -763,7 +763,7 @@ Host-level vars you may see referenced, for completeness:
 
 ```json
 {
-  "plugin": ["oc-codex-multi-auth"],
+  "plugin": ["@ads/oc-codex-multi-auth"],
   "provider": {
     "openai": {
       "options": {
@@ -814,7 +814,7 @@ opencode run "task" --model=openai/gpt-5.5 --variant=medium
 opencode run "task" --model=openai/gpt-5.6-sol --variant=high
 
 # explicit selector ids (--full or --legacy)
-npx -y oc-codex-multi-auth@latest --full
+npx -y @ads/oc-codex-multi-auth@latest --full
 opencode run "task" --model=openai/gpt-5.5-medium
 opencode run "task" --model=openai/gpt-5.6-sol-high
 ```

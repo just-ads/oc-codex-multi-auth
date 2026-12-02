@@ -17,7 +17,7 @@ import {
 	safeParseTokenResult,
 	safeParseOAuthTokenResponse,
 	getValidationErrors,
-} from "../lib/schemas.js";
+} from "../packages/core/lib/schemas.js";
 
 describe("PluginConfigSchema", () => {
 	it("accepts empty object (all optional)", () => {

@@ -5,9 +5,9 @@ import {
 	groupToolsForResponsesLite,
 	shapeBodyForModel,
 	usesResponsesLite,
-} from "../lib/request/helpers/responses-lite.js";
-import { createCodexHeaders } from "../lib/request/fetch-helpers.js";
-import type { RequestBody } from "../lib/types.js";
+} from "../packages/core/lib/request/helpers/responses-lite.js";
+import { createCodexHeaders } from "../packages/core/lib/request/fetch-helpers.js";
+import type { RequestBody } from "../packages/core/lib/types.js";
 
 /**
  * Responses-lite shaping for GPT-5.6.

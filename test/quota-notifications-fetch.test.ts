@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountStorageV3 } from "../lib/storage.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 const ensureCodexUsageAccessToken = vi.fn();
 const fetchCodexUsage = vi.fn();
@@ -15,8 +15,8 @@ const persistAutoRedeemWeeklyClaim = vi.fn();
 // Only the two network/credential seams are stubbed. Everything else in
 // `codex-usage.js` stays real so this exercises the default `fetchSummary`
 // wiring rather than a reimplementation of it.
-vi.mock("../lib/codex-usage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/codex-usage.js")>();
+vi.mock("../packages/core/lib/codex-usage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/codex-usage.js")>();
 	return {
 		...actual,
 		persistUsageQuotaRecovery: (...args: unknown[]) => persistUsageQuotaRecovery(...args),
@@ -30,9 +30,9 @@ vi.mock("../lib/codex-usage.js", async (importOriginal) => {
 	};
 });
 
-const { createQuotaMonitor } = await import("../lib/quota-notifications.js");
-const { setStoragePathDirect } = await import("../lib/storage/state.js");
-const { resetAutoRedeemAttempts } = await import("../lib/codex-reset.js");
+const { createQuotaMonitor } = await import("../packages/core/lib/quota-notifications.js");
+const { setStoragePathDirect } = await import("../packages/core/lib/storage/state.js");
+const { resetAutoRedeemAttempts } = await import("../packages/core/lib/codex-reset.js");
 
 const storage: AccountStorageV3 = {
 	version: 3,

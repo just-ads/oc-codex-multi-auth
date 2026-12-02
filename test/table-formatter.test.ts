@@ -4,7 +4,7 @@ import {
 	buildTableRow,
 	buildTable,
 	type TableOptions,
-} from "../lib/table-formatter.js";
+} from "../packages/core/lib/table-formatter.js";
 
 describe("table-formatter", () => {
 	const simpleOptions: TableOptions = {

@@ -16,7 +16,7 @@ import { describe, expect, it, afterEach } from "vitest";
 import {
 	MAX_CONFIG_DURATION_MS,
 	PluginConfigSchema,
-} from "../lib/schemas.js";
+} from "../packages/core/lib/schemas.js";
 import {
 	getEmptyResponseMaxRetries,
 	getFastSessionMaxInputItems,
@@ -30,8 +30,8 @@ import {
 	getMaxStreamDurationMs,
 	getTokenRefreshSkewMs,
 	resolveAccountIdOverride,
-} from "../lib/config.js";
-import { resolveAccountSelection } from "../lib/auth/login-runner.js";
+} from "../packages/core/lib/config.js";
+import { resolveAccountSelection } from "../packages/core/lib/auth/login-runner.js";
 
 const envKeys = [
 	"CODEX_AUTH_ACCOUNT_ID",

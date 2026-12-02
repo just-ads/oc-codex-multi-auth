@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ToolContext } from "../lib/tools/index.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
-import { createCodexRemoveTool } from "../lib/tools/codex-remove.js";
-import { resolveDisplayEmail } from "../lib/account-display.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
+import { createCodexRemoveTool } from "../packages/server/tools/codex-remove.js";
+import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
 
-vi.mock("../lib/storage.js", () => ({
+vi.mock("../packages/core/lib/storage.js", () => ({
 	loadAccounts: vi.fn(),
 	withAccountStorageTransaction: vi.fn(),
 }));
 
-vi.mock("../lib/accounts.js", () => ({
+vi.mock("../packages/core/lib/accounts.js", () => ({
 	AccountManager: { loadFromDisk: vi.fn(async () => ({})) },
 }));
 
-import { loadAccounts, withAccountStorageTransaction } from "../lib/storage.js";
+import { loadAccounts, withAccountStorageTransaction } from "../packages/core/lib/storage.js";
 
 /**
  * Wires withAccountStorageTransaction's mock to hand the handler `current`

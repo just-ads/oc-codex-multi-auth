@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createToolRegistry, type ToolContext } from "../lib/tools/index.js";
+import { createToolRegistry, type ToolContext } from "../packages/server/tools/index.js";
 
 /**
  * Every `codex-*` tool module must be wired into `createToolRegistry` —

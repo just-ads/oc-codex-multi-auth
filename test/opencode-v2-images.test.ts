@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const mocks = vi.hoisted(() => ({ loadAccounts: vi.fn(), refresh: vi.fn() }));
-vi.mock("../lib/storage.js", () => ({ loadAccounts: mocks.loadAccounts }));
-vi.mock("../lib/storage/coordinated-refresh.js", () => ({ coordinatePersistedRefresh: mocks.refresh }));
-vi.mock("../lib/opencode-v2-status.js", () => ({ readV2Status: vi.fn() }));
-import { createV2Fetch, setupV2 } from "../lib/opencode-v2.js";
+vi.mock("../packages/core/lib/storage.js", () => ({ loadAccounts: mocks.loadAccounts }));
+vi.mock("../packages/core/lib/storage/coordinated-refresh.js", () => ({ coordinatePersistedRefresh: mocks.refresh }));
+vi.mock("../packages/core/lib/opencode-v2-status.js", () => ({ readV2Status: vi.fn() }));
+import { createV2Core, createV2Fetch } from "../packages/core/lib/opencode-v2.js";
 
 function fakeOAuth(methodID = "codex-multi-0", accountID = "FAKE_ACCOUNT") {
   return {
@@ -54,7 +54,7 @@ function imageHost() {
   let wake = () => {};
   const context = {
     app: { version: "2.2.7" },
-    location: { directory: join(tmpdir(), "oc-codex-image-test"), project: { directory: join(tmpdir(), "oc-codex-image-test") } },
+    location: { directory: join(tmpdir(), "oc-codex-image-test") },
     integration: {
       connection,
       transform: vi.fn(async () => registration()),
@@ -76,7 +76,6 @@ function imageHost() {
     },
     aisdk: { hook: vi.fn(async (name, callback) => { hooks.set(name, callback); return registration(); }) },
     rpc: { register: vi.fn(async () => registration()) },
-    tool: { transform: vi.fn(async () => registration()) },
     event: { subscribe: vi.fn(async function* ({ signal }: { signal: AbortSignal }) {
       while (!signal.aborted) {
         if (!events.length) await new Promise<void>(resolve => { wake = resolve; signal.addEventListener("abort", resolve, { once: true }); });
@@ -101,7 +100,14 @@ const loader = vi.fn(async () => ({ apiKey: "FAKE_LOADER", fetch: vi.fn() }));
 const runtime = async () => ({ auth: { loader, methods: [{ type: "oauth" as const, label: "FAKE", authorize: vi.fn() }] } });
 const cleanups: Array<() => Promise<void>> = [];
 async function start(h: ReturnType<typeof imageHost>) {
-  cleanups.push(await setupV2(h.context, runtime));
+  const core = await createV2Core(h.context.location.directory, runtime);
+  try {
+    const unbind = await core.bind(h.context);
+    cleanups.push(async () => { try { await unbind(); } finally { await core.dispose(); } });
+  } catch (error) {
+    await core.dispose();
+    throw error;
+  }
   return h.snapshot();
 }
 

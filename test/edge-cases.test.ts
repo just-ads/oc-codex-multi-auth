@@ -4,12 +4,12 @@ import {
 	filterInput,
 	getModelConfig,
 	trimInputForFastSession,
-} from "../lib/request/request-transformer.js";
+} from "../packages/core/lib/request/request-transformer.js";
 import {
 	extractUnsupportedCodexModelFromText,
 	resolveUnsupportedCodexFallbackModel,
-} from "../lib/request/fetch-helpers.js";
-import type { InputItem, UserConfig } from "../lib/types.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
+import type { InputItem, UserConfig } from "../packages/core/lib/types.js";
 
 /**
  * Comprehensive edge case tests for request transformation and error handling

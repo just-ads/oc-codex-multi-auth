@@ -29,17 +29,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { TokenResult } from "../lib/types.js";
+import type { TokenResult } from "../packages/core/lib/types.js";
 
-vi.mock("../lib/refresh-queue.js", () => ({
+vi.mock("../packages/core/lib/refresh-queue.js", () => ({
 	queuedRefresh: vi.fn(),
 }));
 
 // Partial mock: every export stays the real implementation except
 // withFlaggedAccountStorageTransaction, which is wrapped so a test can fail
 // exactly the sibling-store leg of coordinatePersistedRefresh.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		withFlaggedAccountStorageTransaction: vi.fn(
@@ -48,12 +48,12 @@ vi.mock("../lib/storage.js", async (importOriginal) => {
 	};
 });
 
-import { queuedRefresh } from "../lib/refresh-queue.js";
+import { queuedRefresh } from "../packages/core/lib/refresh-queue.js";
 import {
 	coordinatePersistedRefresh,
 	coordinateFlaggedPersistedRefresh,
 	type PersistedRefreshIdentity,
-} from "../lib/storage/coordinated-refresh.js";
+} from "../packages/core/lib/storage/coordinated-refresh.js";
 import {
 	loadAccounts,
 	loadFlaggedAccounts,
@@ -61,7 +61,7 @@ import {
 	saveFlaggedAccounts,
 	setStoragePathDirect,
 	withFlaggedAccountStorageTransaction,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 
 const FAR_FUTURE = 4_000_000_000_000;
 

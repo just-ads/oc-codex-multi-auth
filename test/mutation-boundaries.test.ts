@@ -35,33 +35,33 @@ import {
 	normalizeRetryBudgetValue,
 	resolveRetryBudgetLimits,
 	type RetryBudgetLimits,
-} from "../lib/request/retry-budget.js";
+} from "../packages/core/lib/request/retry-budget.js";
 import {
 	getEmptyResponseMaxRetries,
 	getFastSessionMaxInputItems,
 	getParallelProbingMaxConcurrency,
 	getRetryAllAccountsMaxRetries,
-} from "../lib/config.js";
-import { normalizeAccountStorage } from "../lib/storage/normalize.js";
+} from "../packages/core/lib/config.js";
+import { normalizeAccountStorage } from "../packages/core/lib/storage/normalize.js";
 import {
 	parseQuotaResetAtMs,
 	getQuotaExhaustedResetAtMs,
 	isQuotaWindowDisabled,
 	isQuotaWindowExhausted,
-} from "../lib/quota-windows.js";
-import { AccountRotation } from "../lib/accounts/rotation.js";
-import { AccountState, type ManagedAccount } from "../lib/accounts/state.js";
+} from "../packages/core/lib/quota-windows.js";
+import { AccountRotation } from "../packages/core/lib/accounts/rotation.js";
+import { AccountState, type ManagedAccount } from "../packages/core/lib/accounts/state.js";
 import {
 	clampNonNegativeInt,
 	clearExpiredQuotaExhaustion,
 	clearExpiredRateLimits,
 	isQuotaExhausted,
 	isRateLimitedForQuotaKey,
-} from "../lib/accounts/rate-limits.js";
+} from "../packages/core/lib/accounts/rate-limits.js";
 import {
 	isCredentialSnapshotFileName,
 	pruneCredentialSnapshots,
-} from "../lib/storage/credential-snapshots.js";
+} from "../packages/core/lib/storage/credential-snapshots.js";
 
 const T0 = Date.UTC(2026, 0, 15, 12, 0, 0, 0);
 

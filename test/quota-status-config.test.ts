@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getQuotaStatus } from "../lib/config.js";
-import { PluginConfigSchema } from "../lib/schemas.js";
+import { getQuotaStatus } from "../packages/core/lib/config.js";
+import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
 
 describe("quota forecast configuration", () => {
 	it("preserves legacy defaults when options are absent", () => {

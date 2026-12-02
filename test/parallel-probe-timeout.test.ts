@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
 	probeAccountsInParallel,
 	createProbeCandidates,
-} from "../lib/parallel-probe.js";
-import type { ManagedAccount } from "../lib/accounts.js";
+} from "../packages/core/lib/parallel-probe.js";
+import type { ManagedAccount } from "../packages/core/lib/accounts.js";
 
 function createMockAccount(index: number): ManagedAccount {
 	return {

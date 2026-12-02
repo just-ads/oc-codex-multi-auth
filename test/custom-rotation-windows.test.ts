@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChildProcess } from "node:child_process";
 import { PassThrough } from "node:stream";
-import { runRotationPolicy } from "../lib/custom-rotation/runner.js";
-import { getCleanupCount, runCleanup } from "../lib/shutdown.js";
+import { runRotationPolicy } from "../packages/core/lib/custom-rotation/runner.js";
+import { getCleanupCount, runCleanup } from "../packages/core/lib/shutdown.js";
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn() }));
 vi.mock("node:child_process", async (original) => ({ ...await original<typeof import("node:child_process")>(), spawn: mocks.spawn }));

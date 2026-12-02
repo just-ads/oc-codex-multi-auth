@@ -41,7 +41,7 @@ When positioning changes, update all of these together so the repo does not pres
 | `package.json` | `description`, `keywords` |
 | `.codex-plugin/plugin.json` | `description` |
 | GitHub About | description + topics (set in the GitHub UI) |
-| `AGENTS.md`, `lib/AGENTS.md` | overview paragraphs |
+| `AGENTS.md`, `packages/core/lib/AGENTS.md` | overview paragraphs |
 | `docs/README.md`, `docs/index.md`, `docs/DOCUMENTATION.md` | portal copy |
 | `docs/architecture.md`, `docs/development/ARCHITECTURE.md` | architecture summaries |
 | `docs/_config.yml` | docs site title/description |

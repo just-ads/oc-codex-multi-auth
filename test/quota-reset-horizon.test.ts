@@ -9,11 +9,11 @@ import {
 	MAX_QUOTA_RESET_HORIZON_MS,
 	getQuotaExhaustedResetAtMs,
 	parseQuotaResetAtMs,
-} from "../lib/quota-windows.js";
-import { handleErrorResponse } from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/quota-windows.js";
+import { handleErrorResponse } from "../packages/core/lib/request/fetch-helpers.js";
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,
@@ -127,7 +127,7 @@ describe("quota reset horizon", () => {
 
 describe("markQuotaExhausted horizon guard", () => {
 	const build = async () => {
-		const { AccountManager } = await import("../lib/accounts.js");
+		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const now = Date.now();
 		return new AccountManager(undefined, {
 			version: 3 as const,

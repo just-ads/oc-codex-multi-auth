@@ -1,15 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
 import {
 	getEffortSuffix,
 	stripEffortSuffix,
-} from "../lib/request/helpers/effort-suffix.js";
+} from "../packages/core/lib/request/helpers/effort-suffix.js";
 import {
 	extractCatalogInstructions,
 	getModelFamily,
-} from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig } from "../lib/request/request-transformer.js";
-import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
+import { DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN } from "../packages/core/lib/request/fetch-helpers.js";
 
 /**
  * GPT-5.6 (Sol / Terra / Luna) support.

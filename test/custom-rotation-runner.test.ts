@@ -3,16 +3,16 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { runRotationPolicy } from "../lib/custom-rotation/runner.js";
-import { terminateRotationTree } from "../lib/custom-rotation/process.js";
-import { validateRotation } from "../lib/custom-rotation/validate.js";
-import { emptyRotationAccount } from "../lib/custom-rotation/observations.js";
-import { PluginConfigSchema } from "../lib/schemas.js";
-import { getRotationStrategy } from "../lib/config.js";
-import type { RotationInput } from "../lib/custom-rotation/contract.js";
+import { runRotationPolicy } from "../packages/core/lib/custom-rotation/runner.js";
+import { terminateRotationTree } from "../packages/core/lib/custom-rotation/process.js";
+import { validateRotation } from "../packages/core/lib/custom-rotation/validate.js";
+import { emptyRotationAccount } from "../packages/core/lib/custom-rotation/observations.js";
+import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
+import { getRotationStrategy } from "../packages/core/lib/config.js";
+import type { RotationInput } from "../packages/core/lib/custom-rotation/contract.js";
 
-vi.mock("../lib/custom-rotation/process.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/custom-rotation/process.js")>();
+vi.mock("../packages/core/lib/custom-rotation/process.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/custom-rotation/process.js")>();
 	return { ...actual, terminateRotationTree: vi.fn(actual.terminateRotationTree) };
 });
 
@@ -129,7 +129,7 @@ describe("bounded Node policy runner", () => {
 
 describe("offline validation", () => {
 	it("passes synthetic cases when the shipped example honors eligibility", async () => {
-		const result = await validateRotation(resolve("assets/rotation/my-policy.mjs"));
+		const result = await validateRotation(resolve("packages/server/assets/rotation/my-policy.mjs"));
 		expect(result.exitCode).toBe(0);
 	});
 	it("fails an expected scenario when override selection differs", async () => {

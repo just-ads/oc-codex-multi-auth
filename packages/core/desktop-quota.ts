@@ -1,0 +1,398 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { Plugin } from "@opencode/plugin";
+import { adoptDesktopPoolChange } from "./activation.js";
+import { stripAutoDisableNote } from "./lib/accounts/state.js";
+import {
+	consumeCodexResetCredit, createRedeemRequestId, fetchCodexResetCredits, normalizeResetCreditCount, parseCodexResetCredits,
+	type CodexResetConsumePayload, type CodexResetCreditsSummary,
+} from "./lib/codex-reset.js";
+import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId, type CodexSubscriptionDates } from "./lib/codex-usage.js";
+import { getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
+import { CodexError } from "./lib/errors.js";
+import { MODEL_FAMILIES } from "./lib/prompts/codex.js";
+import { isKeychainOptInEnabled, readFromKeychain } from "./lib/storage/keychain.js";
+import { withAccountStorageTransaction } from "./lib/storage/load-save.js";
+import type { AccountMetadataV3, AccountStorageV3 } from "./lib/storage/migrations.js";
+import { normalizeAccountStorage } from "./lib/storage/normalize.js";
+import { createStorageScope, getCurrentProjectStorageKey, getStoragePath, setStoragePath } from "./lib/storage/state.js";
+import { invalidateTuiQuotaOverviewAccount, mergeTuiQuotaOverviewAccounts, readTuiQuotaOverviewSnapshot, TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount, type TuiQuotaOverviewSnapshot } from "./lib/tui-quota-cache.js";
+import { fetchReadOnlyOverviewAccount } from "./lib/tui-quota-overview.js";
+import { CodexQuotaRpc } from "./quota-rpc.js";
+
+const REFRESH_INTERVAL_MS = 5 * 60_000;
+const redeemingAccounts = new Set<string>();
+
+type UsageEntry = { attemptedAt: number; pending?: Promise<void>; reading?: TuiQuotaOverviewAccount; failedAt?: number };
+type PoolUsage = { users: number; entries: Map<string, UsageEntry>; invalidations: Map<string, number> };
+// Locations backed by the same pool coalesce. Never share observations across storage scopes.
+const usageByPool = new Map<string, PoolUsage>();
+
+function mergeCachedRows(usage: PoolUsage, snapshot: TuiQuotaOverviewSnapshot, members: Set<string>) {
+	for (const row of snapshot.accounts) {
+		if (!members.has(row.fingerprint)) continue;
+		const entry: UsageEntry = usage.entries.get(row.fingerprint) ?? { attemptedAt: -Infinity };
+		const fetchedAt = row.fetchedAt ?? snapshot.fetchedAt;
+		if (fetchedAt >= (entry.reading?.fetchedAt ?? -Infinity)) entry.reading = { ...row, fetchedAt };
+		if (row.invalidatedAt !== undefined) usage.invalidations.set(row.fingerprint,
+			Math.max(usage.invalidations.get(row.fingerprint) ?? -Infinity, row.invalidatedAt));
+		if (row.readFailedAt !== undefined) entry.failedAt = Math.max(entry.failedAt ?? -Infinity, row.readFailedAt);
+		usage.entries.set(row.fingerprint, entry);
+	}
+}
+
+async function refreshUsageRow(cachePath: string, usage: PoolUsage, pool: AccountStorageV3, index: number, automatic: boolean): Promise<void> {
+	const account = pool.accounts[index];
+	if (!account) return;
+	const fingerprint = createUsageAccountFingerprint(account);
+	const existing = usage.entries.get(fingerprint);
+	if (existing?.pending) return existing.pending;
+	const now = Date.now();
+	// Manual refresh bypasses freshness, never an in-flight read. Even a hidden
+	// pre-reset reading or an unsuccessful attempt throttles automatic refreshes.
+	const lastRead = Math.max(existing?.attemptedAt ?? -Infinity, existing?.reading?.fetchedAt ?? -Infinity,
+		existing?.failedAt ?? -Infinity);
+	if (automatic && now - lastRead < REFRESH_INTERVAL_MS) return;
+	const entry: UsageEntry = existing ?? { attemptedAt: now };
+	usage.entries.set(fingerprint, entry);
+	entry.attemptedAt = now;
+	const generation = usage.invalidations.get(fingerprint);
+	entry.pending = fetchReadOnlyOverviewAccount(pool, index).then(async (result) => {
+		if (generation !== usage.invalidations.get(fingerprint)) return;
+		if (result && "reading" in result) {
+			const fetchedAt = Math.max(now, (generation ?? -Infinity) + 1);
+			const row = { ...result.reading, fetchedAt };
+			const committed = await mergeTuiQuotaOverviewAccounts(cachePath, [row], fetchedAt).catch(() => undefined);
+			if (committed) mergeCachedRows(usage, committed, new Set([fingerprint]));
+			else if (generation === usage.invalidations.get(fingerprint) && fetchedAt >= (entry.reading?.fetchedAt ?? -Infinity)) entry.reading = row;
+			if (fetchedAt >= (entry.failedAt ?? -Infinity)) entry.failedAt = undefined;
+		} else entry.failedAt = Math.max(now, entry.failedAt ?? -Infinity);
+	}).finally(() => { entry.pending = undefined; });
+	return entry.pending;
+}
+
+type RedeemOutcome = "redeemed" | "unavailable" | "failed" | "uncertain";
+
+function resetCredentials(account: AccountMetadataV3) {
+	const { accessToken, organizationId } = account;
+	if (account.enabled === false || !accessToken?.trim() || (account.expiresAt ?? 0) <= Date.now() + 30_000) return undefined;
+	const accountId = resolveCodexUsageAccountId({ account, accessToken });
+	return accountId ? { accountId, accessToken, organizationId } : undefined;
+}
+
+function redeemableCredits(summary: CodexResetCreditsSummary) {
+	if (!summary.availableCount) return [];
+	const now = Date.now();
+	return summary.credits.filter((credit) => credit.isAvailable).map((credit) => {
+		const expiry = Date.parse(credit.expiresAt ?? "");
+		return { id: credit.id, expiry: Number.isFinite(expiry) ? expiry : Infinity };
+	}).filter(({ expiry }) => expiry > now).sort((a, b) => a.expiry - b.expiry);
+}
+
+function confirmedRedemption(result: CodexResetConsumePayload, creditId: string) {
+	const credit = result?.credit;
+	if (credit?.id !== undefined && credit.id !== creditId) return false;
+	if (credit?.status !== undefined) return credit.status === "redeemed";
+	return (typeof credit?.redeemed_at === "string" && Number.isFinite(Date.parse(credit.redeemed_at))) ||
+		(typeof result?.windows_reset === "string" && !!result.windows_reset.trim()) ||
+		(Array.isArray(result?.windows_reset) && result.windows_reset.some((window: unknown) => typeof window === "string" && !!window.trim()));
+}
+
+type CreditCountEntry = { count: number | null; nextAttemptAt: number; pending?: Promise<void> };
+
+type SubscriptionCacheEntry = {
+	nextAttemptAt: number;
+	dates?: CodexSubscriptionDates;
+	pending?: Promise<void>;
+};
+type FingerprintedAccount = { account: AccountMetadataV3; fingerprint: string };
+
+// Unlike loadAccounts(), never seed a pool, replay a journal, or migrate a file.
+async function readPool() {
+	const parse = (text: string) => normalizeAccountStorage(JSON.parse(text.replace(/^\uFEFF/, "")) as unknown);
+	if (isKeychainOptInEnabled()) {
+		const blob = await readFromKeychain(getCurrentProjectStorageKey()).catch(() => null);
+		if (blob !== null) {
+			try {
+				return parse(blob);
+			} catch (error) {
+				if (!(error instanceof SyntaxError)) throw new Error("Unsupported account pool format");
+				// As in the primary plugin, invalid keychain JSON falls back to the file.
+			}
+		}
+	}
+	try {
+		return parse(await readFile(getStoragePath(), "utf8"));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		// JSON parse errors can include excerpts of the credential file.
+		throw new Error("Cannot read the account pool");
+	}
+}
+
+export async function setupDesktopQuota(context: Plugin.Context) {
+	const run = createStorageScope();
+	run(() => setStoragePath(getPerProjectAccounts(loadPluginConfig()) ? context.location.directory : null));
+	const cachePath = run(() => join(dirname(getStoragePath()), TUI_QUOTA_OVERVIEW_CACHE_FILE));
+	const usage: PoolUsage = usageByPool.get(cachePath) ?? { users: 0, entries: new Map(), invalidations: new Map() };
+	usageByPool.set(cachePath, usage);
+	usage.users++;
+	let released = false;
+	const releaseUsage = () => {
+		if (released) return;
+		released = true;
+		if (--usage.users === 0) usageByPool.delete(cachePath);
+	};
+	const resetSecret = randomBytes(32);
+	const { invalidations } = usage;
+	const uncertainCredits = new Map<string, string>();
+	const creditCounts = new Map<string, CreditCountEntry>();
+	const subscriptions = new Map<string, SubscriptionCacheEntry>();
+	function resetTarget(index: number, fingerprint: string) {
+		return createHmac("sha256", resetSecret).update(`${index}:${fingerprint}:${invalidations.get(fingerprint) ?? ""}`).digest("hex");
+	}
+	function accountTarget(index: number, account: AccountMetadataV3) {
+		// Distinct from a reset authorization. A new credential, shifted row or
+		// changed enabled state must invalidate the displayed confirmation.
+		return createHmac("sha256", resetSecret).update(JSON.stringify(["manage", index, account.accountId,
+			account.accountUserId, account.organizationId, account.refreshToken, account.addedAt, account.enabled !== false])).digest("hex");
+	}
+	async function invalidateResetReading(index: number, fingerprint: string, count: number | null) {
+		const now = Math.max(Date.now(), (invalidations.get(fingerprint) ?? -Infinity) + 1);
+		invalidations.set(fingerprint, now);
+		creditCounts.set(fingerprint, { count, nextAttemptAt: now });
+		// Local invalidation still applies if persisting the cache fails after redemption.
+		await invalidateTuiQuotaOverviewAccount(cachePath, fingerprint, now, index).catch(() => undefined);
+	}
+	async function refreshCreditCount(account: AccountMetadataV3, fingerprint: string, force: boolean): Promise<void> {
+		const request = resetCredentials(account);
+		if (!request) return;
+		const cached = creditCounts.get(fingerprint);
+		if (cached?.pending) return cached.pending;
+		const now = Date.now();
+		if (!force && cached && now < cached.nextAttemptAt) return;
+		const entry: CreditCountEntry = { count: cached?.count ?? null, nextAttemptAt: now + REFRESH_INTERVAL_MS };
+		entry.pending = fetchCodexResetCredits(request).then((payload) => {
+			const summary = parseCodexResetCredits(payload);
+			entry.count = Math.min(summary.availableCount, redeemableCredits(summary).length);
+		}).catch(() => {
+			// Listing is optional; never expose an upstream error or erase a known count.
+		}).finally(() => { entry.pending = undefined; });
+		creditCounts.set(fingerprint, entry);
+		return entry.pending;
+	}
+	async function refreshSubscription({ account, fingerprint }: FingerprintedAccount): Promise<void> {
+		const cached = subscriptions.get(fingerprint);
+		if (cached?.pending) return cached.pending;
+		const now = Date.now();
+		if (cached && now < cached.nextAttemptAt) return;
+		const accessToken = account.accessToken;
+		// Use only a credential already valid in the pool, with the same expiry margin as read-only quota.
+		if (typeof accessToken !== "string" || !accessToken || (account.expiresAt ?? 0) <= now + 30_000) return;
+		const entry: SubscriptionCacheEntry = cached ?? { nextAttemptAt: now };
+		entry.nextAttemptAt = now + REFRESH_INTERVAL_MS;
+		entry.pending = fetchAccountSubscriptionDates(account, accessToken).then((dates) => {
+			if (!dates) return;
+			entry.dates = dates;
+			// Suppress even manual reads for an unexpired term. At its boundary,
+			// allow the first renewal check immediately, then throttle retries.
+			if (dates.activeUntilAt !== null && dates.activeUntilAt > Date.now()) entry.nextAttemptAt = dates.activeUntilAt;
+		}).catch((error: unknown) => {
+			// A failed read does not erase the last known billing state.
+			if (!(error instanceof CodexError)) throw error;
+		}).finally(() => { entry.pending = undefined; });
+		subscriptions.set(fingerprint, entry);
+		return entry.pending;
+	}
+	async function refreshSubscriptions(accounts: FingerprintedAccount[]) {
+		const fingerprints = new Set(accounts.map(({ fingerprint }) => fingerprint));
+		for (const [fingerprint, entry] of subscriptions) {
+			if (!entry.pending && !fingerprints.has(fingerprint)) subscriptions.delete(fingerprint);
+		}
+		// Match quota polling's limit of two accounts per pass at a time.
+		for (let offset = 0; offset < accounts.length; offset += 2) {
+			await Promise.all(accounts.slice(offset, offset + 2).map(refreshSubscription));
+		}
+	}
+	const register = () => context.rpc.register(CodexQuotaRpc, {
+		quota: (input) => run(async () => {
+			const [pool, disk] = await Promise.all([
+				readPool(), readTuiQuotaOverviewSnapshot(cachePath),
+			]);
+			const poolAccounts = (pool?.accounts ?? []).map((account) => ({ account, fingerprint: createUsageAccountFingerprint(account) }));
+			const members = new Set(poolAccounts.map(({ fingerprint }) => fingerprint));
+			if (disk) mergeCachedRows(usage, disk, members);
+			const visibleRow = (fingerprint: string) => {
+				const row = usage.entries.get(fingerprint)?.reading;
+				return row && (row.fetchedAt ?? -Infinity) > (invalidations.get(fingerprint) ?? -Infinity) ? row : undefined;
+			};
+			const refreshUsage = async () => {
+				if (!pool) return;
+				for (const [fingerprint, entry] of usage.entries) {
+					if (!members.has(fingerprint) && !entry.pending && Date.now() - entry.attemptedAt >= REFRESH_INTERVAL_MS) usage.entries.delete(fingerprint);
+				}
+				const indices = deduplicateUsageAccountIndices(pool);
+				for (let offset = 0; offset < indices.length; offset += 2) {
+					await Promise.all(indices.slice(offset, offset + 2).map((index) => refreshUsageRow(cachePath, usage, pool, index, !!input.automatic)));
+				}
+			};
+			await Promise.all([
+				input.refresh ? refreshUsage() : undefined,
+				input.refresh || input.subscriptions ? refreshSubscriptions(poolAccounts) : undefined,
+			]);
+			if (input.refresh || input.subscriptions) {
+				// An applicable-now count takes the place of the banked count in
+				// the overview. List credits to disambiguate it, and after a spend.
+				const accounts = poolAccounts.filter(({ fingerprint }) => typeof visibleRow(fingerprint)?.resetCreditsApplicable === "number" || creditCounts.has(fingerprint));
+				for (let offset = 0; offset < accounts.length; offset += 2) {
+					await Promise.all(accounts.slice(offset, offset + 2).map(({ account, fingerprint }) =>
+						refreshCreditCount(account, fingerprint, !!input.refresh && !input.automatic)));
+				}
+			}
+			const now = Date.now();
+			let stale = false;
+			const accounts = poolAccounts.map(({ account, fingerprint }, index) => {
+				const row = visibleRow(fingerprint);
+				const polledAt = row?.fetchedAt;
+				const failedAt = usage.entries.get(fingerprint)?.failedAt;
+				const updatedAt = polledAt ?? null;
+				let observed = false;
+				const window = (minutes: number) => {
+					const limit = row?.limits.find((item) => item.windowMinutes === minutes);
+					const resetAt = limit?.resetAtMs ?? null;
+					const expired = resetAt !== null && resetAt <= now;
+					if (limit) {
+						observed = true;
+						if (expired || polledAt === undefined || now - polledAt >= REFRESH_INTERVAL_MS ||
+							row?.readFailedAt !== undefined || (failedAt !== undefined && failedAt >= polledAt)) stale = true;
+					}
+					return { remainingPercent: expired ? null : limit?.leftPercent ?? null, resetAt };
+				};
+				const fiveHour = window(300);
+				const weekly = window(10080);
+				if (!observed) stale = true;
+				const dates = subscriptions.get(fingerprint)?.dates;
+				const planType = dates?.planType?.trim() || row?.planType?.trim() || null;
+				const knownCount = creditCounts.get(fingerprint)?.count ??
+					(invalidations.has(fingerprint) ? null : normalizeResetCreditCount(row?.resetCredits));
+				return { index: index + 1, active: index === pool?.activeIndex, enabled: account.enabled !== false,
+					accountTarget: accountTarget(index + 1, account),
+					isDelinquent: dates?.isDelinquent ?? null, subscriptionEndAt: dates?.activeUntilAt ?? null,
+					gracePeriodEndAt: dates?.gracePeriodEndAt ?? null,
+					planType, resetCredits: Number.isSafeInteger(knownCount) ? knownCount : null,
+					resetTarget: resetCredentials(account) ? resetTarget(index + 1, fingerprint) : null,
+					fiveHour, weekly, updatedAt };
+			});
+			return { accounts, stale };
+		}),
+		updateAccount: (input) => run(async (): Promise<{ outcome: "updated" | "stale" | "failed" }> => {
+			const { index, target, action } = input;
+			if ((action === "remove" && input.confirm !== true) || !Number.isSafeInteger(index) || index < 1 || !["remove", "enable", "disable"].includes(action)) {
+				return { outcome: "failed" };
+			}
+			try {
+				// Resolve runtime locations without the transaction's path pin, but
+				// retire their old managers before the next writer acquires the lease.
+				const adopt = AsyncLocalStorage.bind(adoptDesktopPoolChange);
+				const updated = await withAccountStorageTransaction(async (pool, persist) => {
+					const slot = index - 1;
+					const account = pool?.accounts[slot];
+					if (!pool || !account || target !== accountTarget(index, account)) return false;
+					if (action !== "remove" && (action === "disable") === (account.enabled === false)) return false;
+					const cleared = action === "enable" && account.cooldownReason === "auth-failure" ? [{ ...account }] : undefined;
+					if (action === "remove") pool.accounts.splice(slot, 1);
+					else if (action === "disable") account.enabled = false;
+					else {
+						delete account.enabled;
+						account.accountNote = stripAutoDisableNote(account.accountNote);
+						if (cleared) {
+							delete account.cooldownReason;
+							delete account.coolingDownUntil;
+						}
+					}
+					const firstEnabled = Math.max(0, pool.accounts.findIndex((row) => row.enabled !== false));
+					const remap = (selected: number) => {
+						const next = action === "remove" && selected > slot ? selected - 1 : selected;
+						return pool.accounts[next] && pool.accounts[next].enabled !== false ? next : firstEnabled;
+					};
+					pool.activeIndex = remap(pool.activeIndex);
+					if (pool.activeIndexByFamily) {
+						for (const family of MODEL_FAMILIES) {
+							const selected = pool.activeIndexByFamily[family];
+							if (selected !== undefined) pool.activeIndexByFamily[family] = remap(selected);
+						}
+					}
+					await persist(pool);
+					adopt(getStoragePath(), pool, cleared);
+					return true;
+				});
+				return { outcome: updated ? "updated" : "stale" };
+			} catch {
+				return { outcome: "failed" };
+			}
+		}),
+		redeemResetCredit: ({ index, target, confirm }) => run(async (): Promise<{ outcome: RedeemOutcome }> => {
+			if (confirm !== true || !Number.isSafeInteger(index) || index < 1) return { outcome: "unavailable" };
+			try {
+				const readTarget = async () => {
+					const account = (await readPool())?.accounts[index - 1];
+					if (!account) return undefined;
+					const fingerprint = createUsageAccountFingerprint(account);
+					if (target !== resetTarget(index, fingerprint)) return undefined;
+					const request = resetCredentials(account);
+					return request ? { fingerprint, request } : undefined;
+				};
+				const selected = await readTarget();
+				if (!selected) return { outcome: "unavailable" };
+				const { fingerprint, request } = selected;
+				const key = JSON.stringify([request.accountId, request.organizationId]);
+				if (redeemingAccounts.has(key)) return { outcome: "unavailable" };
+				redeemingAccounts.add(key);
+				try {
+					const summary = parseCodexResetCredits(await fetchCodexResetCredits(request));
+					// Membership and credentials can change while awaiting the list.
+					const current = await readTarget();
+					if (!current || current.request.accountId !== request.accountId || current.request.accessToken !== request.accessToken) {
+						return { outcome: "unavailable" };
+					}
+					const available = redeemableCredits(summary);
+					const count = Math.min(summary.availableCount, available.length);
+					creditCounts.set(fingerprint, { count, nextAttemptAt: Date.now() + REFRESH_INTERVAL_MS });
+					const uncertainId = uncertainCredits.get(fingerprint);
+					const credit = uncertainId ? available.find(({ id }) => id === uncertainId) : available[0];
+					if (!credit) {
+						uncertainCredits.delete(fingerprint);
+						return { outcome: "unavailable" };
+					}
+					try {
+						const result = await consumeCodexResetCredit({ ...current.request, creditId: credit.id,
+							redeemRequestId: createRedeemRequestId(credit.id) });
+						if (confirmedRedemption(result, credit.id)) {
+							uncertainCredits.delete(fingerprint);
+							await invalidateResetReading(index, fingerprint, count - 1);
+							return { outcome: "redeemed" };
+						}
+					} catch {
+						// The POST may have reached the backend. Never expose upstream text.
+					}
+					uncertainCredits.set(fingerprint, credit.id);
+					await invalidateResetReading(index, fingerprint, null);
+					return { outcome: "uncertain" };
+				} finally {
+					redeemingAccounts.delete(key);
+				}
+			} catch {
+				return { outcome: "failed" };
+			}
+		}),
+	});
+	try {
+		const registration = await register();
+		return () => { releaseUsage(); return registration.dispose(); };
+	} catch (error) {
+		releaseUsage();
+		throw error;
+	}
+}

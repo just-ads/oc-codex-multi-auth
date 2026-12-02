@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
-import { resetTrackers } from "../lib/rotation.js";
-import { MODEL_FAMILIES } from "../lib/prompts/codex.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { resetTrackers } from "../packages/core/lib/rotation.js";
+import { MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
 
 // Storage writes are irrelevant to these in-memory rotation/eligibility checks;
 // stub the persistence surface so no real accounts file is touched.
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	const saveAccounts = vi.fn().mockResolvedValue(undefined);
 	return {
 		...actual,

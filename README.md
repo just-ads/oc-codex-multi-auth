@@ -1,13 +1,15 @@
 # oc-codex-multi-auth
 
-[![npm version](https://img.shields.io/npm/v/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/oc-codex-multi-auth)
-[![npm downloads](https://img.shields.io/npm/dw/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/oc-codex-multi-auth)
+[![npm version](https://img.shields.io/npm/v/@ads/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth)
+[![npm downloads](https://img.shields.io/npm/dw/@ads/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth)
 [![CI](https://github.com/ndycode/oc-codex-multi-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/ndycode/oc-codex-multi-auth/actions/workflows/ci.yml)
-[![MIT license](https://img.shields.io/npm/l/oc-codex-multi-auth.svg)](LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <img width="1227" height="702" alt="oc-codex-multi-auth OpenAI accounts picker in OpenCode — add accounts, check quotas, and per-account health" src="https://github.com/user-attachments/assets/b796eb2f-282e-468a-ba6a-acadf09d731b" />
 
 `oc-codex-multi-auth` is an OpenCode plugin that runs Codex-style GPT models on your ChatGPT Plus/Pro subscription over OAuth. It keeps a named pool of ChatGPT accounts on your machine, rotates across them per request with health- and quota-aware selection, shows quota in the TUI prompt line, and ships a 26-tool `codex-*` command kit plus a standalone CLI. Account state stays local under `~/.opencode`.
+
+This repository is a fork of [ndycode/oc-codex-multi-auth](https://github.com/ndycode/oc-codex-multi-auth). See [Terms and license](#terms-and-license) for attribution and redistribution requirements.
 
 Use it when one ChatGPT account is not enough: you hit rate limits or quota windows, you split work across accounts and projects, or you run unattended agents that need JSON diagnostics and safe repair commands instead of one opaque auth file.
 
@@ -29,7 +31,7 @@ Using the official Codex CLI rather than OpenCode? The sibling project [`codex-m
 Requires Node.js `>=22.19` and [OpenCode](https://opencode.ai).
 
 ```bash
-npx -y oc-codex-multi-auth@latest
+npx -y @ads/oc-codex-multi-auth@latest
 ```
 
 
@@ -51,7 +53,7 @@ Both `opencode.json` and `opencode.jsonc` are supported, comments and trailing c
 To update later without touching either config file:
 
 ```bash
-npx -y oc-codex-multi-auth@latest update
+npx -y @ads/oc-codex-multi-auth@latest update
 ```
 
 Removal is manual — see [Uninstall / disable](docs/getting-started.md#uninstall--disable).
@@ -77,17 +79,28 @@ Headless or remote shell? Four OAuth methods are available (browser, open URL ma
 
 ## OpenCode V2
 
-OpenCode V2 loads the plugin through its `setup` hook; the account pool, OAuth login, and request pipeline are shared with the V1 adapter.
+Choose the packages you want in the `plugins` array in OpenCode's `opencode.json` or `opencode.jsonc`:
+
+| Package | What it enables |
+| --- | --- |
+| `@ads/oc-codex-multi-auth-core` | Codex OAuth login, account pool, model routing, and rotation |
+| `@ads/oc-codex-multi-auth` (Server) | Core plus `codex-*` Agent tools; retains the existing terminal integration |
+| `@ads/oc-codex-multi-auth-desktop` | Core plus the desktop quota card |
+
+Server and Desktop install and activate Core automatically. You can configure either or both without a separate Core entry. If Core is already configured, the plugins still share one Core runtime per OpenCode location. The legacy V1 entrypoint remains available through the Server package.
 
 The V2 plugin service does not open a browser. Interactive `opencode auth login` opens the authorization URL; in the TUI, press `o` or open the displayed URL yourself. If the client and service run on different machines, forward the service's callback port 1455 or choose **Device Code** or **Manual URL Paste** before starting login. See [remote login](docs/getting-started.md#remote-or-headless-login).
 
 ```bash
-npx -y oc-codex-multi-auth@latest --v2
-opencode service restart
+npx -y @ads/oc-codex-multi-auth@latest --v2
 opencode auth login   # OpenAI -> Codex OAuth (Add account — ChatGPT Plus/Pro)
 ```
 
 `--v2` writes only a `plugins` entry and no model catalog. It refuses to run when `opencode.jsonc` exists or when `opencode.json` still has V1 `plugin` registrations. If `opencode.jsonc` exists, edit its `plugins` list manually instead of rerunning. Otherwise move/remove the V1 registrations yourself, then rerun the installer. In V2, tool names normalize to `codex_list`, `codex_switch`, and so on; `/codex-accounts` and the **Codex accounts** palette command list the pool, and **Codex quota details** shows quota. See [Troubleshooting](docs/troubleshooting.md) for V2-specific issues.
+
+For OpenCode Desktop 2.4.3, add the Desktop package to your global `plugins` array. Open **Codex quota** on the right side of the session header to see remaining 5-hour and weekly quota, reset times, and other accounts. The card shows cached readings first and checks for updates while visible. Credentials stay on the server. See the [desktop package guide](packages/desktop/README.md).
+
+The repository is a private npm workspace with [`packages/core`](packages/core), [`packages/server`](packages/server), and [`packages/desktop`](packages/desktop). `npm run build` builds Core and Server; `npm run build:desktop` builds Core and Desktop. Run both build commands before `npm pack --workspaces` to produce the three tarballs. If you load Server directly from a checkout, point OpenCode at `packages/server`, not the repository root.
 
 ### Subscription image generation
 
@@ -138,7 +151,7 @@ oc-codex-multi-auth health      # local token/account health
 oc-codex-multi-auth dashboard   # dashboard guidance
 ```
 
-These accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Via npx: `npx -y oc-codex-multi-auth@latest status --json`.
+These accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Via npx: `npx -y @ads/oc-codex-multi-auth@latest status --json`.
 
 ## Rotation, in one paragraph
 
@@ -232,7 +245,7 @@ Most issues resolve by signing in again or running `codex-doctor fix=true` insid
 | [docs/architecture.md](docs/architecture.md) | How the pieces fit |
 | [docs/troubleshooting.md](docs/troubleshooting.md) / [docs/faq.md](docs/faq.md) | Recovery playbooks and common questions |
 | [docs/privacy.md](docs/privacy.md) | What is stored and where |
-| [config/README.md](config/README.md) | Modern vs. legacy catalog templates |
+| [Model catalog templates](packages/server/config/README.md) | Modern vs. legacy catalog templates |
 | [docs/development/](docs/development/ARCHITECTURE.md) | Maintainer docs |
 
 
@@ -240,4 +253,4 @@ Most issues resolve by signing in again or running `codex-doctor fix=true` insid
 
 `oc-codex-multi-auth` uses OAuth account credentials and is intended for personal development use with your own ChatGPT Plus/Pro subscription. It is an independent open-source project, not an official OpenAI product; for production or commercial workloads, use the OpenAI Platform API. "ChatGPT", "Codex", and "OpenAI" are trademarks of OpenAI.
 
-MIT license — see [LICENSE](LICENSE).
+The source code is licensed under the [MIT License](LICENSE). Original copyright (c) 2026 ndycode. Copies or substantial portions of the software must include the original copyright notice and the MIT permission notice. The software license does not change the terms that apply to use of OpenAI services.

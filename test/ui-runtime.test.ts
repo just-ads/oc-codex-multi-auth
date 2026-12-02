@@ -3,7 +3,7 @@ import {
 	getUiRuntimeOptions,
 	resetUiRuntimeOptions,
 	setUiRuntimeOptions,
-} from "../lib/ui/runtime.js";
+} from "../packages/core/lib/ui/runtime.js";
 
 describe("UI runtime options", () => {
 	beforeEach(() => {

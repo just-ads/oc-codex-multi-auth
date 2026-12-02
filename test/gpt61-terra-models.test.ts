@@ -1,20 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { getNormalizedModel, MODEL_MAP } from "../lib/request/helpers/model-map.js";
-import { getModelFamily, MODEL_FAMILIES } from "../lib/prompts/codex.js";
-import { normalizeModel, getReasoningConfig, transformRequestBody } from "../lib/request/request-transformer.js";
+import { getNormalizedModel, MODEL_MAP } from "../packages/core/lib/request/helpers/model-map.js";
+import { getModelFamily, MODEL_FAMILIES } from "../packages/core/lib/prompts/codex.js";
+import { normalizeModel, getReasoningConfig, transformRequestBody } from "../packages/core/lib/request/request-transformer.js";
 import {
 	DEFAULT_UNSUPPORTED_CODEX_FALLBACK_CHAIN,
 	createCodexHeaders,
 	transformRequestForCodex,
-} from "../lib/request/fetch-helpers.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
 import {
 	RESPONSES_LITE_HEADER,
 	RESPONSES_LITE_HEADER_VALUE,
 	shapeBodyForModel,
 	usesResponsesLite,
-} from "../lib/request/helpers/responses-lite.js";
-import { resolveClientIdentity } from "../lib/request/helpers/client-identity.js";
+} from "../packages/core/lib/request/helpers/responses-lite.js";
+import { resolveClientIdentity } from "../packages/core/lib/request/helpers/client-identity.js";
 
 const TERRA61 = "gpt-6.1-terra";
 const SOL61 = "gpt-6.1-sol";
@@ -135,8 +135,8 @@ describe("GPT-6.1 Terra Model Support", () => {
 		expect(wire.reasoning).toBeUndefined();
 	});
 	it("ships each effort in both templates", () => {
-		const modern = JSON.parse(readFileSync("config/opencode-modern.json", "utf8"));
-		const legacy = JSON.parse(readFileSync("config/opencode-legacy.json", "utf8"));
+		const modern = JSON.parse(readFileSync("packages/server/config/opencode-modern.json", "utf8"));
+		const legacy = JSON.parse(readFileSync("packages/server/config/opencode-legacy.json", "utf8"));
 		expect(Object.keys(modern.provider.openai.models[TERRA61].variants)).toEqual(
 			[...TERRA61_EFFORTS],
 		);

@@ -20,8 +20,8 @@ import {
 	saveAccounts,
 	setStoragePathDirect,
 	type AccountStorageV3,
-} from "../lib/storage.js";
-import { getBackupDirectory } from "../lib/storage/backup.js";
+} from "../packages/core/lib/storage.js";
+import { getBackupDirectory } from "../packages/core/lib/storage/backup.js";
 
 const ORIGINAL_MAX_COUNT = process.env.CODEX_AUTH_CREDENTIAL_SNAPSHOTS_MAX_COUNT;
 const ORIGINAL_KEYCHAIN = process.env.CODEX_KEYCHAIN;

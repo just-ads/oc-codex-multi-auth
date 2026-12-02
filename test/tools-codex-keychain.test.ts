@@ -21,9 +21,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	_findMigrationBackupsForTests,
 	createCodexKeychainTool,
-} from "../lib/tools/codex-keychain.js";
-import type { ToolContext } from "../lib/tools/index.js";
-import type { UiRuntimeOptions } from "../lib/ui/runtime.js";
+} from "../packages/server/tools/codex-keychain.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
+import type { UiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
 import {
 	_resetBackendForTests,
 	_setBackendForTests,
@@ -31,10 +31,10 @@ import {
 	GLOBAL_KEYCHAIN_ACCOUNT_KEY,
 	buildKeychainFlaggedKey,
 	type KeychainBackend,
-} from "../lib/storage/keychain.js";
-import { setStoragePathDirect } from "../lib/storage/state.js";
-import { FLAGGED_ACCOUNTS_FILE_NAME } from "../lib/constants.js";
-import type { AccountStorageV3 } from "../lib/storage.js";
+} from "../packages/core/lib/storage/keychain.js";
+import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
+import { FLAGGED_ACCOUNTS_FILE_NAME } from "../packages/core/lib/constants.js";
+import type { AccountStorageV3 } from "../packages/core/lib/storage.js";
 
 // -----------------------------------------------------------------------------
 // Shared fixtures

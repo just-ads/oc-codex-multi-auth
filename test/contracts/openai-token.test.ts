@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import {
 	OAuthTokenResponseSchema,
 	safeParseOAuthTokenResponse,
-} from "../../lib/schemas.js";
+} from "../../packages/core/lib/schemas.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(

@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { shouldUseColor } from "../lib/ui/theme.js";
+import { shouldUseColor } from "../packages/core/lib/ui/theme.js";
 import {
 	resetUiRuntimeOptions,
 	setUiRuntimeOptions,
-} from "../lib/ui/runtime.js";
-import { paintUiText } from "../lib/ui/format.js";
+} from "../packages/core/lib/ui/runtime.js";
+import { paintUiText } from "../packages/core/lib/ui/format.js";
 
 describe("shouldUseColor", () => {
 	it("NO_COLOR=anything disables", () => {

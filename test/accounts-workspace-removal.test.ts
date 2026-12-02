@@ -15,7 +15,7 @@
  * siblings — that is the correct behavior when the refresh token itself is dead.
  */
 import { describe, it, expect } from "vitest";
-import { AccountManager } from "../lib/accounts.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 
 function buildSharedRefreshManager(): AccountManager {
 	const now = Date.now();

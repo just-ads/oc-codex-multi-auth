@@ -23,5 +23,5 @@ export async function cleanDist(options = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
-	await cleanDist();
+	await cleanDist({ repoRoot: process.cwd() });
 }

@@ -26,19 +26,19 @@ const fsMock = vi.hoisted(() => ({
 
 vi.mock("fs/promises", () => fsPromisesMock);
 vi.mock("node:fs", () => fsMock);
-vi.mock("../lib/recovery/constants.js", () => ({
+vi.mock("../packages/core/lib/recovery/constants.js", () => ({
   MESSAGE_STORAGE,
   PART_STORAGE,
   THINKING_TYPES: new Set(["thinking", "redacted_thinking", "reasoning"]),
   META_TYPES: new Set(["step-start", "step-finish"]),
 }));
 
-let storage: typeof import("../lib/recovery/storage.js");
+let storage: typeof import("../packages/core/lib/recovery/storage.js");
 
 beforeEach(async () => {
   vi.resetAllMocks();
   vi.resetModules();
-  storage = await import("../lib/recovery/storage.js");
+  storage = await import("../packages/core/lib/recovery/storage.js");
 });
 
 describe("RecoveryStorage", () => {

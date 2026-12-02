@@ -11,7 +11,7 @@ import {
 	summarizeBeginnerAccounts,
 	type BeginnerAccountSnapshot,
 	type BeginnerRuntimeSnapshot,
-} from "../lib/ui/beginner.js";
+} from "../packages/core/lib/ui/beginner.js";
 
 const now = Date.now();
 

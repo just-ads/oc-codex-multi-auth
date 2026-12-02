@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import { extractPlanType, formatPlanType } from "../lib/auth/plan-tier.js";
-import { JWT_CLAIM_PATH } from "../lib/constants.js";
+import { extractPlanType, formatPlanType } from "../packages/core/lib/auth/plan-tier.js";
+import { JWT_CLAIM_PATH } from "../packages/core/lib/constants.js";
 
 /**
  * Builds an unsigned JWT whose payload decodes to `payload`. The signature is

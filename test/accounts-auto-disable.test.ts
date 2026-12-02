@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { AccountManager } from "../lib/accounts.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import {
 	appendAutoDisableNote,
 	AUTH_FAILURE_DISABLE_NOTE_MARKER,
@@ -17,14 +17,14 @@ import {
 	hasAutoDisableNote,
 	stripAutoDisableNote,
 	WORKSPACE_DEACTIVATED_NOTE_MARKER,
-} from "../lib/accounts/state.js";
+} from "../packages/core/lib/accounts/state.js";
 import {
 	withAccountStorageTransaction,
 	type AccountStorageV3,
-} from "../lib/storage.js";
+} from "../packages/core/lib/storage.js";
 
-vi.mock("../lib/storage.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/storage.js")>();
+vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/storage.js")>();
 	return {
 		...actual,
 		loadAccounts: vi.fn(async () => null),

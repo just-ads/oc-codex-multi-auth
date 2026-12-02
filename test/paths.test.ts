@@ -39,7 +39,7 @@ import {
 	isProjectDirectory,
 	findProjectRoot,
 	resolvePath,
-} from "../lib/storage/paths.js";
+} from "../packages/core/lib/storage/paths.js";
 
 const mockedExistsSync = vi.mocked(existsSync);
 

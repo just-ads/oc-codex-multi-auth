@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { showAuthMenu, showAccountDetails, type AccountInfo } from "../lib/ui/auth-menu.js";
-import { setUiRuntimeOptions, resetUiRuntimeOptions } from "../lib/ui/runtime.js";
-import { select } from "../lib/ui/select.js";
-import { confirm } from "../lib/ui/confirm.js";
+import { showAuthMenu, showAccountDetails, type AccountInfo } from "../packages/core/lib/ui/auth-menu.js";
+import { setUiRuntimeOptions, resetUiRuntimeOptions } from "../packages/core/lib/ui/runtime.js";
+import { select } from "../packages/core/lib/ui/select.js";
+import { confirm } from "../packages/core/lib/ui/confirm.js";
 
-vi.mock("../lib/ui/select.js", () => ({
+vi.mock("../packages/core/lib/ui/select.js", () => ({
 	select: vi.fn(),
 }));
 
-vi.mock("../lib/ui/confirm.js", () => ({
+vi.mock("../packages/core/lib/ui/confirm.js", () => ({
 	confirm: vi.fn(),
 }));
 

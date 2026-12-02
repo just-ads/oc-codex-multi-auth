@@ -29,12 +29,12 @@ import {
 	getAccountToastsEnabled,
 	getQuotaNotifications,
 	getParallelProbingMaxConcurrency,
-} from '../lib/config.js';
-import type { PluginConfig } from '../lib/types.js';
+} from '../packages/core/lib/config.js';
+import type { PluginConfig } from '../packages/core/lib/types.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import * as logger from '../lib/logger.js';
+import * as logger from '../packages/core/lib/logger.js';
 
 // Mock the fs module
 vi.mock('node:fs', async () => {
@@ -53,8 +53,8 @@ vi.mock('node:fs', async () => {
 });
 
 // Mock the logger module to track warnings
-vi.mock('../lib/logger.js', async () => {
-	const actual = await vi.importActual<typeof import('../lib/logger.js')>('../lib/logger.js');
+vi.mock('../packages/core/lib/logger.js', async () => {
+	const actual = await vi.importActual<typeof import('../packages/core/lib/logger.js')>('../packages/core/lib/logger.js');
 	return {
 		...actual,
 		logWarn: vi.fn(),

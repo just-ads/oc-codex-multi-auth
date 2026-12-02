@@ -139,11 +139,11 @@ update_config() {
 
     case "${config_type}" in
         "legacy")
-            cat "${REPO_DIR}/config/opencode-legacy.json" > "${OPENCODE_JSON}"
+            cat "${REPO_DIR}/packages/server/config/opencode-legacy.json" > "${OPENCODE_JSON}"
             echo "✓ Updated opencode.json with legacy config (GPT 5.x)"
             ;;
         "minimal")
-            cat "${REPO_DIR}/config/minimal-opencode.json" > "${OPENCODE_JSON}"
+            cat "${REPO_DIR}/packages/server/config/minimal-opencode.json" > "${OPENCODE_JSON}"
             echo "✓ Updated opencode.json with minimal config"
             ;;
     esac
@@ -244,8 +244,8 @@ echo -e "Results saved to: ${RESULTS_FILE} (will be removed)"
 echo ""
 
 # Restore original config
-if [ -f "${REPO_DIR}/config/opencode-legacy.json" ]; then
-    cat "${REPO_DIR}/config/opencode-legacy.json" > "${OPENCODE_JSON}"
+if [ -f "${REPO_DIR}/packages/server/config/opencode-legacy.json" ]; then
+    cat "${REPO_DIR}/packages/server/config/opencode-legacy.json" > "${OPENCODE_JSON}"
     echo "✓ Restored original legacy config to opencode.json"
 fi
 

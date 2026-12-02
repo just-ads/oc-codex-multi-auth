@@ -2,15 +2,15 @@ import { describe, it, expect } from "vitest";
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { LOG_DIR } from "../lib/logger.js";
-import { ACCOUNTS_FILE_NAME } from "../lib/constants.js";
-import { loadAccounts, saveAccounts } from "../lib/storage/load-save.js";
-import { getConfigDir } from "../lib/storage/paths.js";
+import { LOG_DIR } from "../packages/core/lib/logger.js";
+import { ACCOUNTS_FILE_NAME } from "../packages/core/lib/constants.js";
+import { loadAccounts, saveAccounts } from "../packages/core/lib/storage/load-save.js";
+import { getConfigDir } from "../packages/core/lib/storage/paths.js";
 import {
 	getStoragePath,
 	setStoragePath,
 	setStoragePathDirect,
-} from "../lib/storage/state.js";
+} from "../packages/core/lib/storage/state.js";
 import { MINTED_HOME_PREFIX, teardown } from "./global-setup.js";
 
 function realUserHome(): string {

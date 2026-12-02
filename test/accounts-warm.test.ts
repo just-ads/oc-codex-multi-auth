@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { warmAccounts, type WarmOutcome } from "../lib/accounts/warm.js";
+import { warmAccounts, type WarmOutcome } from "../packages/core/lib/accounts/warm.js";
 
 interface FakeAccount {
   email: string;

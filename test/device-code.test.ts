@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../lib/auth/auth.js", () => ({
+vi.mock("../packages/core/lib/auth/auth.js", () => ({
 	AUTHORIZE_URL: "https://auth.openai.com/oauth/authorize",
 	CLIENT_ID: "test-client-id",
 	exchangeAuthorizationCode: vi.fn(async () => ({
@@ -11,8 +11,8 @@ vi.mock("../lib/auth/auth.js", () => ({
 	})),
 }));
 
-vi.mock("../lib/logger.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../lib/logger.js")>();
+vi.mock("../packages/core/lib/logger.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/core/lib/logger.js")>();
 	return {
 		...actual,
 		logError: vi.fn(),
@@ -23,9 +23,9 @@ import {
 	buildDeviceCodeInstructions,
 	completeDeviceCodeSession,
 	createDeviceCodeSession,
-} from "../lib/auth/device-code.js";
-import { exchangeAuthorizationCode } from "../lib/auth/auth.js";
-import { logError } from "../lib/logger.js";
+} from "../packages/core/lib/auth/device-code.js";
+import { exchangeAuthorizationCode } from "../packages/core/lib/auth/auth.js";
+import { logError } from "../packages/core/lib/logger.js";
 
 describe("device-code auth", () => {
 	beforeEach(() => {

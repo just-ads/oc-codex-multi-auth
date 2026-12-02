@@ -11,16 +11,16 @@ vi.mock("node:fs", () => ({
 	},
 }));
 
-vi.mock("../lib/storage/atomic-write.js", () => ({
+vi.mock("../packages/core/lib/storage/atomic-write.js", () => ({
 	writeFileAtomic: vi.fn(async () => undefined),
 }));
 
 const originalFetch = global.fetch;
 let mockFetch: ReturnType<typeof vi.fn>;
 
-import { getModelFamily, getCodexInstructions, ensureInstructionIdentity, MODEL_FAMILIES, TOOL_REMAP_MESSAGE, __clearCacheForTesting } from "../lib/prompts/codex.js";
-import { BUNDLED_CODEX_INSTRUCTIONS } from "../lib/prompts/codex-instructions.js";
-import { writeFileAtomic } from "../lib/storage/atomic-write.js";
+import { getModelFamily, getCodexInstructions, ensureInstructionIdentity, MODEL_FAMILIES, TOOL_REMAP_MESSAGE, __clearCacheForTesting } from "../packages/core/lib/prompts/codex.js";
+import { BUNDLED_CODEX_INSTRUCTIONS } from "../packages/core/lib/prompts/codex-instructions.js";
+import { writeFileAtomic } from "../packages/core/lib/storage/atomic-write.js";
 
 const mockedReadFile = vi.mocked(fs.readFile);
 const mockedWriteFileAtomic = vi.mocked(writeFileAtomic);
@@ -1526,7 +1526,7 @@ describe("Codex Prompts Module", () => {
 
 		describe("prewarmCodexInstructions", () => {
 			it("warms the requested models without blocking", async () => {
-				const { prewarmCodexInstructions } = await import("../lib/prompts/codex.js");
+				const { prewarmCodexInstructions } = await import("../packages/core/lib/prompts/codex.js");
 				mockedReadFile.mockRejectedValue(new Error("ENOENT"));
 				mockedMkdir.mockResolvedValue(undefined);
 				mockedWriteFileAtomic.mockResolvedValue(undefined);
@@ -1538,7 +1538,7 @@ describe("Codex Prompts Module", () => {
 			});
 
 			it("swallows per-model prewarm failures", async () => {
-				const { prewarmCodexInstructions } = await import("../lib/prompts/codex.js");
+				const { prewarmCodexInstructions } = await import("../packages/core/lib/prompts/codex.js");
 				mockedReadFile.mockRejectedValue(new Error("ENOENT"));
 				mockFetch.mockRejectedValue(new Error("offline"));
 

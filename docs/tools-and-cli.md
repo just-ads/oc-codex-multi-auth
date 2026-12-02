@@ -8,7 +8,7 @@ Tools run inside OpenCode (agent/tool surface). The standalone bin is an install
 
 ## OpenCode tools (26)
 
-Registered from per-file factories under `lib/tools/` via `createToolRegistry` in `lib/tools/index.ts`. Account numbers you **pass in** (`index`, `account`, `accounts[]`) are **1-based**; `switch`, `label`, `tag`, `note`, `enable`, and `remove` open an interactive picker when `index` is omitted and the terminal supports menus. Numbers a command **prints back** differ by surface: `Account N` labels, picker entries, and tool `format="json"` `index`/`activeIndex` fields are all 1-based (tool JSON also carries the storage position separately as `zeroBasedIndex`), while the standalone CLI's `[N]` labels and `--json` `index` fields are the account's raw **0-based** storage position (see [Account numbering](#account-numbering)).
+Registered from per-file factories under `packages/server/tools/` via `createToolRegistry` in `packages/server/tools/index.ts`. Account numbers you **pass in** (`index`, `account`, `accounts[]`) are **1-based**; `switch`, `label`, `tag`, `note`, `enable`, and `remove` open an interactive picker when `index` is omitted and the terminal supports menus. Numbers a command **prints back** differ by surface: `Account N` labels, picker entries, and tool `format="json"` `index`/`activeIndex` fields are all 1-based (tool JSON also carries the storage position separately as `zeroBasedIndex`), while the standalone CLI's `[N]` labels and `--json` `index` fields are the account's raw **0-based** storage position (see [Account numbering](#account-numbering)).
 
 | Tool | Purpose |
 | --- | --- |
@@ -41,7 +41,7 @@ Registered from per-file factories under `lib/tools/` via `createToolRegistry` i
 
 ### Tool arguments
 
-`format` is a real enum — only `text` (default) and `json` validate (`lib/tools/args.ts`, `TOOL_OUTPUT_FORMAT_VALUES`). `includeSensitive` opts raw labels/emails/account IDs into JSON output; `codex-pool` exposes stable account IDs instead. Mutation safeguards vary by operation: `codex-import` applies changes unless `dryRun: true`, and `codex-pool` remove/clear take effect immediately — read the per-tool args before automating against a live pool.
+`format` is a real enum — only `text` (default) and `json` validate (`packages/server/tools/args.ts`, `TOOL_OUTPUT_FORMAT_VALUES`). `includeSensitive` opts raw labels/emails/account IDs into JSON output; `codex-pool` exposes stable account IDs instead. Mutation safeguards vary by operation: `codex-import` applies changes unless `dryRun: true`, and `codex-pool` remove/clear take effect immediately — read the per-tool args before automating against a live pool.
 
 | Tool | Args |
 | --- | --- |
@@ -105,7 +105,7 @@ Two conventions coexist, and they are different on purpose:
 - **`codex-accounts`** returns one redacted row per account, numbered from 1, in both text and JSON. It reports subscription start and end dates, grace period, renewal and payment status, and plan and billing details when available. It reads using existing access tokens without refreshing them.
 - **`codex-pool`** accepts 1-based numbers but persists **stable account IDs** in `~/.opencode/openai-codex-auth-config.json`. The fetch path re-reads plugin config each request, so mutations apply on the next request.
 - **`codex-reset`**: `action="consume"` is irreversible and needs `confirm=true`; `dryRun=true` previews.
-- **`codex-doctor fix=true`**: refreshes enabled accounts and clears stale cooldown/rate-limit/quota markers **only after a successful refresh** — shared logic with CLI `doctor --fix` (`lib/tools/doctor-repair.ts`).
+- **`codex-doctor fix=true`**: refreshes enabled accounts and clears stale cooldown/rate-limit/quota markers **only after a successful refresh** — shared logic with CLI `doctor --fix` (`packages/server/tools/doctor-repair.ts`).
 - **`codex-keychain rollback`**: restores the newest `.migrated-to-keychain.<ts>` backup next to the accounts file, deletes the keychain entry, and restores the flagged-accounts store's own `.migrated-to-keychain.<ts>` backup the same way so quarantined credentials are not left keychain-only. When a live JSON file exists, `confirm=true` is required and the current file is archived as `.pre-rollback.<ts>` first.
 - **Tool `codex-health` vs CLI `health`.** The tool makes real network calls (refresh-token validation). The CLI scans local storage only.
 - **`maskEmail`** in plugin config renders emails as `us***@example.com` in shared screens; labels are preferred over emails.
@@ -114,7 +114,7 @@ Two conventions coexist, and they are different on purpose:
 
 ## Standalone CLI
 
-Bin: `oc-codex-multi-auth` (or `npx -y oc-codex-multi-auth@latest …`).
+Bin: `oc-codex-multi-auth` (or `npx -y @ads/oc-codex-multi-auth@latest …`).
 
 | Command | Role |
 | --- | --- |

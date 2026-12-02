@@ -3,15 +3,15 @@ import {
 	buildRoutingHint,
 	normalizeServiceTier,
 	resolveServiceTierForModel,
-} from "../lib/request/helpers/codex-catalog.js";
+} from "../packages/core/lib/request/helpers/codex-catalog.js";
 import {
 	createCodexHeaders,
 	getRequestedServiceTier,
 	transformRequestForCodex,
-} from "../lib/request/fetch-helpers.js";
-import { getReasoningConfig } from "../lib/request/request-transformer.js";
-import { TurnStateStore, isTurnContinuation } from "../lib/request/turn-state.js";
-import type { InputItem, RequestBody } from "../lib/types.js";
+} from "../packages/core/lib/request/fetch-helpers.js";
+import { getReasoningConfig } from "../packages/core/lib/request/request-transformer.js";
+import { TurnStateStore, isTurnContinuation } from "../packages/core/lib/request/turn-state.js";
+import type { InputItem, RequestBody } from "../packages/core/lib/types.js";
 
 const URL = "https://chatgpt.com/backend-api/codex/responses";
 const NO_CONFIG = { global: {}, models: {} };

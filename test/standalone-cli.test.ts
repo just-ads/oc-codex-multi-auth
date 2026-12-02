@@ -4,15 +4,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("../scripts/install-oc-codex-multi-auth-core.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../scripts/install-oc-codex-multi-auth-core.js")>();
+vi.mock("../packages/server/scripts/install-oc-codex-multi-auth-core.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js")>();
 	return { ...actual, runInstaller: async (...args: Parameters<typeof actual.runInstaller>) => {
 		const [argv, options] = args;
 		return actual.runInstaller(argv, {
 			loadWarmRuntime: async () => {
 				const [storageMod, usageMod, warmReqMod, warmMod, recoveryMod] = await Promise.all([
-					import("../lib/storage.js"), import("../lib/codex-usage.js"), import("../lib/accounts/warm-request.js"),
-					import("../lib/accounts/warm.js"), import("../lib/accounts/warm-recovery.js"),
+					import("../packages/core/lib/storage.js"), import("../packages/core/lib/codex-usage.js"), import("../packages/core/lib/accounts/warm-request.js"),
+					import("../packages/core/lib/accounts/warm.js"), import("../packages/core/lib/accounts/warm-recovery.js"),
 				]);
 				return { storageMod, usageMod, warmReqMod, warmMod, recoveryMod };
 			},
@@ -21,9 +21,9 @@ vi.mock("../scripts/install-oc-codex-multi-auth-core.js", async (importOriginal)
 					storageMod, usageMod, loggerMod, configMod, planMod, planTierMod,
 					quotaCacheMod, quotaOverviewMod, themeMod,
 				] = await Promise.all([
-					import("../lib/storage.js"), import("../lib/codex-usage.js"), import("../lib/logger.js"),
-					import("../lib/config.js"), import("../lib/plan-allotment.js"), import("../lib/auth/plan-tier.js"),
-					import("../lib/tui-quota-cache.js"), import("../lib/tui-quota-overview.js"), import("../lib/ui/theme.js"),
+					import("../packages/core/lib/storage.js"), import("../packages/core/lib/codex-usage.js"), import("../packages/core/lib/logger.js"),
+					import("../packages/core/lib/config.js"), import("../packages/core/lib/plan-allotment.js"), import("../packages/core/lib/auth/plan-tier.js"),
+					import("../packages/core/lib/tui-quota-cache.js"), import("../packages/core/lib/tui-quota-overview.js"), import("../packages/core/lib/ui/theme.js"),
 				]);
 				return {
 					storageMod, usageMod, loggerMod, configMod, planMod, planTierMod,
@@ -38,9 +38,9 @@ vi.mock("../scripts/install-oc-codex-multi-auth-core.js", async (importOriginal)
 // Exercise the shipped import boundary with source implementations, not stale dist.
 async function loadSourceDoctorRuntime() {
 	return Promise.all([
-		import("../lib/storage.js"),
-		import("../lib/tools/doctor-repair.js"),
-		import("../lib/shutdown.js"),
+		import("../packages/core/lib/storage.js"),
+		import("../packages/server/tools/doctor-repair.js"),
+		import("../packages/core/lib/shutdown.js"),
 	]);
 }
 
@@ -130,7 +130,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			"utf-8",
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -157,7 +157,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -184,7 +184,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["status", "--json", "--include-sensitive"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -222,7 +222,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -263,7 +263,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			})),
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list", "--include-sensitive"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -323,7 +323,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			})),
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list", "--include-sensitive"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -380,7 +380,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			})),
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list", "--include-sensitive"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -434,7 +434,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -476,7 +476,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["list"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -511,7 +511,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -526,7 +526,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 	it("rejects unknown positional commands instead of installing", async () => {
 		vi.resetModules();
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["wat"])).rejects.toThrow("Unknown command: wat");
 		expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("Commands:"));
@@ -574,7 +574,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			access_token: "rotated-access-secret", refresh_token: "rotated-refresh-secret", expires_in: 3600,
 		}), { status: 200 }));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		// When explicitly repairing this pool, even an unexpired token is verified.
 		const result = await runInstaller(["doctor", "--fix", "--json", "--config-path", poolPath], {
@@ -604,7 +604,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const keychainRouting: (string | undefined)[] = [];
 		const accounts = [freshAccount({ accountLabel: "Keychain account", rateLimitResetTimes: { codex: 123 } })];
 		let snapshot = { accounts };
@@ -650,8 +650,8 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected OAuth request"));
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
-		const repairMod = await import("../lib/tools/doctor-repair.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const repairMod = await import("../packages/server/tools/doctor-repair.js");
 		const repairDoctorAccounts = vi.fn(repairMod.repairDoctorAccounts);
 		const loadAccounts = vi.fn().mockResolvedValue(null);
 
@@ -686,7 +686,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		const poolPath = join(tempHome, "malformed-pool.json");
 		await writeFile(poolPath, "{", "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const repairDoctorAccounts = vi.fn().mockResolvedValue({ appliedFixes: [], fixErrors: [] });
 		const loadDoctorRuntime = vi.fn(async () => [
 			{ setStoragePathDirect: vi.fn(), loadAccounts: async () => null },
@@ -719,7 +719,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await mkdir(join(tempHome, ".opencode"), { recursive: true });
 		await writeFile(accountsPath, "{", "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const repairDoctorAccounts = vi.fn().mockResolvedValue({ appliedFixes: [], fixErrors: [] });
 
 		// When default-path repair discovers nothing because the file is unparseable.
@@ -755,7 +755,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			: "{\"version\": 3, \"accounts\": \"oops\"}";
 		await writeFile(accountsPath, contents, "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		// When any pre-reading command reads the file.
 		const result = await runInstaller(["status", "--json"], {
@@ -780,7 +780,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await mkdir(join(tempHome, ".opencode"), { recursive: true });
 		await writeFile(accountsPath, JSON.stringify({ version: 4, activeIndex: 0, accounts: [] }), "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -804,7 +804,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await mkdir(join(tempHome, ".opencode"), { recursive: true });
 		await writeFile(accountsPath, JSON.stringify({ version: 4, activeIndex: 0, accounts: [] }), "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["doctor", "--fix", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -836,7 +836,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeFile(accountsPath, "{", "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network call"));
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller([command, "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -858,7 +858,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const failure = new Error("upstream-private-token-text");
 		const loadAccounts = vi.fn().mockResolvedValue({ accounts: [freshAccount()] });
 		if (stage === "discovery") loadAccounts.mockRejectedValue(failure);
@@ -899,7 +899,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			.mockRejectedValueOnce(new Error("failed-refresh-secret at-warm access_token=upstream-access-secret"));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		// When repair encounters a refresh failure, it continues but exits nonzero.
 		const result = await runInstaller(["doctor", "--fix", "--json", "--config-path", poolPath], {
@@ -931,7 +931,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		const before = await readFile(poolPath, "utf-8");
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		// When only diagnostics are requested.
 		await runInstaller(["doctor", "--json", "--config-path", poolPath]);
@@ -948,7 +948,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		await writeAccounts(tempHome, []);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["warm", "--json"], {
@@ -971,15 +971,15 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			secondary_window: { used_percent: 20, limit_window_seconds: 604_800 },
 		} })));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const storageMod = await import("../lib/storage.js");
-		const usageMod = await import("../lib/codex-usage.js");
-		const warmReqMod = await import("../lib/accounts/warm-request.js");
-		const warmMod = await import("../lib/accounts/warm.js");
-		const recoveryMod = await import("../lib/accounts/warm-recovery.js");
-		const loggerMod = await import("../lib/logger.js");
-		const configMod = await import("../lib/config.js");
-		const planMod = await import("../lib/plan-allotment.js");
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const storageMod = await import("../packages/core/lib/storage.js");
+		const usageMod = await import("../packages/core/lib/codex-usage.js");
+		const warmReqMod = await import("../packages/core/lib/accounts/warm-request.js");
+		const warmMod = await import("../packages/core/lib/accounts/warm.js");
+		const recoveryMod = await import("../packages/core/lib/accounts/warm-recovery.js");
+		const loggerMod = await import("../packages/core/lib/logger.js");
+		const configMod = await import("../packages/core/lib/config.js");
+		const planMod = await import("../packages/core/lib/plan-allotment.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const result = await runInstaller([command, "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			loadWarmRuntime: async () => ({ storageMod, usageMod, warmReqMod, warmMod, recoveryMod }),
@@ -1008,7 +1008,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 				text: async () => "",
 			} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["warm", "--json"], {
@@ -1037,7 +1037,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify({ error: { code: "usage_limit_reached" } }),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["warm", "--json"], {
@@ -1058,7 +1058,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, [freshAccount({ enabled: false })]);
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["warm", "--json"], {
@@ -1078,7 +1078,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		await writeAccounts(tempHome, [freshAccount({ enabled: false })]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["warm", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1112,7 +1112,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		await writeAccounts(tempHome, []);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["limits", "--json"], {
@@ -1144,7 +1144,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["limits", "--json"], {
@@ -1187,7 +1187,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(spentUsagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["limits", "--json"], {
@@ -1224,7 +1224,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1287,7 +1287,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, [freshAccount()]);
 		mockUsageSequence([weeklyPayload("self_serve_business_prolite", 65, 5 * 86_400 + 3 * 3_600 + 600)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1309,7 +1309,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		fetchedAt: number,
 		accounts: Array<Record<string, unknown>>,
 	) => {
-		const { createUsageAccountFingerprint } = await import("../lib/codex-usage.js");
+		const { createUsageAccountFingerprint } = await import("../packages/core/lib/codex-usage.js");
 		await mkdir(stateDirOf(home), { recursive: true });
 		await writeFile(
 			join(stateDirOf(home), "oc-codex-multi-auth-tui-quota-overview.json"),
@@ -1349,7 +1349,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = mockUsageSequence([weeklyPayload("plus", 1, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1376,7 +1376,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		mockUsageSequence([weeklyPayload("plus", 20, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1408,7 +1408,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		mockUsageSequence([]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1466,7 +1466,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ accounts: [] })));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const env = { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" };
 
 		const result = await runInstaller(["limits", "--json"], { env });
@@ -1498,7 +1498,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ accounts: [] })));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1522,7 +1522,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1545,7 +1545,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		);
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status: 401 }));
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1569,7 +1569,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = mockUsageSequence([], [{ id: "acct_a", structure: "workspace", name: "dh" }]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1596,7 +1596,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = mockUsageSequence([weeklyPayload("plus", 70, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--refresh", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1621,7 +1621,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, threeAccounts().slice(0, 2));
 		const fetchSpy = mockUsageSequence([weeklyPayload("plus", 20, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const env = { ...process.env, HOME: tempHome, USERPROFILE: tempHome };
 
 		await runInstaller(["limits", "--json"], { env });
@@ -1654,7 +1654,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 				: new Response("upstream boom", { status: 500 });
 		});
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1677,7 +1677,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		const fetchSpy = mockUsageSequence([weeklyPayload("plus", 20, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1710,7 +1710,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			return new Response(JSON.stringify(weeklyPayload("plus", 20, 86_400)));
 		});
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--refresh", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1732,7 +1732,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		);
 		mockUsageSequence([weeklyPayload("plus", 20, 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--config-path", alternate, "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1755,7 +1755,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		]);
 		mockUsageSequence([weeklyPayload("plus", 20, 86_400)]);
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--refresh", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1779,7 +1779,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			[{ id: "acct_a", structure: "workspace", name: "dh" }],
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const env = { ...process.env, HOME: tempHome, USERPROFILE: tempHome };
 
 		await runInstaller(["limits", "--json"], { env });
@@ -1801,7 +1801,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			[{ id: "acct_a", structure: "workspace", name: "dh" }],
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1836,7 +1836,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		};
 		mockUsageSequence([bothSpent, weeklyPayload("plus", 100, 2 * 86_400)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json", "--sort", "reset"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1854,7 +1854,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, [freshAccount()]);
 		mockUsageSequence([{ ...weeklyPayload("plus", 10, 86_400), plan_type: 42 }]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1885,7 +1885,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			],
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1913,7 +1913,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, [freshAccount()]);
 		mockUsageSequence([weeklyPayload("pro", 0, 604_800)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1933,7 +1933,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		await writeAccounts(tempHome, [freshAccount()]);
 		mockUsageSequence([weeklyPayload("pro", 0, 604_000)]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1955,7 +1955,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			weeklyPayload("plus", 50, 2 * 86_400),
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, NO_COLOR: "1" },
@@ -1983,7 +1983,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			weeklyPayload("plus", 50, 2 * 86_400),
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json", ...flags], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2005,7 +2005,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			weeklyPayload("plus", 40, 1 * 86_400),
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json", "--sort", "reset", "--desc"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2017,7 +2017,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 
 	it("limits: rejects an unknown --sort value", async () => {
 		vi.resetModules();
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		await expect(runInstaller(["limits", "--sort", "vibes"])).rejects.toThrow(/Unknown --sort value/);
 	});
 
@@ -2039,7 +2039,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			weeklyPayload("plus", 99, 86_400),
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 		const env: NodeJS.ProcessEnv = { ...process.env, HOME: tempHome, USERPROFILE: tempHome, FORCE_COLOR: "1" };
 		delete env.NO_COLOR;
 
@@ -2065,7 +2065,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2110,7 +2110,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			} as unknown as Response;
 		});
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2135,7 +2135,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2176,7 +2176,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(freePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2203,7 +2203,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2235,7 +2235,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--tag", "work", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2267,7 +2267,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => JSON.stringify(usagePayload),
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--tag", "work", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2297,7 +2297,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 				'{"error":"invalid_grant","refresh_token":"rt-super-secret-value"}',
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["limits", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2319,7 +2319,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 			text: async () => "upstream boom",
 		} as unknown as Response);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["limits", "--json"], {
@@ -2341,7 +2341,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { __test } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const decoyHome = join(tempHome, "decoy-home");
 		const resolved = __test.resolveStandaloneStorage(
@@ -2364,7 +2364,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		vi.resetModules();
 		vi.stubEnv("HOME", "relative-home");
 		vi.stubEnv("USERPROFILE", "relative-home");
-		const { __test } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		expect(() =>
 			__test.resolveStandaloneStorage(
@@ -2403,7 +2403,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		const loadFlaggedRuntime = vi.fn(async () => [
 			{ setStoragePathDirect, loadFlaggedAccounts },
 		]);
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["doctor", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2445,7 +2445,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		const loadFlaggedRuntime = vi.fn(async () => {
 			throw new Error("no built dist alongside the script");
 		});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["doctor", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2473,7 +2473,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		const loadFlaggedRuntime = vi.fn(async () => {
 			throw new Error("keychain binding exploded on load");
 		});
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["doctor", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -2518,7 +2518,7 @@ describe("standalone oc-codex-multi-auth CLI commands", () => {
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const loadFlaggedRuntime = vi.fn();
-		const { runInstaller } = await import("../scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
 
 		await runInstaller(["doctor", "--json", "--config-path", poolPath], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },

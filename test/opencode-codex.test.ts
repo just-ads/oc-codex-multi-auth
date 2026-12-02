@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
-import { writeFileAtomic } from "../lib/storage/atomic-write.js";
+import { writeFileAtomic } from "../packages/core/lib/storage/atomic-write.js";
 
 vi.mock("node:fs/promises", () => ({
   mkdir: vi.fn().mockResolvedValue(undefined),
@@ -9,7 +9,7 @@ vi.mock("node:fs/promises", () => ({
   writeFile: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../lib/storage/atomic-write.js", () => ({
+vi.mock("../packages/core/lib/storage/atomic-write.js", () => ({
   writeFileAtomic: vi.fn(async () => undefined),
 }));
 
@@ -65,7 +65,7 @@ describe("opencode-codex", () => {
 
   describe("getOpenCodeCodexPrompt", () => {
     it("fetches fresh content when no cache exists", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockResolvedValue(okResponse(padPrompt("Fresh prompt content"), '"abc123"'));
@@ -78,7 +78,7 @@ describe("opencode-codex", () => {
     });
 
     it("serves process-verified content within the TTL without refetching", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       // A disk cache — even one with a fresh-looking lastChecked — cannot
       // serve until this process has verified it against a trusted source.
@@ -106,7 +106,7 @@ describe("opencode-codex", () => {
       // saved meta must still hash-bind the body or a later outage dead-ends
       // in FETCH_AND_NO_CACHE despite a valid earlier fetch (greptile P1 on
       // PR #281).
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       const body = padPrompt("Etagless upstream body");
@@ -137,7 +137,7 @@ describe("opencode-codex", () => {
       // contentSha binds it, not because an etag did.
       vi.resetModules();
       const { getOpenCodeCodexPrompt: getAgain } = await import(
-        "../lib/prompts/opencode-codex.js"
+        "../packages/core/lib/prompts/opencode-codex.js"
       );
       vi.mocked(readFile).mockImplementation((filePath) =>
         String(filePath).includes("meta")
@@ -151,7 +151,7 @@ describe("opencode-codex", () => {
     });
 
     it("uses ETag for a conditional request and serves the hash-bound disk body on 304", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Cached content");
       vi.mocked(readFile)
@@ -179,7 +179,7 @@ describe("opencode-codex", () => {
     });
 
     it("refetches unconditionally when the disk body fails the 304 hash check", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile)
         .mockResolvedValueOnce(padPrompt("Planted body"))
@@ -209,7 +209,7 @@ describe("opencode-codex", () => {
     });
 
     it("does not let a stored sourceUrl redirect the next fetch", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Cached content");
       vi.mocked(readFile)
@@ -239,7 +239,7 @@ describe("opencode-codex", () => {
     });
 
     it("replays the stored ETag only to the source that issued it", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Cached content");
       vi.mocked(readFile)
@@ -274,7 +274,7 @@ describe("opencode-codex", () => {
     });
 
     it("falls back to next source when first source returns 404", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch
@@ -290,7 +290,7 @@ describe("opencode-codex", () => {
     });
 
     it("aborts a stalled body read and moves to the next source", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockImplementation((url, init) => {
@@ -328,7 +328,7 @@ describe("opencode-codex", () => {
     });
 
     it("uses OPENCODE_CODEX_PROMPT_URL override before default sources", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       vi.stubEnv("OPENCODE_CODEX_PROMPT_URL", "https://example.com/custom-codex.txt");
@@ -342,7 +342,7 @@ describe("opencode-codex", () => {
     });
 
     it("refreshes an unverified stale disk cache synchronously, not stale-while-revalidate", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile)
         .mockResolvedValueOnce(padPrompt("Old cached content"))
@@ -368,7 +368,7 @@ describe("opencode-codex", () => {
     });
 
     it("falls back to a hash-bound cache on network error, then suppresses retries for the TTL", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Cached fallback content");
       const seedCache = () =>
@@ -399,7 +399,7 @@ describe("opencode-codex", () => {
     });
 
     it("shares a pending disk read across concurrent offline callers", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Concurrent cached fallback");
       const resolvers: Array<(value: string) => void> = [];
@@ -426,7 +426,7 @@ describe("opencode-codex", () => {
     });
 
     it("throws when no cache and fetch fails", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockRejectedValue(new Error("Network error"));
@@ -438,7 +438,7 @@ describe("opencode-codex", () => {
     });
 
     it("falls back to a hash-bound cache on non-OK response", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       const diskContent = padPrompt("Cached content for 500");
       vi.mocked(readFile)
@@ -456,7 +456,7 @@ describe("opencode-codex", () => {
     });
 
     it("ignores a planted meta file with a future lastChecked", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile)
         .mockResolvedValueOnce(padPrompt("Cached content"))
@@ -477,7 +477,7 @@ describe("opencode-codex", () => {
     });
 
     it("rejects a too-short cached body as a strip-needle source", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile)
         .mockResolvedValueOnce("short")
@@ -498,7 +498,7 @@ describe("opencode-codex", () => {
   describe("getCachedPromptPrefix", () => {
     it("returns first N characters of content this process verified", async () => {
       const { getOpenCodeCodexPrompt, getCachedPromptPrefix } = await import(
-        "../lib/prompts/opencode-codex.js"
+        "../packages/core/lib/prompts/opencode-codex.js"
       );
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
@@ -513,7 +513,7 @@ describe("opencode-codex", () => {
     });
 
     it("returns null for planted disk content that was never verified upstream", async () => {
-      const { getCachedPromptPrefix } = await import("../lib/prompts/opencode-codex.js");
+      const { getCachedPromptPrefix } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       // The strip-needle must come from verified bytes only — a same-UID
       // writer cannot seed it by dropping a file plus a plausible meta.
@@ -530,7 +530,7 @@ describe("opencode-codex", () => {
     });
 
     it("returns null when cache does not exist", async () => {
-      const { getCachedPromptPrefix } = await import("../lib/prompts/opencode-codex.js");
+      const { getCachedPromptPrefix } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
 
@@ -540,7 +540,7 @@ describe("opencode-codex", () => {
     });
 
     it("returns null for a too-short cached body", async () => {
-      const { getCachedPromptPrefix } = await import("../lib/prompts/opencode-codex.js");
+      const { getCachedPromptPrefix } = await import("../packages/core/lib/prompts/opencode-codex.js");
 
       vi.mocked(readFile).mockResolvedValue("short");
 
@@ -551,7 +551,7 @@ describe("opencode-codex", () => {
 
     it("uses default of 50 characters", async () => {
       const { getOpenCodeCodexPrompt, getCachedPromptPrefix } = await import(
-        "../lib/prompts/opencode-codex.js"
+        "../packages/core/lib/prompts/opencode-codex.js"
       );
 
       const longContent = "A".repeat(200);
@@ -574,7 +574,7 @@ describe("opencode-codex", () => {
     };
 
     it("serves stale verified content while a background refresh revalidates", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.useFakeTimers();
       vi.setSystemTime(new Date(1_000_000));
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
@@ -594,7 +594,7 @@ describe("opencode-codex", () => {
     });
 
     it("dedups concurrent scheduled refreshes into one upstream fetch", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.useFakeTimers();
       vi.setSystemTime(new Date(1_000_000));
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
@@ -618,7 +618,7 @@ describe("opencode-codex", () => {
     });
 
     it("does not schedule another doomed refresh inside the recent-failure window", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.useFakeTimers();
       vi.setSystemTime(new Date(1_000_000));
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
@@ -643,7 +643,7 @@ describe("opencode-codex", () => {
 
   describe("prompt source validation", () => {
     it("ignores a non-http(s) OPENCODE_CODEX_PROMPT_URL override", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.stubEnv("OPENCODE_CODEX_PROMPT_URL", "ftp://attacker.example/prompt.txt");
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockResolvedValue(okResponse(padPrompt("Default source content")));
@@ -656,7 +656,7 @@ describe("opencode-codex", () => {
     });
 
     it("ignores an unparseable OPENCODE_CODEX_PROMPT_URL override", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.stubEnv("OPENCODE_CODEX_PROMPT_URL", "not a url at all");
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockResolvedValue(okResponse(padPrompt("Default source content")));
@@ -670,7 +670,7 @@ describe("opencode-codex", () => {
 
   describe("offline gate etag shapes", () => {
     it("refuses a disk body whose meta has no usable digest (etag null)", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.mocked(readFile)
         .mockResolvedValueOnce(padPrompt("Planted offline content"))
         .mockResolvedValueOnce(JSON.stringify({
@@ -683,7 +683,7 @@ describe("opencode-codex", () => {
     });
 
     it("refuses a disk body whose meta etag cannot hash-bind (non-sha shape)", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.mocked(readFile)
         .mockResolvedValueOnce(padPrompt("Planted offline content"))
         .mockResolvedValueOnce(JSON.stringify({
@@ -698,7 +698,7 @@ describe("opencode-codex", () => {
 
   describe("refreshPrompt failure paths", () => {
     it("continues to the next source when the 304 revalidation refetch fails", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       // Disk meta acknowledges an etag the body does NOT hash to — the 304
       // path then refetches unconditionally; when that refetch also fails the
       // loop must continue to the remaining sources rather than aborting.
@@ -720,7 +720,7 @@ describe("opencode-codex", () => {
     });
 
     it("skips a source that returns unusable content and fails all sources", async () => {
-      const { getOpenCodeCodexPrompt } = await import("../lib/prompts/opencode-codex.js");
+      const { getOpenCodeCodexPrompt } = await import("../packages/core/lib/prompts/opencode-codex.js");
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockResolvedValue(okResponse("tiny"));
 
@@ -735,7 +735,7 @@ describe("opencode-codex", () => {
   describe("prewarmOpenCodeCodexPrompt", () => {
     it("triggers a background fetch without blocking", async () => {
       const { prewarmOpenCodeCodexPrompt } = await import(
-        "../lib/prompts/opencode-codex.js"
+        "../packages/core/lib/prompts/opencode-codex.js"
       );
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockResolvedValue(okResponse(padPrompt("Prewarmed content")));
@@ -747,7 +747,7 @@ describe("opencode-codex", () => {
 
     it("swallows a prewarm failure into a debug log", async () => {
       const { prewarmOpenCodeCodexPrompt } = await import(
-        "../lib/prompts/opencode-codex.js"
+        "../packages/core/lib/prompts/opencode-codex.js"
       );
       vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
       mockFetch.mockRejectedValue(new Error("offline"));

@@ -9,8 +9,8 @@ import {
 	computeCodexDiff,
 	createCodexDiffTool,
 	type CodexDiffEntry,
-} from "../lib/tools/codex-diff.js";
-import type { ToolContext } from "../lib/tools/index.js";
+} from "../packages/server/tools/codex-diff.js";
+import type { ToolContext } from "../packages/server/tools/index.js";
 
 // Minimal ToolContext — `codex-diff` is closure-free, but the factory
 // signature requires a context so we pass a stub that satisfies the
