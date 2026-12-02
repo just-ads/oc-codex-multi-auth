@@ -17,7 +17,7 @@ import {
 	isDeactivatedWorkspaceErrorMessage,
 	isInvalidatedAuthTokenMessage,
 } from "./error-sentinels.js";
-import { CodexAuthError } from "./errors.js";
+import { CodexApiError, CodexAuthError, CodexNetworkError } from "./errors.js";
 import { logWarn } from "./logger.js";
 import {
 	DEFAULT_QUOTA_DISPLAY_MODE,
@@ -1054,21 +1054,35 @@ export async function fetchCodexSubscriptionDates(params: {
 	try {
 		const url = new URL("/backend-api/subscriptions", CODEX_BASE_URL);
 		url.searchParams.set("account_id", params.accountId);
-		const response = await fetch(url, { method: "GET", headers, signal: controller.signal });
+		const response = await fetch(url, { method: "GET", headers, signal: controller.signal }).catch(() => {
+			throw new CodexNetworkError("Subscription request failed");
+		});
 		if (!response.ok) {
-			const bodyText = (await response.text()).slice(0, usageErrorBodyMaxChars);
-			throw new Error(sanitizeCodexApiErrorMessage(response.status, bodyText));
+			throw new CodexApiError("Subscription request rejected", { status: response.status });
 		}
-		return parseCodexSubscriptionDates(await response.json());
+		const payload: unknown = await response.json().catch(() => {
+			throw new CodexApiError("Unreadable subscription response", { status: response.status });
+		});
+		return parseCodexSubscriptionDates(payload);
 	} catch (error) {
 		if (isCodexAbortError(error) || controller.signal.aborted) {
 			throw createUsageRequestTimeoutError();
 		}
 		throw error;
 	} finally {
+		controller.abort(); // Also release unread error bodies without exposing their contents.
 		clearTimeout(timeout);
 		params.signal?.removeEventListener("abort", abort);
 	}
+}
+
+/** Subscription lookup only; the caller owns credential refresh policy. */
+export async function fetchAccountSubscriptionDates(account: AccountMetadataV3, accessToken: string, signal?: AbortSignal) {
+	const accountId = resolveCodexUsageAccountId({ account, accessToken });
+	// Headers rejects malformed values and can include the rejected value in
+	// its TypeError. Treat a corrupt credential as unavailable for this row.
+	if (!accountId || [accountId, accessToken, account.organizationId ?? ""].some(value => /[^\x21-\x7e]/u.test(value))) return null;
+	return fetchCodexSubscriptionDates({ accountId, accessToken, organizationId: account.organizationId, signal });
 }
 
 const MAX_WORKSPACE_NAME_LENGTH = 64;

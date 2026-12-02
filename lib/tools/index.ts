@@ -36,6 +36,7 @@ import { createCodexHelpTool } from "./codex-help.js";
 import { createCodexNextTool } from "./codex-next.js";
 import { createCodexSetupTool } from "./codex-setup.js";
 import { createCodexListTool } from "./codex-list.js";
+import { createCodexAccountsTool } from "./codex-accounts.js";
 import { createCodexSwitchTool } from "./codex-switch.js";
 import { createCodexWarmTool } from "./codex-warm.js";
 import { createCodexStatusTool } from "./codex-status.js";
@@ -241,6 +242,7 @@ export type CodexToolRegistry = Record<string, ToolDefinition>;
 export function createToolRegistry(ctx: ToolContext): CodexToolRegistry {
 	return {
 		"codex-list": createCodexListTool(ctx),
+		"codex-accounts": createCodexAccountsTool(ctx),
 		"codex-switch": createCodexSwitchTool(ctx),
 		"codex-warm": createCodexWarmTool(ctx),
 		"codex-status": createCodexStatusTool(ctx),

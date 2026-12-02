@@ -8,8 +8,7 @@ import { getCurrentProjectRoot } from "./storage/state.js";
 import {
 	createUsageAccountFingerprint,
 	ensureCodexUsageAccessToken,
-	fetchCodexSubscriptionDates,
-	resolveCodexUsageAccountId,
+	fetchAccountSubscriptionDates,
 	type CodexSubscriptionDates,
 } from "./codex-usage.js";
 import { resolveDisplayEmail } from "./account-display.js";
@@ -43,13 +42,8 @@ async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof
 				request = (async () => {
 					try {
 						const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
-						const accountId = resolveCodexUsageAccountId({ account, accessToken: credentials.accessToken });
-						if (!accountId) return cached?.dates ?? null;
-						const dates = await fetchCodexSubscriptionDates({
-							accountId,
-							accessToken: credentials.accessToken,
-							organizationId: account.organizationId,
-						});
+						const dates = await fetchAccountSubscriptionDates(account, credentials.accessToken);
+						if (!dates) return cached?.dates ?? null;
 						subscriptionDateCache.set(fingerprint, { fetchedAt: Date.now(), dates });
 						return dates;
 					} catch {
