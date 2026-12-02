@@ -5,7 +5,13 @@ import { formatPromptStatusText, formatQuotaDetailsText, formatQuotaCreditsStatu
 import { dirname, join } from "node:path";
 import { getStoragePath, loadAccounts } from "./storage.js";
 import { getCurrentProjectRoot } from "./storage/state.js";
-import { createUsageAccountFingerprint } from "./codex-usage.js";
+import {
+	createUsageAccountFingerprint,
+	ensureCodexUsageAccessToken,
+	fetchCodexSubscriptionDates,
+	resolveCodexUsageAccountId,
+	type CodexSubscriptionDates,
+} from "./codex-usage.js";
 import { resolveDisplayEmail } from "./account-display.js";
 import { displayWidth, sanitizeDisplayText } from "./ui/display-text.js";
 
@@ -14,9 +20,59 @@ const OVERVIEW_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 type PoolOverview = Awaited<ReturnType<typeof fetchTuiQuotaOverview>>;
 const lastOverviewAttempt = new Map<string, { at: number; snapshot: PoolOverview }>();
 
+const SUBSCRIPTION_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const subscriptionDateCache = new Map<string, { fetchedAt: number; dates: CodexSubscriptionDates }>();
+const subscriptionDateRequests = new Map<string, Promise<CodexSubscriptionDates | null>>();
+
+async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof loadAccounts>>>) {
+	const results: (CodexSubscriptionDates | null)[] = Array(pool.accounts.length).fill(null);
+	let nextIndex = 0;
+	const worker = async () => {
+		while (nextIndex < pool.accounts.length) {
+			const index = nextIndex++;
+			const account = pool.accounts[index];
+			if (!account) continue;
+			const fingerprint = createUsageAccountFingerprint(account);
+			const cached = subscriptionDateCache.get(fingerprint);
+			if (cached && Date.now() - cached.fetchedAt < SUBSCRIPTION_REFRESH_INTERVAL_MS) {
+				results[index] = cached.dates;
+				continue;
+			}
+			let request = subscriptionDateRequests.get(fingerprint);
+			if (!request) {
+				request = (async () => {
+					try {
+						const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
+						const accountId = resolveCodexUsageAccountId({ account, accessToken: credentials.accessToken });
+						if (!accountId) return cached?.dates ?? null;
+						const dates = await fetchCodexSubscriptionDates({
+							accountId,
+							accessToken: credentials.accessToken,
+							organizationId: account.organizationId,
+						});
+						subscriptionDateCache.set(fingerprint, { fetchedAt: Date.now(), dates });
+						return dates;
+					} catch {
+						return cached?.dates ?? null;
+					} finally {
+						subscriptionDateRequests.delete(fingerprint);
+					}
+				})();
+				subscriptionDateRequests.set(fingerprint, request);
+			}
+			results[index] = await request;
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(2, pool.accounts.length) }, () => worker()));
+	return results;
+}
+
+
 /** Test hook: forget when each pool was last fetched. */
 export function resetV2StatusThrottle(): void {
 	lastOverviewAttempt.clear();
+	subscriptionDateCache.clear();
+	subscriptionDateRequests.clear();
 }
 
 /**
@@ -50,6 +106,7 @@ export async function readV2Status({ width }: { width: number }) {
 	const glyphMode = getCodexTuiGlyphMode(config);
 	const snapshot = await readTuiQuotaSnapshot();
 	const pool = await loadAccounts();
+	const subscriptionDates = pool?.accounts.length ? await loadSubscriptionDates(pool) : [];
 	// The headers cache is global: project pools seeded from the same accounts
 	// share fingerprints, so it cannot attribute a request to this project.
 	const servingIndex = !getCurrentProjectRoot() && snapshot?.source === "headers" && isFreshTuiQuotaSnapshot(snapshot)
@@ -109,6 +166,13 @@ export async function readV2Status({ width }: { width: number }) {
 				`Account ${index + 1}`,
 			active: index === (servingIndex !== undefined && servingIndex >= 0 ? servingIndex : pool?.activeIndex),
 			enabled: account.enabled !== false,
+			activeStartAt: subscriptionDates[index]?.activeStartAt ?? null,
+			activeUntilAt: subscriptionDates[index]?.activeUntilAt ?? null,
+			gracePeriodEndAt: subscriptionDates[index]?.gracePeriodEndAt ?? null,
+			willRenew: subscriptionDates[index]?.willRenew ?? null,
+			isDelinquent: subscriptionDates[index]?.isDelinquent ?? null,
+			billingPeriod: subscriptionDates[index]?.billingPeriod ?? null,
+			planType: subscriptionDates[index]?.planType ?? null,
 		})),
 		details: formatQuotaDetailsText(quota, Date.now(), { quotaDisplay, maskEmail: getCodexTuiMaskEmailInQuotaDetails(config) }),
 		showFor: status.showFor,

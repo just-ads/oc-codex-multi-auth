@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+	parseCodexSubscriptionDates,
 	deduplicateUsageAccountIndices,
 	fetchCodexUsage,
 	formatResetCredits,
@@ -30,6 +31,74 @@ import { loadAccounts, saveAccounts, type AccountStorageV3 } from "../lib/storag
 import { setStoragePathDirect } from "../lib/storage/state.js";
 import { formatQuotaDetailsText, type CompactQuotaStatus } from "../lib/tui-status.js";
 
+describe("Codex subscription dates", () => {
+	it("parses Unix-second timestamps and preserves missing dates as null", () => {
+		expect(parseCodexSubscriptionDates({
+			active_start: 1_798_761_600,
+			active_until: 1_801_440_000,
+			grace_period_end_timestamp: null,
+		})).toEqual({
+			activeStartAt: 1_798_761_600_000,
+			activeUntilAt: 1_801_440_000_000,
+			gracePeriodEndAt: null,
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
+		});
+	});
+
+	it("parses nested ISO timestamps and millisecond timestamps", () => {
+		expect(parseCodexSubscriptionDates({
+			subscription: {
+				active_start: "2026-11-01T00:00:00Z",
+				active_until: 1_801_440_000_000,
+				grace_period_end_timestamp: "2026-12-05T00:00:00Z",
+			},
+		})).toEqual({
+			activeStartAt: Date.parse("2026-11-01T00:00:00Z"),
+			activeUntilAt: 1_801_440_000_000,
+			gracePeriodEndAt: Date.parse("2026-12-05T00:00:00Z"),
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
+		});
+	});
+
+	it("parses the observed subscription status fields and ISO date strings", () => {
+		expect(parseCodexSubscriptionDates({
+			active_start: "2026-10-28T17:32:18Z",
+			active_until: "2026-12-28T17:32:18Z",
+			grace_period_end_timestamp: "2026-12-05T18:33:38Z",
+			will_renew: true,
+			is_delinquent: true,
+			billing_period: "monthly",
+			plan_type: "plus",
+		})).toEqual({
+			activeStartAt: Date.parse("2026-10-28T17:32:18Z"),
+			activeUntilAt: Date.parse("2026-12-28T17:32:18Z"),
+			gracePeriodEndAt: Date.parse("2026-12-05T18:33:38Z"),
+			willRenew: true,
+			isDelinquent: true,
+			billingPeriod: "monthly",
+			planType: "plus",
+		});
+	});
+
+	it("returns unknown dates for malformed or unrelated payloads", () => {
+		expect(parseCodexSubscriptionDates(null)).toEqual({
+			activeStartAt: null,
+			activeUntilAt: null,
+			gracePeriodEndAt: null,
+			willRenew: null,
+			isDelinquent: null,
+			billingPeriod: null,
+			planType: null,
+		});
+		expect(parseCodexSubscriptionDates({ active_start: "not-a-date" }).activeStartAt).toBeNull();
+	});
+});
 describe("summarizeCodexErrorMessage", () => {
 	it("decodes JSON escapes in the message it reads out of a body", () => {
 		const body = JSON.stringify({ error: { message: "Token \"x\" used\nagain \u00e9" } }, null, 2);

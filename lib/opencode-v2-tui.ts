@@ -5,6 +5,14 @@ import { CodexStatusRpc } from "./opencode-v2-rpc.js";
 import { sanitizeDisplayBlock, sanitizeDisplayText } from "./ui/display-text.js";
 import { resolveUiGlyphs } from "./ui/theme.js";
 
+function formatSubscriptionDate(timestamp: number | null | undefined): string {
+	if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp <= 0) return "—";
+	const date = new Date(timestamp);
+	if (!Number.isFinite(date.getTime())) return "—";
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /** Register quota and account views; return a disposer for the V2 TUI slots. */
 export function setupV2Tui(context: Plugin.Context) {
 	const [text, setText] = createSignal("");
@@ -43,9 +51,16 @@ export function setupV2Tui(context: Plugin.Context) {
 					setText(sanitizeDisplayBlock(result.text, { maxLength: 1024 }) ?? "");
 					setShowFor(result.showFor);
 					setAccountStorage(result.accountStorage);
-					setAccounts(result.accounts.length ? result.accounts.map((account) =>
+					setAccounts(result.accounts.length ? result.accounts.map((account) => [
 						`${account.active ? glyphs.active : glyphs.inactive} ${account.index}. ${sanitizeDisplayText(account.label) ?? "unknown"}${account.enabled ? "" : " (disabled)"}`,
-					).join("\n") : "No Codex accounts in this pool.");
+						`   Subscription period start: ${formatSubscriptionDate(account.activeStartAt)}`,
+						`   Subscription period end: ${formatSubscriptionDate(account.activeUntilAt)}`,
+						`   Grace period end: ${formatSubscriptionDate(account.gracePeriodEndAt)}`,
+						`   Plan: ${account.planType ?? "—"}`,
+						`   Billing period: ${account.billingPeriod ?? "—"}`,
+						`   Auto renew: ${account.willRenew === null || account.willRenew === undefined ? "—" : account.willRenew ? "Enabled" : "Disabled"}`,
+						`   Payment status: ${account.isDelinquent === null || account.isDelinquent === undefined ? "Unknown" : account.isDelinquent ? "Delinquent" : "Not delinquent"}`,
+					].join("\n")).join("\n") : "No Codex accounts in this pool.");
 					details = sanitizeDisplayBlock(result.details, { maxLength: 2048 }) ?? "Quota unavailable.";
 				} catch {
 					if (!disposed) {
