@@ -5,7 +5,7 @@ Current installation and maintenance instructions for `oc-codex-multi-auth`.
 ## Update
 
 ```bash
-npx -y oc-codex-multi-auth@latest update
+npx -y @ads/oc-codex-multi-auth@latest update
 ```
 
 `update` refreshes OpenCode's cached copy of the package without reading or rewriting your OpenCode configuration.
@@ -13,7 +13,7 @@ npx -y oc-codex-multi-auth@latest update
 To refresh plugin registration as well, run the installer again:
 
 ```bash
-npx -y oc-codex-multi-auth@latest
+npx -y @ads/oc-codex-multi-auth@latest
 ```
 
 The installer is idempotent. It preserves existing account credentials, plugin settings, quota caches, and other runtime state under `~/.opencode`.
@@ -32,11 +32,11 @@ oc-codex-multi-auth status
 Choose the mode that matches the OpenCode host:
 
 ```bash
-npx -y oc-codex-multi-auth@latest           # OpenCode V1 plugin registration
-npx -y oc-codex-multi-auth@latest --modern  # V1 registration plus compact model catalog
-npx -y oc-codex-multi-auth@latest --full    # V1 registration plus compact and explicit catalog entries
-npx -y oc-codex-multi-auth@latest --legacy  # V1 registration plus explicit-only catalog
-npx -y oc-codex-multi-auth@latest --v2      # OpenCode V2 plugin registration
+npx -y @ads/oc-codex-multi-auth@latest           # OpenCode V1 plugin registration
+npx -y @ads/oc-codex-multi-auth@latest --modern  # V1 registration plus compact model catalog
+npx -y @ads/oc-codex-multi-auth@latest --full    # V1 registration plus compact and explicit catalog entries
+npx -y @ads/oc-codex-multi-auth@latest --legacy  # V1 registration plus explicit-only catalog
+npx -y @ads/oc-codex-multi-auth@latest --v2      # OpenCode V2 plugin registration
 ```
 
 `--v2` writes only the V2 `plugins` entry. It refuses to run when `opencode.jsonc` exists or when `opencode.json` still has V1 `plugin` registrations. If `opencode.jsonc` exists, edit its `plugins` list manually instead of rerunning. Otherwise move/remove the V1 registrations yourself, then rerun the installer.

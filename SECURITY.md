@@ -18,7 +18,7 @@ Do not include real access tokens, refresh tokens, account email addresses, or u
 Security fixes ship on the latest published release line. Update before validating or reporting a bug:
 
 ```bash
-npx -y oc-codex-multi-auth@latest update
+npx -y @ads/oc-codex-multi-auth@latest update
 ```
 
 ## Credential and data handling

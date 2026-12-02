@@ -31,7 +31,7 @@ OAuth sign-in uses a loopback callback on `localhost:1455` (the listener binds b
 ## First five minutes
 
 ```bash
-npx -y oc-codex-multi-auth@latest   # register the plugin in opencode.json
+npx -y @ads/oc-codex-multi-auth@latest   # register the plugin in opencode.json
 opencode auth login                 # sign in a ChatGPT account (repeat for more)
 oc-codex-multi-auth status          # inspect the pool
 oc-codex-multi-auth limits          # usage windows across the pool

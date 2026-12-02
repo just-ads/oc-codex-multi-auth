@@ -16,7 +16,7 @@ the OpenAI Platform API.
 ## Which install mode should I use?
 
 ```bash
-npx -y oc-codex-multi-auth@latest --modern
+npx -y @ads/oc-codex-multi-auth@latest --modern
 ```
 
 `--modern` fits most setups: it registers the plugin and writes the compact

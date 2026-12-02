@@ -10,7 +10,7 @@ Use this skill when the user wants to install, reinstall, upgrade, or troublesho
 ## Happy path
 
 ```bash
-npx -y oc-codex-multi-auth@latest   # 1. install (default: plugin entries only, provider.openai preserved)
+npx -y @ads/oc-codex-multi-auth@latest   # 1. install (default: plugin entries only, provider.openai preserved)
 opencode auth login               # 2. pick a "Codex OAuth" method and sign in
 oc-codex-multi-auth doctor        # 3. verify
 ```
@@ -32,7 +32,7 @@ The default install registers the OpenCode plugin and the TUI quota-status plugi
 ## Refresh without touching config
 
 ```bash
-npx -y oc-codex-multi-auth@latest update   # clears the managed package cache only; restart OpenCode after
+npx -y @ads/oc-codex-multi-auth@latest update   # clears the managed package cache only; restart OpenCode after
 ```
 
 `update` never reads or writes `opencode.json` or `tui.json`. Prefer it over re-running the installer when the goal is just a fresh package cache.
@@ -78,7 +78,7 @@ All live in `~/.opencode/openai-codex-auth-config.json`; every boolean env overr
 
 ## Troubleshooting
 
-- Config must register the plugin: `"plugin": ["oc-codex-multi-auth"]` (V1) or a `plugins` entry (V2).
+- Config must register the plugin: `"plugin": ["@ads/oc-codex-multi-auth"]` (V1) or a `plugins` entry (V2).
 - `opencode auth login` again if tokens expired or the wrong workspace was picked.
 - Failed requests: `ENABLE_PLUGIN_REQUEST_LOGGING=1`, then inspect `~/.opencode/logs/codex-plugin/` (set `CODEX_PLUGIN_LOG_BODIES=1` only for raw bodies).
 - Deeper docs: `docs/getting-started.md`, `docs/configuration.md`, `docs/troubleshooting.md`, `docs/faq.md`.

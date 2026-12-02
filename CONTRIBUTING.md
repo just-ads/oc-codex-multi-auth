@@ -55,7 +55,7 @@ npx vitest watch                     # watch mode
 - TypeScript strict; no `as any`, `@ts-ignore`, `@ts-expect-error`. Unused args
   get a `_` prefix. ESM only — internal imports use `.js` specifiers.
 - Tests import from source, never `dist/`; use fake timers, not wall-clock
-  assertions. For a new `lib/<module>.ts`, add `test/<module>.test.ts` matching
+  assertions. For a new `packages/core/lib/<module>.ts`, add `test/<module>.test.ts` matching
   the closest existing suite (see `test/AGENTS.md`).
 - Boolean env overrides are truthy only for `"1"` — document them that way.
 - Keep the stateless contract (`store: false`, `reasoning.encrypted_content`)
@@ -71,7 +71,7 @@ parser/test in the same commit; sanitize everything (`FAKE_*` placeholders).
 
 ## Keychain backend
 
-`lib/storage/keychain.ts` is opt-in (`CODEX_KEYCHAIN=1`). The suite forces
+`packages/core/lib/storage/keychain.ts` is opt-in (`CODEX_KEYCHAIN=1`). The suite forces
 `CODEX_KEYCHAIN: '0'` via `vitest.config.ts` `test.env`, and contract tests use
 an in-memory `_setBackendForTests` mock — real-keychain runs must opt in inside
 the test rather than through a shell env override.
@@ -94,3 +94,7 @@ your own subscription.
 
 All contributors follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Contributions
 are MIT-licensed (see [LICENSE](LICENSE)).
+
+When redistributing this fork or any of its packages, retain the original
+copyright and MIT permission notices from the upstream project. Each workspace
+package ships the same license as the repository root.
