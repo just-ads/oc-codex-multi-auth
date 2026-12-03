@@ -1,10 +1,12 @@
+import type { CodexSubscriptionDates } from "../codex-usage.js";
+
 /** Unix epoch milliseconds. Unknown values are never represented as zero quota. */
 export type RotationObservation<T> = {
 	readonly value: T | null;
 	readonly status: "unknown" | "fresh" | "stale" | "not-applicable";
 	readonly observedAt: number | null;
 	readonly expiresAt: number | null;
-	readonly source: "usage" | "headers" | "reset-list" | null;
+	readonly source: "usage" | "headers" | "reset-list" | "subscription" | null;
 	readonly scope: "seat" | "workspace" | "unknown";
 };
 
@@ -21,6 +23,7 @@ export type RotationAccount = {
 	readonly id: string;
 	readonly lastUsed: number;
 	readonly plan: RotationObservation<string>;
+	readonly subscription: RotationObservation<Readonly<CodexSubscriptionDates>>;
 	readonly primary: RotationWindow;
 	readonly secondary: RotationWindow;
 	readonly credits: RotationObservation<{

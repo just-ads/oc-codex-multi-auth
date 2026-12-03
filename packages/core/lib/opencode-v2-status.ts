@@ -6,12 +6,8 @@ import { formatPromptStatusText, formatQuotaDetailsText, formatQuotaCreditsStatu
 import { dirname, join } from "node:path";
 import { getStoragePath, loadAccounts } from "./storage.js";
 import { getCurrentProjectRoot } from "./storage/state.js";
-import {
-	createUsageAccountFingerprint,
-	ensureCodexUsageAccessToken,
-	fetchAccountSubscriptionDates,
-	type CodexSubscriptionDates,
-} from "./codex-usage.js";
+import { ensureCodexUsageAccessToken, fetchAccountSubscriptionDates, type CodexSubscriptionDates } from "./codex-usage.js";
+import { getSubscriptionCachePath, loadSubscriptionCache, refreshSubscriptionSnapshot } from "./subscription-cache.js";
 import { resolveDisplayEmail } from "./account-display.js";
 import { displayWidth, sanitizeDisplayText } from "./ui/display-text.js";
 
@@ -20,11 +16,8 @@ const OVERVIEW_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 type PoolOverview = Awaited<ReturnType<typeof fetchTuiQuotaOverview>>;
 const lastOverviewAttempt = new Map<string, { at: number; snapshot: PoolOverview }>();
 
-const SUBSCRIPTION_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
-const subscriptionDateCache = new Map<string, { fetchedAt: number; dates: CodexSubscriptionDates }>();
-const subscriptionDateRequests = new Map<string, Promise<CodexSubscriptionDates | null>>();
-
-async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof loadAccounts>>>) {
+async function loadSubscriptionDates(cachePath: string, pool: NonNullable<Awaited<ReturnType<typeof loadAccounts>>>) {
+	await loadSubscriptionCache(cachePath);
 	const results: (CodexSubscriptionDates | null)[] = Array(pool.accounts.length).fill(null);
 	let nextIndex = 0;
 	const worker = async () => {
@@ -32,30 +25,11 @@ async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof
 			const index = nextIndex++;
 			const account = pool.accounts[index];
 			if (!account) continue;
-			const fingerprint = createUsageAccountFingerprint(account);
-			const cached = subscriptionDateCache.get(fingerprint);
-			if (cached && Date.now() - cached.fetchedAt < SUBSCRIPTION_REFRESH_INTERVAL_MS) {
-				results[index] = cached.dates;
-				continue;
-			}
-			let request = subscriptionDateRequests.get(fingerprint);
-			if (!request) {
-				request = (async () => {
-					try {
-						const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
-						const dates = await fetchAccountSubscriptionDates(account, credentials.accessToken);
-						if (!dates) return cached?.dates ?? null;
-						subscriptionDateCache.set(fingerprint, { fetchedAt: Date.now(), dates });
-						return dates;
-					} catch {
-						return cached?.dates ?? null;
-					} finally {
-						subscriptionDateRequests.delete(fingerprint);
-					}
-				})();
-				subscriptionDateRequests.set(fingerprint, request);
-			}
-			results[index] = await request;
+			const { dates } = await refreshSubscriptionSnapshot(cachePath, account, async () => {
+				const credentials = await ensureCodexUsageAccessToken({ storage: pool, account });
+				return fetchAccountSubscriptionDates(account, credentials.accessToken);
+			});
+			results[index] = dates;
 		}
 	};
 	await Promise.all(Array.from({ length: Math.min(2, pool.accounts.length) }, () => worker()));
@@ -66,8 +40,6 @@ async function loadSubscriptionDates(pool: NonNullable<Awaited<ReturnType<typeof
 /** Test hook: forget when each pool was last fetched. */
 export function resetV2StatusThrottle(): void {
 	lastOverviewAttempt.clear();
-	subscriptionDateCache.clear();
-	subscriptionDateRequests.clear();
 }
 
 /**
@@ -99,8 +71,9 @@ export async function readV2Status({ width }: { width: number }) {
 	const maskEmail = getCodexTuiMaskEmail(config);
 	const glyphMode = getCodexTuiGlyphMode(config);
 	const pool = await loadAccounts();
+	const stateDir = dirname(getStoragePath());
 	const [snapshot, subscriptionDates] = pool?.accounts.length ? await Promise.all([
-		loadPoolOverview(join(dirname(getStoragePath()), TUI_QUOTA_OVERVIEW_CACHE_FILE)), loadSubscriptionDates(pool),
+		loadPoolOverview(join(stateDir, TUI_QUOTA_OVERVIEW_CACHE_FILE)), loadSubscriptionDates(getSubscriptionCachePath(stateDir), pool),
 	]) : [undefined, []];
 	const overview = pool && snapshot ? selectTuiQuotaPoolRows(snapshot, pool) : undefined;
 	const now = Date.now();

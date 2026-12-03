@@ -9,15 +9,15 @@ import {
 	consumeCodexResetCredit, createRedeemRequestId, fetchCodexResetCredits, normalizeResetCreditCount, parseCodexResetCredits,
 	type CodexResetConsumePayload, type CodexResetCreditsSummary,
 } from "./lib/codex-reset.js";
-import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId, type CodexSubscriptionDates } from "./lib/codex-usage.js";
+import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId } from "./lib/codex-usage.js";
 import { getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
-import { CodexError } from "./lib/errors.js";
 import { MODEL_FAMILIES } from "./lib/prompts/codex.js";
 import { isKeychainOptInEnabled, readFromKeychain } from "./lib/storage/keychain.js";
 import { withAccountStorageTransaction } from "./lib/storage/load-save.js";
 import type { AccountMetadataV3, AccountStorageV3 } from "./lib/storage/migrations.js";
 import { normalizeAccountStorage } from "./lib/storage/normalize.js";
 import { createStorageScope, getCurrentProjectStorageKey, getStoragePath, setStoragePath } from "./lib/storage/state.js";
+import { getSubscriptionCachePath, loadSubscriptionCache, readSubscriptionSnapshot, refreshSubscriptionSnapshot } from "./lib/subscription-cache.js";
 import { invalidateTuiQuotaOverviewAccount, mergeTuiQuotaOverviewAccounts, readTuiQuotaOverviewSnapshot, TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount, type TuiQuotaOverviewSnapshot } from "./lib/tui-quota-cache.js";
 import { fetchReadOnlyOverviewAccount } from "./lib/tui-quota-overview.js";
 import { CodexQuotaRpc } from "./quota-rpc.js";
@@ -102,11 +102,6 @@ function confirmedRedemption(result: CodexResetConsumePayload, creditId: string)
 
 type CreditCountEntry = { count: number | null; nextAttemptAt: number; pending?: Promise<void> };
 
-type SubscriptionCacheEntry = {
-	nextAttemptAt: number;
-	dates?: CodexSubscriptionDates;
-	pending?: Promise<void>;
-};
 type FingerprintedAccount = { account: AccountMetadataV3; fingerprint: string };
 
 // Unlike loadAccounts(), never seed a pool, replay a journal, or migrate a file.
@@ -135,7 +130,9 @@ async function readPool() {
 export async function setupDesktopQuota(context: Plugin.Context) {
 	const run = createStorageScope();
 	run(() => setStoragePath(getPerProjectAccounts(loadPluginConfig()) ? context.location.directory : null));
-	const cachePath = run(() => join(dirname(getStoragePath()), TUI_QUOTA_OVERVIEW_CACHE_FILE));
+	const stateDir = run(() => dirname(getStoragePath()));
+	const cachePath = join(stateDir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
+	const subscriptionCachePath = getSubscriptionCachePath(stateDir);
 	const usage: PoolUsage = usageByPool.get(cachePath) ?? { users: 0, entries: new Map(), invalidations: new Map() };
 	usageByPool.set(cachePath, usage);
 	usage.users++;
@@ -149,7 +146,6 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 	const { invalidations } = usage;
 	const uncertainCredits = new Map<string, string>();
 	const creditCounts = new Map<string, CreditCountEntry>();
-	const subscriptions = new Map<string, SubscriptionCacheEntry>();
 	function resetTarget(index: number, fingerprint: string) {
 		return createHmac("sha256", resetSecret).update(`${index}:${fingerprint}:${invalidations.get(fingerprint) ?? ""}`).digest("hex");
 	}
@@ -183,43 +179,21 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 		creditCounts.set(fingerprint, entry);
 		return entry.pending;
 	}
-	async function refreshSubscription({ account, fingerprint }: FingerprintedAccount): Promise<void> {
-		const cached = subscriptions.get(fingerprint);
-		if (cached?.pending) return cached.pending;
-		const now = Date.now();
-		if (cached && now < cached.nextAttemptAt) return;
-		const accessToken = account.accessToken;
-		// Use only a credential already valid in the pool, with the same expiry margin as read-only quota.
-		if (typeof accessToken !== "string" || !accessToken || (account.expiresAt ?? 0) <= now + 30_000) return;
-		const entry: SubscriptionCacheEntry = cached ?? { nextAttemptAt: now };
-		entry.nextAttemptAt = now + REFRESH_INTERVAL_MS;
-		entry.pending = fetchAccountSubscriptionDates(account, accessToken).then((dates) => {
-			if (!dates) return;
-			entry.dates = dates;
-			// Suppress even manual reads for an unexpired term. At its boundary,
-			// allow the first renewal check immediately, then throttle retries.
-			if (dates.activeUntilAt !== null && dates.activeUntilAt > Date.now()) entry.nextAttemptAt = dates.activeUntilAt;
-		}).catch((error: unknown) => {
-			// A failed read does not erase the last known billing state.
-			if (!(error instanceof CodexError)) throw error;
-		}).finally(() => { entry.pending = undefined; });
-		subscriptions.set(fingerprint, entry);
-		return entry.pending;
-	}
 	async function refreshSubscriptions(accounts: FingerprintedAccount[]) {
-		const fingerprints = new Set(accounts.map(({ fingerprint }) => fingerprint));
-		for (const [fingerprint, entry] of subscriptions) {
-			if (!entry.pending && !fingerprints.has(fingerprint)) subscriptions.delete(fingerprint);
-		}
 		// Match quota polling's limit of two accounts per pass at a time.
 		for (let offset = 0; offset < accounts.length; offset += 2) {
-			await Promise.all(accounts.slice(offset, offset + 2).map(refreshSubscription));
+			await Promise.all(accounts.slice(offset, offset + 2).map(async ({ account }) => {
+				const accessToken = account.accessToken;
+				// A read-only Desktop caller with no usable token must not claim a refresh from V2.
+				if (typeof accessToken !== "string" || !accessToken.trim() || (account.expiresAt ?? 0) <= Date.now() + 30_000) return;
+				await refreshSubscriptionSnapshot(subscriptionCachePath, account, () => fetchAccountSubscriptionDates(account, accessToken));
+			}));
 		}
 	}
 	const register = () => context.rpc.register(CodexQuotaRpc, {
 		quota: (input) => run(async () => {
 			const [pool, disk] = await Promise.all([
-				readPool(), readTuiQuotaOverviewSnapshot(cachePath),
+				readPool(), readTuiQuotaOverviewSnapshot(cachePath), loadSubscriptionCache(subscriptionCachePath),
 			]);
 			const poolAccounts = (pool?.accounts ?? []).map((account) => ({ account, fingerprint: createUsageAccountFingerprint(account) }));
 			const members = new Set(poolAccounts.map(({ fingerprint }) => fingerprint));
@@ -273,7 +247,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				const fiveHour = window(300);
 				const weekly = window(10080);
 				if (!observed) stale = true;
-				const dates = subscriptions.get(fingerprint)?.dates;
+				const { dates } = readSubscriptionSnapshot(subscriptionCachePath, account, now);
 				const planType = dates?.planType?.trim() || row?.planType?.trim() || null;
 				const knownCount = creditCounts.get(fingerprint)?.count ??
 					(invalidations.has(fingerprint) ? null : normalizeResetCreditCount(row?.resetCredits));

@@ -7,6 +7,7 @@ import { runRotationPolicy } from "../packages/core/lib/custom-rotation/runner.j
 import { terminateRotationTree } from "../packages/core/lib/custom-rotation/process.js";
 import { validateRotation } from "../packages/core/lib/custom-rotation/validate.js";
 import { emptyRotationAccount } from "../packages/core/lib/custom-rotation/observations.js";
+import { RotationInputSchema } from "../packages/core/lib/custom-rotation/fixtures.js";
 import { PluginConfigSchema } from "../packages/core/lib/schemas.js";
 import { getRotationStrategy } from "../packages/core/lib/config.js";
 import type { RotationInput } from "../packages/core/lib/custom-rotation/contract.js";
@@ -128,6 +129,15 @@ describe("bounded Node policy runner", () => {
 });
 
 describe("offline validation", () => {
+	it("normalizes legacy fixtures and accepts subscription observations in version 1", () => {
+		const subscription = {
+			value: { activeStartAt: 100, activeUntilAt: 200, gracePeriodEndAt: null, willRenew: false, isDelinquent: true, billingPeriod: "monthly", planType: "plus" },
+			status: "fresh", observedAt: 110, expiresAt: 120, source: "subscription", scope: "seat",
+		};
+		const result = RotationInputSchema.parse({ ...context, accounts: [{ id: "old" }, { id: "new", subscription }] });
+		expect(result.accounts[0]?.subscription).toEqual(emptyRotationAccount("old").subscription);
+		expect(result.accounts[1]?.subscription).toEqual(subscription);
+	});
 	it("passes synthetic cases when the shipped example honors eligibility", async () => {
 		const result = await validateRotation(resolve("packages/server/assets/rotation/my-policy.mjs"));
 		expect(result.exitCode).toBe(0);

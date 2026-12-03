@@ -9,6 +9,7 @@ import { createRedeemRequestId } from "../packages/core/lib/codex-reset.js";
 import { createUsageAccountFingerprint } from "../packages/core/lib/codex-usage.js";
 import type { AccountMetadataV3, AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
 import { createStorageScope, getStoragePath, setStoragePath } from "../packages/core/lib/storage/state.js";
+import * as subscriptionCache from "../packages/core/lib/subscription-cache.js";
 import { TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount } from "../packages/core/lib/tui-quota-cache.js";
 
 type OverviewResult = { reading: TuiQuotaOverviewAccount } | { error: string; credential: boolean } | undefined;
@@ -19,6 +20,7 @@ vi.mock("../packages/core/lib/tui-quota-overview.js", () => ({ fetchReadOnlyOver
 
 const now = 1_800_000_000_000;
 const interval = 5 * 60_000;
+const subscriptionInterval = 30 * 60_000;
 const manual = { refresh: true };
 const automatic = { refresh: true, automatic: true };
 const endAt = now + 60_000;
@@ -87,7 +89,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it("loads subscriptions without polling fresh quota or writing credentials, then serves the per-instance cache", async () => {
+it("loads subscriptions without polling fresh quota or writing credentials, then shares the cache across registrations", async () => {
 	const { quota, contents, directory, poolPath } = await fixture();
 	expect(await quota({})).toMatchObject({ stale: false, accounts: [unknown] });
 	expect(fetchSubscription).not.toHaveBeenCalled();
@@ -97,7 +99,7 @@ it("loads subscriptions without polling fresh quota or writing credentials, then
 	expect(fetchOverview).not.toHaveBeenCalled();
 	expect(await quota({})).toMatchObject({ accounts: [billing] });
 	const { quota: anotherInstance } = await connect(directory);
-	expect(await anotherInstance({})).toMatchObject({ accounts: [unknown] });
+	expect(await anotherInstance({})).toMatchObject({ accounts: [billing] });
 	vi.mocked(Date.now).mockReturnValue(now + 1);
 	fetchOverview.mockResolvedValueOnce({ reading: overviewRow(account, 0, 75) });
 	expect(await quota(manual)).toMatchObject({ stale: false, accounts: [{ ...billing, fiveHour: { remainingPercent: 75 } }] });
@@ -114,14 +116,15 @@ it("joins a pending automatic refresh across registrations, then lets manual byp
 	fetchSubscription.mockImplementation(async () => Response.json({ active_until: null }));
 	await quota({ subscriptions: true });
 	fetchSubscription.mockClear();
+	const refreshSubscription = vi.spyOn(subscriptionCache, "refreshSubscriptionSnapshot");
 	const pending = Promise.withResolvers<OverviewResult>();
 	fetchOverview.mockReturnValueOnce(pending.promise);
 	const first = quota(automatic);
 	await vi.waitFor(() => expect(fetchedIndices()).toEqual([0]));
 	const second = otherQuota(manual);
 	try {
-		// The other registration reaches its billing read while the quota read is still pending.
-		await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(1));
+		// Both registrations enter their billing pass only after starting or joining quota refresh.
+		await vi.waitFor(() => expect(refreshSubscription).toHaveBeenCalledTimes(2));
 		expect(fetchedIndices()).toEqual([0]);
 	} finally {
 		pending.resolve({ reading: overviewRow(account, 0, 75) });
@@ -129,6 +132,7 @@ it("joins a pending automatic refresh across registrations, then lets manual byp
 	for (const result of await Promise.all([first, second])) {
 		expect(result).toMatchObject({ stale: false, accounts: [{ updatedAt: attemptAt, fiveHour: { remainingPercent: 75 } }] });
 	}
+	expect(fetchSubscription).not.toHaveBeenCalled();
 	const manualAt = attemptAt + interval - 1;
 	vi.mocked(Date.now).mockReturnValue(manualAt);
 	await otherQuota(automatic);
@@ -223,10 +227,10 @@ it.each([
 	expect(fetchedIndices()).toEqual([0, 1, 0, 1]);
 });
 
-it("rechecks at subscription expiry, coalesces callers, and throttles failed attempts", async () => {
+it("rechecks once at each subscription boundary, coalesces callers, and throttles failed attempts", async () => {
 	const { quota } = await fixture();
 	const automaticSubscriptions = { subscriptions: true, automatic: true };
-	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt, is_delinquent: true }));
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt, grace_period_end_timestamp: graceAt, is_delinquent: true }));
 	await quota(automaticSubscriptions);
 	vi.mocked(Date.now).mockReturnValue(endAt - 1);
 	await quota(automaticSubscriptions);
@@ -246,24 +250,49 @@ it("rechecks at subscription expiry, coalesces callers, and throttles failed att
 	await quota({ refresh: true });
 	expect(fetchSubscription).toHaveBeenCalledTimes(2);
 
-	vi.mocked(Date.now).mockReturnValue(endAt + 5 * 60_000);
-	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: null }));
-	expect(await quota(automaticSubscriptions)).toMatchObject({ accounts: [unknown] });
+	vi.mocked(Date.now).mockReturnValue(graceAt - 1);
+	await quota(automaticSubscriptions);
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+	vi.mocked(Date.now).mockReturnValue(graceAt);
+	expect(await quota(automaticSubscriptions)).toMatchObject({ accounts: [{ gracePeriodEndAt: graceAt }] });
 	await quota(automaticSubscriptions);
 	expect(fetchSubscription).toHaveBeenCalledTimes(3);
+
+	vi.mocked(Date.now).mockReturnValue(graceAt + subscriptionInterval - 1);
+	await quota(automaticSubscriptions);
+	expect(fetchSubscription).toHaveBeenCalledTimes(3);
+	vi.mocked(Date.now).mockReturnValue(graceAt + subscriptionInterval);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: null }));
+	expect(await quota(automaticSubscriptions)).toMatchObject({ accounts: [
+		{ isDelinquent: true, subscriptionEndAt: endAt, gracePeriodEndAt: graceAt },
+	] });
+	await quota(automaticSubscriptions);
+	expect(fetchSubscription).toHaveBeenCalledTimes(4);
 });
 
-it("does not fetch with a missing or expiring credential, or reuse a different fingerprint's dates", async () => {
-	const { quota, poolPath } = await fixture();
+it("retains dates after token rotation for the same seat without reusing them for a different seat or account", async () => {
+	const seat = { ...account, organizationId: "FAKE_ORG", accountUserId: "FAKE_USER" };
+	const { quota, poolPath } = await fixture([seat]);
 	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: endAt }));
 	await quota({ refresh: true });
+	const otherSeat = { ...seat, accountUserId: "FAKE_OTHER_USER", refreshToken: "FAKE_OTHER_SEAT_REFRESH", expiresAt: now + 30_000 };
+	const missingAccess = { accountId: "FAKE_SECOND_ACCOUNT", refreshToken: "FAKE_MISSING_ACCESS", addedAt: now, lastUsed: now };
 	const accounts = [
-		{ ...account, refreshToken: "FAKE_REPLACEMENT", expiresAt: now + 30_000 },
-		{ accountId: "FAKE_SECOND_ACCOUNT", refreshToken: "FAKE_MISSING_ACCESS" },
+		{ ...seat, refreshToken: "FAKE_ROTATED_REFRESH" },
+		otherSeat,
+		missingAccess,
 	];
 	await writeFile(poolPath, JSON.stringify({ version: 3, accounts, activeIndex: 0 }));
-	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [unknown, unknown] });
+	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [{ subscriptionEndAt: endAt }, unknown, unknown] });
 	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+
+	const cachePath = subscriptionCache.getSubscriptionCachePath(dirname(poolPath));
+	const renewal = { activeStartAt: null, activeUntilAt: endAt + 60_000, gracePeriodEndAt: null,
+		willRenew: null, isDelinquent: null, billingPeriod: null, planType: null };
+	// A credential-capable caller can still claim both refreshes at the same instant.
+	for (const member of [otherSeat, missingAccess]) {
+		expect(await subscriptionCache.refreshSubscriptionSnapshot(cachePath, member, async () => renewal)).toMatchObject({ dates: renewal });
+	}
 });
 
 const available = (id: string, expiresAt?: number) => ({

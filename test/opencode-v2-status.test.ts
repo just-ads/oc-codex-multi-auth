@@ -1,3 +1,6 @@
+import { mkdtemp } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -6,6 +9,8 @@ const mocks = vi.hoisted(() => ({
 	promptStatus: vi.fn(),
 	resetsParams: vi.fn(),
 	projectRoot: null as string | null,
+	storageDir: "",
+	ensureAccessToken: vi.fn(),
 	quotaStatus: undefined as Record<string, unknown> | undefined,
 	realFormat: false,
 	overviewAccounts: [] as unknown[],
@@ -17,13 +22,14 @@ vi.mock("../packages/core/lib/config.js", async (original) => ({
 	getCodexTuiMaskEmail: () => true,
 }));
 vi.mock("../packages/core/lib/storage.js", () => ({
-	getStoragePath: () => "/tmp/opencode/accounts.json",
+	getStoragePath: () => join(mocks.storageDir, "accounts.json"),
 	loadAccounts: async () => ({ activeIndex: 1, accounts: [
-		{ email: "first@example.com", refreshToken: "private-refresh", accessToken: "private-access", enabled: false },
-		{ accountLabel: "Work", email: "second@example.com", refreshToken: "another-refresh" },
+		{ email: "first@example.com", refreshToken: "private-refresh", accessToken: "private-access", enabled: false, addedAt: 1, lastUsed: 1 },
+		{ accountLabel: "Work", email: "second@example.com", refreshToken: "another-refresh", addedAt: 1, lastUsed: 1 },
 	] }),
 }));
-vi.mock("../packages/core/lib/storage/state.js", () => ({
+vi.mock("../packages/core/lib/storage/state.js", async (original) => ({
+	...await original<typeof import("../packages/core/lib/storage/state.js")>(),
 	getCurrentProjectRoot: () => mocks.projectRoot,
 }));
 vi.mock("../packages/core/lib/tui-quota-cache.js", async (original) => ({
@@ -51,14 +57,17 @@ vi.mock("../packages/core/lib/tui-status.js", async (original) => {
 import { readV2Status, resetV2StatusThrottle } from "../packages/core/lib/opencode-v2-status.js";
 vi.mock("../packages/core/lib/codex-usage.js", async (original) => ({
 	...await original<typeof import("../packages/core/lib/codex-usage.js")>(),
-	ensureCodexUsageAccessToken: vi.fn().mockRejectedValue(new Error("no synthetic token")),
+	ensureCodexUsageAccessToken: mocks.ensureAccessToken,
 }));
 import { resolveDisplayEmail } from "../packages/core/lib/account-display.js";
 import { createUsageAccountFingerprint } from "../packages/core/lib/codex-usage.js";
+import { getSubscriptionCachePath, refreshSubscriptionSnapshot } from "../packages/core/lib/subscription-cache.js";
 import { displayWidth } from "../packages/core/lib/ui/display-text.js";
 
-beforeEach(() => {
+beforeEach(async () => {
 	resetV2StatusThrottle();
+	mocks.storageDir = await mkdtemp(join(homedir(), "v2-status-test-"));
+	mocks.ensureAccessToken.mockReset().mockRejectedValue(new Error("no synthetic token"));
 	mocks.overview.mockReset();
 	mocks.cachedOverview.mockReset();
 	mocks.quotaStatus = undefined;
@@ -80,6 +89,32 @@ it("lists every account with masked identities even when quota is unavailable", 
 		{ index: 2, label: "Work", active: true, enabled: true },
 	]);
 	expect(JSON.stringify(result)).not.toMatch(/private-refresh|private-access|another-refresh|first@example.com|second@example.com/);
+});
+
+it("uses a shared subscription reading without resolving credentials, then retains it on a failed boundary refresh", async () => {
+	const at = 1_800_000_000_000;
+	const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+	const account = { refreshToken: "another-refresh", addedAt: 1, lastUsed: 1 };
+	const dates = {
+		activeStartAt: at - 86_400_000, activeUntilAt: at + 60_000, gracePeriodEndAt: at + 120_000,
+		willRenew: true, isDelinquent: false, billingPeriod: "monthly", planType: "plus",
+	};
+	try {
+		expect(await refreshSubscriptionSnapshot(getSubscriptionCachePath(mocks.storageDir), account, async () => dates))
+			.toMatchObject({ dates, status: "fresh" });
+		mocks.overview.mockResolvedValue(null);
+		const credentialReads = () => mocks.ensureAccessToken.mock.calls.filter(([options]) =>
+			options.account.refreshToken === account.refreshToken).length;
+		expect((await readV2Status({ width: 80 })).accounts[1]).toMatchObject(dates);
+		expect(credentialReads()).toBe(0);
+
+		clock.mockReturnValue(dates.activeUntilAt);
+		expect((await readV2Status({ width: 80 })).accounts[1]).toMatchObject(dates);
+		await readV2Status({ width: 80 });
+		expect(credentialReads()).toBe(1);
+	} finally {
+		clock.mockRestore();
+	}
 });
 
 it("shows independent means of known pool windows, including a disabled account but not an orphan row", async () => {

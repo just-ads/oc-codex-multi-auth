@@ -1,0 +1,150 @@
+import { readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { createUsageAccountKey, type CodexSubscriptionDates } from "./codex-usage.js";
+import type { AccountMetadataV3 } from "./storage.js";
+import { writeFileAtomic } from "./storage/atomic-write.js";
+import { withStorageTransaction } from "./storage/transaction-lock.js";
+import { getTuiQuotaCachePath } from "./tui-quota-cache.js";
+
+const TTL = 30 * 60_000;
+type Entry = { attemptedAt: number; observedAt: number | null; dates: CodexSubscriptionDates | null };
+type Entries = Record<string, Entry>;
+const memory = new Map<string, Entries>();
+const pending = new Map<string, Promise<SubscriptionSnapshot>>();
+
+export type SubscriptionSnapshot = {
+	dates: CodexSubscriptionDates | null;
+	status: "unknown" | "fresh" | "stale";
+	observedAt: number | null;
+	/** End of the observation's freshness, not necessarily the subscription term. */
+	expiresAt: number | null;
+};
+
+export function getSubscriptionCachePath(stateDir?: string): string {
+	return join(dirname(getTuiQuotaCachePath(stateDir)), "oc-codex-multi-auth-subscription.json");
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function timestamp(value: unknown): number | null {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15 ? value : null;
+}
+
+// Do not copy arbitrary upstream strings (including tokens) into a shared file.
+function label(value: unknown, allowed: RegExp): string | null {
+	const slug = typeof value === "string" ? value.trim().toLowerCase() : "";
+	return allowed.test(slug) ? slug : null;
+}
+
+function normalizeDates(value: unknown): CodexSubscriptionDates | null {
+	if (!record(value)) return null;
+	const dates = {
+		activeStartAt: timestamp(value.activeStartAt), activeUntilAt: timestamp(value.activeUntilAt),
+		gracePeriodEndAt: timestamp(value.gracePeriodEndAt),
+		willRenew: typeof value.willRenew === "boolean" ? value.willRenew : null,
+		isDelinquent: typeof value.isDelinquent === "boolean" ? value.isDelinquent : null,
+		billingPeriod: label(value.billingPeriod, /^(?:day|week|month|quarter|year|daily|weekly|monthly|quarterly|yearly|annual|annually)$/),
+		planType: label(value.planType, /^(?:free|go|plus|pro|promax|prolite|team|business|self_serve_business_prolite|enterprise|edu)$/),
+	};
+	return Object.values(dates).some((field) => field !== null) ? dates : null;
+}
+
+async function readDisk(path: string): Promise<Entries> {
+	let data: unknown;
+	try { data = JSON.parse(await readFile(path, "utf8")); }
+	catch (error) {
+		if (error instanceof SyntaxError || (record(error) && error.code === "ENOENT")) return {};
+		throw error;
+	}
+	const entries: Entries = {};
+	if (!record(data) || data.version !== 1 || !record(data.entries)) return entries;
+	for (const [key, raw] of Object.entries(data.entries)) {
+		if (!/^[a-f0-9]{16}$/.test(key) || !record(raw)) continue;
+		const attemptedAt = timestamp(raw.attemptedAt);
+		if (attemptedAt === null) continue;
+		const observedAt = timestamp(raw.observedAt);
+		const dates = observedAt !== null && observedAt <= attemptedAt ? normalizeDates(raw.dates) : null;
+		entries[key] = { attemptedAt, dates, observedAt: dates ? observedAt : null };
+	}
+	return entries;
+}
+
+function remember(path: string, entries: Entries): void {
+	const local = memory.get(path) ?? {};
+	for (const [key, next] of Object.entries(entries)) {
+		const old = local[key];
+		// A read started before a commit can finish after it. Never regress a claim or its result.
+		if (!old || next.attemptedAt > old.attemptedAt || (next.attemptedAt === old.attemptedAt && (next.observedAt ?? -1) >= (old.observedAt ?? -1))) local[key] = next;
+	}
+	memory.set(path, local);
+}
+
+export async function loadSubscriptionCache(cachePath: string): Promise<void> {
+	const path = resolve(cachePath);
+	try { remember(path, await readDisk(path)); } catch { /* Optional cache; retain last known data. */ }
+}
+
+// A claim at/after a boundary consumes it, including on failure or process exit.
+function deadline(at: number, dates: CodexSubscriptionDates | null): number {
+	return Math.min(at + TTL, ...[dates?.activeUntilAt, dates?.gracePeriodEndAt].filter((t): t is number => typeof t === "number" && t > at));
+}
+
+function snapshot(entry: Entry | undefined, now: number): SubscriptionSnapshot {
+	if (!entry?.dates || entry.observedAt === null) return { dates: null, observedAt: null, expiresAt: null, status: "unknown" };
+	const expiresAt = deadline(entry.observedAt, entry.dates);
+	return { dates: { ...entry.dates }, observedAt: entry.observedAt, expiresAt,
+		status: now < expiresAt && entry.attemptedAt === entry.observedAt ? "fresh" : "stale" };
+}
+
+export function readSubscriptionSnapshot(cachePath: string, account: AccountMetadataV3, now = Date.now()): SubscriptionSnapshot {
+	return snapshot(memory.get(resolve(cachePath))?.[createUsageAccountKey(account)], now);
+}
+
+function update(path: string, key: string, change: (old: Entry | undefined) => Entry | undefined): Promise<boolean> {
+	return withStorageTransaction<Entries, Entries, boolean>({
+		storagePath: path, load: () => readDisk(path),
+		persist: (entries) => writeFileAtomic(path, `${JSON.stringify({ version: 1, entries })}\n`),
+		handler: async (entries, persist) => {
+			remember(path, entries);
+			const next = change(entries[key]);
+			if (!next) return false;
+			entries[key] = next;
+			await persist(entries);
+			remember(path, { [key]: next });
+			return true;
+		},
+	});
+}
+
+export function refreshSubscriptionSnapshot(cachePath: string, account: AccountMetadataV3,
+	fetchDates: () => Promise<CodexSubscriptionDates | null>, now = Date.now()): Promise<SubscriptionSnapshot> {
+	const path = resolve(cachePath);
+	const key = createUsageAccountKey(account);
+	const requestKey = `${path}\0${key}`;
+	const inFlight = pending.get(requestKey);
+	if (inFlight) return inFlight;
+	const cached = memory.get(path)?.[key];
+	if (cached && now < deadline(cached.attemptedAt, cached.dates)) {
+		if (cached.observedAt === cached.attemptedAt) return Promise.resolve(snapshot(cached, now));
+		// A peer may still have been fetching when we read its claim. Pick up the
+		// completed result without a lock or another network request.
+		return loadSubscriptionCache(path).then(() => snapshot(memory.get(path)?.[key], now));
+	}
+	const request = (async () => {
+		try {
+			const claimed = await update(path, key, (old) => old && now < deadline(old.attemptedAt, old.dates) ? undefined : {
+				attemptedAt: now, dates: old?.dates ?? null, observedAt: old?.observedAt ?? null,
+			});
+			if (claimed) {
+				const dates = normalizeDates(await fetchDates());
+				// A slow result must not overwrite a newer attempt made by a different process.
+				if (dates) await update(path, key, (old) => old?.attemptedAt === now ? { dates, observedAt: now, attemptedAt: now } : undefined);
+			}
+		} catch { /* Claim failure skips the fetch; backend failure leaves stale data intact. */ }
+		return snapshot(memory.get(path)?.[key], now);
+	})().finally(() => pending.delete(requestKey));
+	pending.set(requestKey, request);
+	return request;
+}

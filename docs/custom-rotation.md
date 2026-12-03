@@ -65,12 +65,13 @@ effects. There is no in-process policy cache or persistent script state.
 
 ## Observations
 
-Each account contains `lastUsed`, `plan`, `primary`, `secondary`, `credits`, and
-`resetCredits`. Each window has `usedPercent`, `resetAtMs`, and `windowMinutes`.
+Each account contains `lastUsed`, `plan`, `primary`, `secondary`, `credits`,
+`resetCredits`, and `subscription`. Each window has `usedPercent`, `resetAtMs`,
+and `windowMinutes`.
 Each observation field carries `value`, `status`, `observedAt`, `expiresAt`,
 `source` and `scope`. Status is `unknown`, `fresh`, `stale`, or `not-applicable`.
 Unknown values are null, never invented zeros. A plan-disabled window is
-not-applicable. Sources are `usage`, `headers`, `reset-list` or null; scope is
+not-applicable. Sources are `usage`, `headers`, `reset-list`, `subscription`, or null; scope is
 `seat`, `workspace` or `unknown` (unknown means the endpoint's finer scope is not
 proven, not that seats are merged). Timestamps are epoch milliseconds.
 
@@ -81,6 +82,15 @@ request cannot overwrite a newer header observation. Freshness expires at those
 intervals; stale values remain visible but should not be treated as fresh quota.
 Observation polling is informational: existing authoritative routing guards still
 decide eligibility, and observation failures do not invent quota or block seats.
+
+`subscription.value` contains `activeStartAt`, `activeUntilAt`,
+`gracePeriodEndAt`, `willRenew`, `isDelinquent`, `billingPeriod`, and `planType`.
+Each value may be null. The snapshot is shared with Desktop and V2 status and
+persisted locally without credentials. Reading it in `select()` does not perform
+file or network I/O. Background lookups are throttled to once per account every
+30 minutes, with one early refresh allowed at each subscription end and grace
+period end. A failed refresh retains the last result as stale. `codex-accounts`
+still reads live subscription data without using this cache.
 
 Credits have `{ balance: string | null, unlimited: boolean }`; balances are not
 converted to numbers. Reset credits expose only an available count. **Custom

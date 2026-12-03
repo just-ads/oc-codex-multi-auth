@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { dirname } from "node:path";
 import type { AccountMetadataV3 } from "../storage.js";
 import { getUsageAccountDedupeKey, mapUsageWindow, type LimitWindow, type UsagePayload } from "../codex-usage.js";
 import { extractAccountUserId } from "../auth/token-utils.js";
 import { parseCodexQuotaWindows } from "../quota-windows.js";
+import { getSubscriptionCachePath, readSubscriptionSnapshot } from "../subscription-cache.js";
 import type { RotationAccount, RotationObservation, RotationWindow } from "./contract.js";
 
 type Identity = Pick<AccountMetadataV3, "accountId" | "accountUserId" | "organizationId" | "refreshToken" | "lastUsed" | "accessToken" | "addedAt">;
@@ -23,6 +25,11 @@ function emptyWindow(): RotationWindow {
 }
 
 export function emptyRotationAccount(id: string, lastUsed = 0): RotationAccount {
+	return { ...emptyRotationState(id, lastUsed), subscription: unknownObservation() };
+}
+
+type RotationState = Omit<RotationAccount, "subscription">;
+function emptyRotationState(id: string, lastUsed = 0): RotationState {
 	return { id, lastUsed, plan: unknownObservation(), primary: emptyWindow(), secondary: emptyWindow(), credits: unknownObservation(), resetCredits: unknownObservation() };
 }
 
@@ -36,12 +43,24 @@ function freshWindow(window: RotationWindow, now: number): RotationWindow {
 }
 
 export class RotationObservations {
-	private readonly accounts = new Map<string, RotationAccount>();
+	private readonly accounts = new Map<string, RotationState>();
 
-	snapshot(account: Identity, scope: string, now: number): RotationAccount {
+	private state(account: Identity, scope: string): RotationState {
 		const id = rotationAccountId(account, scope);
-		const data = this.accounts.get(id) ?? emptyRotationAccount(id);
-		return { ...data, lastUsed: account.lastUsed ?? 0, plan: fresh(data.plan, now), primary: freshWindow(data.primary, now), secondary: freshWindow(data.secondary, now), credits: fresh(data.credits, now), resetCredits: fresh(data.resetCredits, now) };
+		return this.accounts.get(id) ?? emptyRotationState(id);
+	}
+
+	snapshot(account: Identity & { readonly access?: string }, scope: string, now: number): RotationAccount {
+		const data = this.state(account, scope);
+		const identity = { ...account, accessToken: account.accessToken ?? account.access };
+		const { dates, status, observedAt, expiresAt } = readSubscriptionSnapshot(getSubscriptionCachePath(dirname(scope)), identity, now);
+		const subscription: RotationAccount["subscription"] = dates && status !== "unknown" ? {
+			value: {
+				activeStartAt: dates.activeStartAt, activeUntilAt: dates.activeUntilAt, gracePeriodEndAt: dates.gracePeriodEndAt,
+				willRenew: dates.willRenew, isDelinquent: dates.isDelinquent, billingPeriod: dates.billingPeriod, planType: dates.planType,
+			}, status, observedAt, expiresAt, source: "subscription", scope: observationScope(identity),
+		} : unknownObservation();
+		return { ...data, lastUsed: account.lastUsed ?? 0, plan: fresh(data.plan, now), subscription, primary: freshWindow(data.primary, now), secondary: freshWindow(data.secondary, now), credits: fresh(data.credits, now), resetCredits: fresh(data.resetCredits, now) };
 	}
 
 	private field<T>(previous: RotationObservation<T>, value: T | undefined, meta: {
@@ -61,7 +80,7 @@ export class RotationObservations {
 	}
 
 	usage(account: Identity, scope: string, payload: UsagePayload, now: number): void {
-		const data = this.snapshot(account, scope, now);
+		const data = this.state(account, scope);
 		const meta = { now, ttl: 300_000, source: "usage" as const, scope: observationScope(account) };
 		this.accounts.set(data.id, {
 			...data,
@@ -73,7 +92,7 @@ export class RotationObservations {
 	}
 
 	headers(account: Identity, scope: string, headers: Headers, now: number): void {
-		let data = this.snapshot(account, scope, now);
+		let data = this.state(account, scope);
 		for (const window of parseCodexQuotaWindows(headers, now)) {
 			const key = window.kind;
 			data = { ...data, [key]: this.window(data[key], window, { now, source: "headers", scope: observationScope(account) }) };
@@ -82,7 +101,7 @@ export class RotationObservations {
 	}
 
 	resets(account: Identity, scope: string, count: number, now: number): void {
-		const data = this.snapshot(account, scope, now);
+		const data = this.state(account, scope);
 		this.accounts.set(data.id, { ...data, resetCredits: this.field(data.resetCredits, count, { now, ttl: 1_800_000, source: "reset-list", scope: observationScope(account) }) });
 	}
 

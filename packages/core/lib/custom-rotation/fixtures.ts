@@ -6,7 +6,7 @@ function observation<T extends z.ZodType>(value: T) {
 	return z.object({
 		value: value.nullable(), status: z.enum(["unknown", "fresh", "stale", "not-applicable"]),
 		observedAt: z.number().finite().nullable(), expiresAt: z.number().finite().nullable(),
-		source: z.enum(["usage", "headers", "reset-list"]).nullable(),
+		source: z.enum(["usage", "headers", "reset-list", "subscription"]).nullable(),
 		scope: z.enum(["seat", "workspace", "unknown"]),
 	}).strict();
 }
@@ -14,6 +14,11 @@ const WindowSchema = z.object({ usedPercent: observation(z.number().finite()), r
 const AccountSchema = z.object({
 	id: z.string().min(1).max(256), lastUsed: z.number().finite().optional(),
 	plan: observation(z.string()).optional(), primary: WindowSchema.optional(), secondary: WindowSchema.optional(),
+	subscription: observation(z.object({
+		activeStartAt: z.number().finite().nullable(), activeUntilAt: z.number().finite().nullable(),
+		gracePeriodEndAt: z.number().finite().nullable(), willRenew: z.boolean().nullable(),
+		isDelinquent: z.boolean().nullable(), billingPeriod: z.string().nullable(), planType: z.string().nullable(),
+	}).strict()).optional(),
 	credits: observation(z.object({ balance: z.string().nullable(), unlimited: z.boolean() }).strict()).optional(),
 	resetCredits: observation(z.number().int().nonnegative()).optional(),
 }).strict().transform((account): RotationAccount => ({ ...emptyRotationAccount(account.id), ...account }));
