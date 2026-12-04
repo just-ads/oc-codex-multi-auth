@@ -17,10 +17,12 @@ const fixtures = [
 	[true, 0, 24], [true, 67, null], [true, 46, 32], [true, 81, 76], [true, 29, 54],
 ];
 const resetCards = [[28, 5, 16], [], null, [9], [], [20, 10], [], [12], [], [18]];
+const REFRESH_DELAY_MS = 900;
+const refreshErrorsByAccount = new Map([[2, { quota: "timeout" }], [4, { subscription: "network" }]]);
 const resetAccounts = new Set();
 const removedAccounts = new Set();
 const enabledOverrides = new Map();
-let refreshed = 0;
+const refreshCounts = new Map();
 
 function visibleAccounts() {
 	return fixtures.map((entry, i) => ({ id: i + 1, entry })).filter(({ id }) => !removedAccounts.has(id));
@@ -30,11 +32,14 @@ function account(index, id, enabled, fiveHour, weekly) {
 	const cards = resetCards[id - 1];
 	const wasReset = resetAccounts.has(id);
 	enabled = enabledOverrides.get(id) ?? enabled;
+	const refreshErrors = enabled ? refreshErrorsByAccount.get(id) : undefined;
+	const quotaUpdates = refreshCounts.get(id) ?? 0;
 	return {
 		index, enabled, active: enabled && index === 1,
-		fiveHour: { remainingPercent: wasReset ? 100 : fiveHour === null ? null : Math.max(0, fiveHour - refreshed), resetAt: fiveHour === null ? null : fiveHourReset },
+		fiveHour: { remainingPercent: wasReset ? 100 : fiveHour === null ? null : Math.max(0, fiveHour - quotaUpdates), resetAt: fiveHour === null ? null : fiveHourReset },
 		weekly: { remainingPercent: wasReset ? 100 : weekly, resetAt: weekly === null ? null : weeklyReset },
-		updatedAt: enabled ? new Date(2026, 11, 2, 14, 8 + refreshed).getTime() : null,
+		updatedAt: enabled ? new Date(2026, 11, 2, 14, 8 + quotaUpdates).getTime() : null,
+		refreshErrors,
 		isDelinquent: enabled ? index === 2 : null,
 		subscriptionEndAt: enabled ? new Date(2026, 11, index === 2 ? 5 : 28, 16, 30).getTime() : null,
 		gracePeriodEndAt: index === 2 ? new Date(2026, 11, 12, 16, 30).getTime() : null,
@@ -48,9 +53,20 @@ function account(index, id, enabled, fiveHour, weekly) {
 const session = {
 	location: {},
 	server: { client: { rpc: () => ({
-		async quota({ refresh, automatic }) {
-			if (refresh && !automatic) refreshed = (refreshed + 1) % 4;
-			return { accounts: visibleAccounts().map(({ id, entry }, index) => account(index + 1, id, ...entry)), stale: false };
+		async quota({ refresh, automatic, account: selection }) {
+			if (refresh) await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MS));
+			const rows = visibleAccounts();
+			const selected = selection && rows[selection.index - 1];
+			const refreshTargetStale = selection && (!selected || selection.target !== `preview-account-${selected.id}`);
+			if (refresh && !automatic && !refreshTargetStale) {
+				for (const { id, entry } of selected ? [selected] : rows) {
+					if (!(enabledOverrides.get(id) ?? entry[0])) continue;
+					if (selected) refreshErrorsByAccount.delete(id);
+					if (!refreshErrorsByAccount.get(id)?.quota) refreshCounts.set(id, ((refreshCounts.get(id) ?? 0) + 1) % 4);
+				}
+			}
+			return { accounts: rows.map(({ id, entry }, index) => account(index + 1, id, ...entry)), stale: false,
+				...(refreshTargetStale && { refreshTargetStale: true }) };
 		},
 		async redeemResetCredit({ index, target, confirm }) {
 			const id = visibleAccounts()[index - 1]?.id;
