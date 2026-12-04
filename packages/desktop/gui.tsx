@@ -42,14 +42,14 @@ function totalRemainingPercent(accounts: Account[], window: "fiveHour" | "weekly
 }
 
 function formatPercent(value: number | null | undefined) {
-	return value == null ? "–" : `${Math.round(value)}%`;
+	return value === null || value === undefined ? "–" : `${Math.round(value)}%`;
 }
 
 function HeaderWindow(props: { label: string; percent?: number | null }) {
 	return <span style={{ display: "inline-flex", "align-items": "center", gap: "4px" }}>
 		<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
 			<circle cx="6" cy="6" r="4.5" fill="none" stroke={divider} stroke-width="1.25" />
-			<Show when={props.percent != null}>
+			<Show when={props.percent !== null && props.percent !== undefined}>
 				<circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.25"
 					pathLength="100" stroke-dasharray={`${props.percent} 100`} transform="rotate(-90 6 6)" />
 			</Show>
