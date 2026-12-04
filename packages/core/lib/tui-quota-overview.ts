@@ -27,6 +27,7 @@ import {
 } from "./codex-usage.js";
 import { creditsLedger, getCreditsAccountKey, hasSpendableCredits } from "./codex-credits.js";
 import { logDebug, maskString } from "./logger.js";
+import { refreshErrorCode, type RefreshErrorCode } from "./refresh-error.js";
 import type { QuotaOverviewAccount } from "./quota-overview.js";
 import { dirname } from "node:path";
 import { getStoragePath, loadAccounts, type AccountStorageV3 } from "./storage.js";
@@ -107,7 +108,7 @@ export function toOverviewAccount(params: {
 
 type OverviewFetchResult =
 	| { reading: TuiQuotaOverviewAccount }
-	| { error: string; credential: boolean };
+	| { error: string; credential: boolean; reason: RefreshErrorCode };
 
 async function fetchOverviewAccount(
 	storage: AccountStorageV3,
@@ -118,7 +119,7 @@ async function fetchOverviewAccount(
 	if (!account) return undefined;
 	try {
 		if (readOnly && (!account.accessToken || (account.expiresAt ?? 0) <= Date.now() + 30_000)) {
-			return { error: "no unexpired access token", credential: true };
+			return { error: "no unexpired access token", credential: true, reason: "credentials" };
 		}
 		const accessToken = readOnly
 			? account.accessToken
@@ -129,7 +130,7 @@ async function fetchOverviewAccount(
 			accessToken,
 		});
 		if (!accountId) {
-			return { error: "could not resolve account id (re-login may be required)", credential: true };
+			return { error: "could not resolve account id (re-login may be required)", credential: true, reason: "credentials" };
 		}
 		const usage = parseCodexUsagePayload(
 			await fetchCodexUsage({
@@ -150,13 +151,16 @@ async function fetchOverviewAccount(
 			}),
 		};
 	} catch (error) {
+		const credential = isCodexCredentialFailure(error);
+		const reason = credential ? "credentials" : refreshErrorCode(error);
+		if (readOnly) return { error: reason, credential, reason };
 		// The refresh endpoint's error body can echo token material, so the
 		// reason is masked before it is written to a shared cache file.
 		const message = maskString(
 			summarizeCodexErrorMessage(error instanceof Error ? error.message : String(error)),
 		);
 		logDebug(`Failed to fetch pool quota for one account: ${message}`);
-		return { error: message, credential: isCodexCredentialFailure(error) };
+		return { error: message, credential, reason };
 	}
 }
 

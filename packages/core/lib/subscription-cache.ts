@@ -2,17 +2,20 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createUsageAccountKey, type CodexSubscriptionDates } from "./codex-usage.js";
 import type { AccountMetadataV3 } from "./storage.js";
+import { isRefreshErrorCode, refreshErrorCode, type RefreshErrorCode } from "./refresh-error.js";
 import { writeFileAtomic } from "./storage/atomic-write.js";
 import { withStorageTransaction } from "./storage/transaction-lock.js";
 import { getTuiQuotaCachePath } from "./tui-quota-cache.js";
 
 const TTL = 30 * 60_000;
-type Entry = { attemptedAt: number; observedAt: number | null; dates: CodexSubscriptionDates | null };
+type Entry = { attemptedAt: number; observedAt: number | null; dates: CodexSubscriptionDates | null; resultAt?: number; error?: RefreshErrorCode };
 type Entries = Record<string, Entry>;
 const memory = new Map<string, Entries>();
 const pending = new Map<string, Promise<SubscriptionSnapshot>>();
 
 export type SubscriptionSnapshot = {
+	error?: RefreshErrorCode;
+	resultAt?: number;
 	dates: CodexSubscriptionDates | null;
 	status: "unknown" | "fresh" | "stale";
 	observedAt: number | null;
@@ -66,7 +69,9 @@ async function readDisk(path: string): Promise<Entries> {
 		if (attemptedAt === null) continue;
 		const observedAt = timestamp(raw.observedAt);
 		const dates = observedAt !== null && observedAt <= attemptedAt ? normalizeDates(raw.dates) : null;
-		entries[key] = { attemptedAt, dates, observedAt: dates ? observedAt : null };
+		const resultAt = timestamp(raw.resultAt);
+		entries[key] = { attemptedAt, dates, observedAt: dates ? observedAt : null,
+			...(resultAt !== null && resultAt <= attemptedAt ? { resultAt, error: isRefreshErrorCode(raw.error) ? raw.error : undefined } : {}) };
 	}
 	return entries;
 }
@@ -76,7 +81,8 @@ function remember(path: string, entries: Entries): void {
 	for (const [key, next] of Object.entries(entries)) {
 		const old = local[key];
 		// A read started before a commit can finish after it. Never regress a claim or its result.
-		if (!old || next.attemptedAt > old.attemptedAt || (next.attemptedAt === old.attemptedAt && (next.observedAt ?? -1) >= (old.observedAt ?? -1))) local[key] = next;
+		if (!old || next.attemptedAt > old.attemptedAt || (next.attemptedAt === old.attemptedAt &&
+			(next.resultAt ?? next.observedAt ?? -1) >= (old.resultAt ?? old.observedAt ?? -1))) local[key] = next;
 	}
 	memory.set(path, local);
 }
@@ -92,9 +98,10 @@ function deadline(at: number, dates: CodexSubscriptionDates | null): number {
 }
 
 function snapshot(entry: Entry | undefined, now: number): SubscriptionSnapshot {
-	if (!entry?.dates || entry.observedAt === null) return { dates: null, observedAt: null, expiresAt: null, status: "unknown" };
+	const outcome = { ...(entry?.error ? { error: entry.error } : {}), ...(entry?.resultAt !== undefined ? { resultAt: entry.resultAt } : {}) };
+	if (!entry?.dates || entry.observedAt === null) return { ...outcome, dates: null, observedAt: null, expiresAt: null, status: "unknown" };
 	const expiresAt = deadline(entry.observedAt, entry.dates);
-	return { dates: { ...entry.dates }, observedAt: entry.observedAt, expiresAt,
+	return { ...outcome, dates: { ...entry.dates }, observedAt: entry.observedAt, expiresAt,
 		status: now < expiresAt && entry.attemptedAt === entry.observedAt ? "fresh" : "stale" };
 }
 
@@ -135,14 +142,21 @@ export function refreshSubscriptionSnapshot(cachePath: string, account: AccountM
 	const request = (async () => {
 		try {
 			const claimed = await update(path, key, (old) => old && now < deadline(old.attemptedAt, old.dates) ? undefined : {
-				attemptedAt: now, dates: old?.dates ?? null, observedAt: old?.observedAt ?? null,
+				...old, attemptedAt: now, dates: old?.dates ?? null, observedAt: old?.observedAt ?? null,
 			});
 			if (claimed) {
-				const dates = normalizeDates(await fetchDates());
+				let dates: CodexSubscriptionDates | null = null;
+				let error: RefreshErrorCode | undefined;
+				try {
+					const report = await fetchDates();
+					if (report === null) return snapshot(memory.get(path)?.[key], now); // Caller skipped this read.
+					dates = normalizeDates(report); // Valid response without dates is not an error.
+				} catch (cause) { error = refreshErrorCode(cause); }
 				// A slow result must not overwrite a newer attempt made by a different process.
-				if (dates) await update(path, key, (old) => old?.attemptedAt === now ? { dates, observedAt: now, attemptedAt: now } : undefined);
+				await update(path, key, (old) => old?.attemptedAt === now ? { ...old, resultAt: now, error,
+					...(dates ? { dates, observedAt: now } : {}) } : undefined);
 			}
-		} catch { /* Claim failure skips the fetch; backend failure leaves stale data intact. */ }
+		} catch { /* Shared cache unavailable: retain last known state. */ }
 		return snapshot(memory.get(path)?.[key], now);
 	})().finally(() => pending.delete(requestKey));
 	pending.set(requestKey, request);

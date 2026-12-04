@@ -1,22 +1,26 @@
 import { Rpc } from "@opencode/plugin/rpc";
 import { z } from "zod";
+import { refreshErrorCodes } from "./lib/refresh-error.js";
 
 const quotaWindow = z.object({ remainingPercent: z.number().nullable(), resetAt: z.number().nullable() });
+const refreshError = z.enum(refreshErrorCodes);
 const accountSelection = z.object({ index: z.number().int().positive(), target: z.string().min(1) });
 
 export const CodexQuotaRpc = Rpc.define({
 	id: "oc-codex-multi-auth-desktop",
 	methods: {
 		quota: {
-			input: z.object({ refresh: z.boolean().optional(), automatic: z.boolean().optional(), subscriptions: z.boolean().optional() }),
+			input: z.object({ refresh: z.boolean().optional(), automatic: z.boolean().optional(), subscriptions: z.boolean().optional(), account: accountSelection.optional() }),
 			output: z.object({
 				accounts: z.array(z.object({
 					index: z.number().int(), active: z.boolean(), enabled: z.boolean(), accountTarget: z.string().nullable(),
 					isDelinquent: z.boolean().nullable(), subscriptionEndAt: z.number().nullable(), gracePeriodEndAt: z.number().nullable(),
 					planType: z.string().nullable(), resetCredits: z.number().int().nonnegative().nullable(), resetTarget: z.string().nullable(),
 					fiveHour: quotaWindow, weekly: quotaWindow, updatedAt: z.number().nullable(),
+					refreshErrors: z.object({ quota: refreshError.optional(), subscription: refreshError.optional() }).optional(),
 				})),
 				stale: z.boolean(),
+				refreshTargetStale: z.literal(true).optional(),
 			}),
 		},
 		updateAccount: {

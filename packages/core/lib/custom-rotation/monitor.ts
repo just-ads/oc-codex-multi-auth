@@ -155,11 +155,16 @@ export function createRotationMonitor(overrides: Partial<Dependencies> = {}): Ro
 		subscriptionRunning = hydrated.then(() => forEachBatch(async (index, account) => {
 			try {
 				await deps.refreshSubscription(cachePath, account, async () => {
-					if (!canObserve()) return null;
-					const { accessToken } = await getCredentials(index, account);
-					if (!canObserve()) return null;
-					const dates = await deps.subscriptionDates(account, accessToken, controller.signal);
-					return canObserve() ? dates : null;
+					try {
+						if (!canObserve()) return null;
+						const { accessToken } = await getCredentials(index, account);
+						if (!canObserve()) return null;
+						const dates = await deps.subscriptionDates(account, accessToken, controller.signal);
+						return canObserve() ? dates : null;
+					} catch (error) {
+						if (!canObserve()) return null; // Disposing the monitor is not a seat's refresh failure.
+						throw error;
+					}
 				}, deps.now());
 			} catch (error) {
 				if (canObserve()) logWarn("Custom rotation subscription observation unavailable", { reason: error instanceof Error ? error.name : "unknown" });

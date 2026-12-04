@@ -12,7 +12,8 @@ import { createStorageScope, getStoragePath, setStoragePath } from "../packages/
 import * as subscriptionCache from "../packages/core/lib/subscription-cache.js";
 import { TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount } from "../packages/core/lib/tui-quota-cache.js";
 
-type OverviewResult = { reading: TuiQuotaOverviewAccount } | { error: string; credential: boolean } | undefined;
+type RefreshReason = "credentials" | "timeout" | "network" | "unavailable";
+type OverviewResult = { reading: TuiQuotaOverviewAccount } | { error: string; credential: boolean; reason: RefreshReason } | undefined;
 const { fetchOverview } = vi.hoisted(() => ({
 	fetchOverview: vi.fn<(storage: AccountStorageV3, index: number) => Promise<OverviewResult>>(),
 }));
@@ -30,7 +31,8 @@ const otherAccount = { ...account, accountId: "FAKE_OTHER", refreshToken: "FAKE_
 const unknown = { isDelinquent: null, subscriptionEndAt: null, gracePeriodEndAt: null };
 const fetchSubscription = vi.fn<typeof fetch>();
 
-type UpdateAccountInput = { index: number; target: string } & (
+type AccountSelection = { index: number; target: string };
+type UpdateAccountInput = AccountSelection & (
 	{ action: "remove"; confirm: true } | { action: "disable" | "enable" }
 );
 
@@ -50,8 +52,11 @@ function fetchedIndices() {
 }
 
 async function connect(directory: string) {
-	type Quota = (input: { refresh?: boolean; automatic?: boolean; subscriptions?: boolean }) =>
-		Promise<{ stale: boolean; accounts: Array<{ index: number; accountTarget: string | null; resetTarget: string | null; resetCredits: number | null; planType: string | null }> }>;
+	type Quota = (input: { refresh?: boolean; automatic?: boolean; subscriptions?: boolean; account?: AccountSelection }) =>
+		Promise<{ stale: boolean; refreshTargetStale?: boolean; accounts: Array<{
+			index: number; accountTarget: string | null; resetTarget: string | null; resetCredits: number | null; planType: string | null;
+			refreshErrors?: { quota?: RefreshReason; subscription?: RefreshReason };
+		}> }>;
 	type Redeem = (input: { index: number; target: string; confirm: true }) => Promise<{ outcome: string }>;
 	type UpdateAccount = (input: UpdateAccountInput) => Promise<{ outcome: "updated" | "stale" | "failed" }>;
 	const register = vi.fn(async (_rpc: unknown, _handlers: { quota: Quota; redeemResetCredit: Redeem; updateAccount: UpdateAccount }) => ({ dispose: vi.fn() }));
@@ -204,27 +209,97 @@ it.each([
 	const { quota, poolPath } = await fixture([account, otherAccount]);
 	const diskAt = now - diskAge;
 	await writeOverview(poolPath, diskAt, [overviewRow(account, 0)]);
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: now + 3 * interval }));
+	await quota({ subscriptions: true });
 	const attemptAt = now + 1;
 	vi.mocked(Date.now).mockReturnValue(attemptAt);
-	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? { error: "unavailable", credential: false } : undefined);
+	const rawQuotaError = "FAKE_PRIVATE_QUOTA_ERROR";
+	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? {
+		error: rawQuotaError, credential: false, reason: "timeout",
+	} : undefined);
 	const stale = { stale: true, accounts: [
 		{ updatedAt: diskAt, fiveHour: { remainingPercent: 50 } },
 		{ updatedAt: null, fiveHour: { remainingPercent: null } },
 	] };
-	expect(await quota(input)).toMatchObject(stale);
+	const failed = await quota(input);
+	expect(failed).toMatchObject(stale);
+	expect(failed.accounts[0]?.refreshErrors).toEqual({ quota: "timeout" });
+	expect(failed.accounts[1]).not.toHaveProperty("refreshErrors");
+	expect(JSON.stringify(failed)).not.toContain(rawQuotaError);
 	vi.mocked(Date.now).mockReturnValue(attemptAt + interval - 1);
-	expect(await quota(automatic)).toMatchObject(stale);
+	const throttled = await quota(automatic);
+	expect(throttled).toMatchObject(stale);
+	expect(throttled.accounts[0]?.refreshErrors).toEqual({ quota: "timeout" });
 	expect(fetchedIndices()).toEqual([0, 1]);
 	vi.mocked(Date.now).mockReturnValue(attemptAt + interval);
 	fetchOverview.mockImplementation(async (storage, index) => {
 		const account = storage.accounts[index];
 		return account ? { reading: overviewRow(account, index, 85) } : undefined;
 	});
-	expect(await quota(automatic)).toMatchObject({ stale: false, accounts: [
+	const recovered = await quota(automatic);
+	expect(recovered).toMatchObject({ stale: false, accounts: [
 		{ updatedAt: attemptAt + interval, fiveHour: { remainingPercent: 85 } },
 		{ updatedAt: attemptAt + interval, fiveHour: { remainingPercent: 85 } },
 	] });
+	expect(recovered.accounts[0]).not.toHaveProperty("refreshErrors");
 	expect(fetchedIndices()).toEqual([0, 1, 0, 1]);
+});
+
+it("attributes independent quota and subscription failures to the affected rows and clears each on its own success", async () => {
+	const { quota } = await fixture([account, otherAccount, {
+		...account, accountId: "FAKE_DISABLED", refreshToken: "FAKE_DISABLED_REFRESH", enabled: false,
+	}]);
+	const initial = await quota({});
+	for (const row of initial.accounts) expect(row).not.toHaveProperty("refreshErrors");
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: endAt }));
+	await quota({ subscriptions: true });
+
+	vi.mocked(Date.now).mockReturnValue(endAt);
+	const rawSubscriptionError = "FAKE_PRIVATE_SUBSCRIPTION_ERROR";
+	fetchSubscription.mockClear().mockImplementation(async (url) => {
+		const accountId = new URL(String(url)).searchParams.get("account_id");
+		if (accountId === otherAccount.accountId) throw new Error(rawSubscriptionError);
+		return Response.json({ active_until: graceAt });
+	});
+	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? {
+		error: "FAKE_PRIVATE_CREDENTIAL_ERROR", credential: true, reason: "credentials",
+	} : { reading: overviewRow(otherAccount, index, 75) });
+	const failed = await quota(manual);
+	expect(failed.accounts).toMatchObject([
+		{ index: 1, subscriptionEndAt: graceAt, fiveHour: { remainingPercent: 50 } },
+		{ index: 2, subscriptionEndAt: endAt, fiveHour: { remainingPercent: 75 } },
+		{ index: 3, enabled: false },
+	]);
+	expect(failed.accounts.map((row) => row.refreshErrors)).toEqual([
+		{ quota: "credentials" }, { subscription: "network" }, undefined,
+	]);
+	expect(JSON.stringify(failed)).not.toContain(rawSubscriptionError);
+	expect(fetchedIndices()).toEqual([0, 1]);
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+
+	vi.mocked(Date.now).mockReturnValue(endAt + 1);
+	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? { reading: overviewRow(account, 0, 80) } : {
+		error: "FAKE_PRIVATE_OVERVIEW_ERROR", credential: false, reason: "unavailable",
+	});
+	const quotaRecovered = await quota(manual);
+	expect(quotaRecovered.accounts[0]).toMatchObject({ fiveHour: { remainingPercent: 80 } });
+	expect(quotaRecovered.accounts.map((row) => row.refreshErrors)).toEqual([
+		undefined, { quota: "unavailable", subscription: "network" }, undefined,
+	]);
+
+	vi.mocked(Date.now).mockReturnValue(endAt + subscriptionInterval);
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: endAt + 2 * subscriptionInterval }));
+	const subscriptionRecovered = await quota({ subscriptions: true });
+	expect(subscriptionRecovered.accounts[1]).toMatchObject({
+		subscriptionEndAt: endAt + 2 * subscriptionInterval, fiveHour: { remainingPercent: 75 },
+	});
+	expect(subscriptionRecovered.accounts[1]?.refreshErrors).toEqual({ quota: "unavailable" });
+	fetchOverview.mockImplementation(async (storage, index) => {
+		const member = storage.accounts[index];
+		return member ? { reading: overviewRow(member, index, 90) } : undefined;
+	});
+	const recovered = await quota(manual);
+	for (const row of recovered.accounts) expect(row).not.toHaveProperty("refreshErrors");
 });
 
 it("rechecks once at each subscription boundary, coalesces callers, and throttles failed attempts", async () => {
@@ -244,7 +319,7 @@ it("rechecks once at each subscription boundary, coalesces callers, and throttle
 	await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
 	deferred.resolve(new Response(null, { status: 503 }));
 	for (const result of await Promise.all([first, second])) {
-		expect(result.accounts).toMatchObject([{ isDelinquent: true, subscriptionEndAt: endAt }]);
+		expect(result.accounts).toMatchObject([{ isDelinquent: true, subscriptionEndAt: endAt, refreshErrors: { subscription: "unavailable" } }]);
 	}
 	await quota(automaticSubscriptions);
 	await quota({ refresh: true });
@@ -263,9 +338,11 @@ it("rechecks once at each subscription boundary, coalesces callers, and throttle
 	expect(fetchSubscription).toHaveBeenCalledTimes(3);
 	vi.mocked(Date.now).mockReturnValue(graceAt + subscriptionInterval);
 	fetchSubscription.mockResolvedValueOnce(Response.json({ active_until: null }));
-	expect(await quota(automaticSubscriptions)).toMatchObject({ accounts: [
+	const noDates = await quota(automaticSubscriptions);
+	expect(noDates).toMatchObject({ accounts: [
 		{ isDelinquent: true, subscriptionEndAt: endAt, gracePeriodEndAt: graceAt },
 	] });
+	expect(noDates.accounts[0]).not.toHaveProperty("refreshErrors");
 	await quota(automaticSubscriptions);
 	expect(fetchSubscription).toHaveBeenCalledTimes(4);
 });
@@ -277,13 +354,19 @@ it("retains dates after token rotation for the same seat without reusing them fo
 	await quota({ refresh: true });
 	const otherSeat = { ...seat, accountUserId: "FAKE_OTHER_USER", refreshToken: "FAKE_OTHER_SEAT_REFRESH", expiresAt: now + 30_000 };
 	const missingAccess = { accountId: "FAKE_SECOND_ACCOUNT", refreshToken: "FAKE_MISSING_ACCESS", addedAt: now, lastUsed: now };
+	const rotated = { ...seat, accessToken: undefined, refreshToken: "FAKE_ROTATED_REFRESH" };
 	const accounts = [
-		{ ...seat, refreshToken: "FAKE_ROTATED_REFRESH" },
+		rotated,
 		otherSeat,
 		missingAccess,
 	];
 	await writeFile(poolPath, JSON.stringify({ version: 3, accounts, activeIndex: 0 }));
-	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [{ subscriptionEndAt: endAt }, unknown, unknown] });
+	const refresh = await quota({ subscriptions: true });
+	expect(refresh).toMatchObject({ accounts: [{ subscriptionEndAt: endAt }, unknown, unknown] });
+	expect(refresh.accounts[0]).not.toHaveProperty("refreshErrors");
+	expect(refresh.accounts.slice(1).map((row) => row.refreshErrors)).toEqual([
+		{ subscription: "credentials" }, { subscription: "credentials" },
+	]);
 	expect(fetchSubscription).toHaveBeenCalledTimes(1);
 
 	const cachePath = subscriptionCache.getSubscriptionCachePath(dirname(poolPath));
@@ -293,6 +376,15 @@ it("retains dates after token rotation for the same seat without reusing them fo
 	for (const member of [otherSeat, missingAccess]) {
 		expect(await subscriptionCache.refreshSubscriptionSnapshot(cachePath, member, async () => renewal)).toMatchObject({ dates: renewal });
 	}
+	vi.mocked(Date.now).mockReturnValue(endAt);
+	const expired = await quota({ subscriptions: true });
+	expect(expired.accounts[0]).toMatchObject({ subscriptionEndAt: endAt, refreshErrors: { subscription: "credentials" } });
+	for (const row of expired.accounts.slice(1)) expect(row).not.toHaveProperty("refreshErrors");
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+	expect(await subscriptionCache.refreshSubscriptionSnapshot(cachePath, rotated, async () => renewal)).toMatchObject({ dates: renewal });
+	const renewed = await quota({ subscriptions: true });
+	expect(renewed.accounts[0]).toMatchObject({ subscriptionEndAt: renewal.activeUntilAt });
+	expect(renewed.accounts[0]).not.toHaveProperty("refreshErrors");
 });
 
 const available = (id: string, expiresAt?: number) => ({
@@ -418,16 +510,81 @@ it("does not consume when the authoritative count is zero and reports unverified
 	expect(fetchSubscription).toHaveBeenCalledTimes(4);
 });
 
+async function selectAccount(
+	quota: Awaited<ReturnType<typeof connect>>["quota"],
+	index = 1,
+): Promise<AccountSelection> {
+	const row = (await quota({})).accounts.find((entry) => entry.index === index);
+	if (typeof row?.accountTarget !== "string" || !row.accountTarget) throw new Error("Expected a manageable account row");
+	return { index: row.index, target: row.accountTarget };
+}
+
 async function accountUpdateInput(
 	quota: Awaited<ReturnType<typeof connect>>["quota"],
 	action: UpdateAccountInput["action"],
 	index = 1,
 ): Promise<UpdateAccountInput> {
-	const row = (await quota({})).accounts.find((entry) => entry.index === index);
-	if (typeof row?.accountTarget !== "string" || !row.accountTarget) throw new Error("Expected a manageable account row");
-	const target = { index: row.index, target: row.accountTarget };
+	const target = await selectAccount(quota, index);
 	return action === "remove" ? { ...target, action, confirm: true } : { ...target, action };
 }
+
+it("refreshes only the selected row's quota and subscription, without listing reset credits", async () => {
+	const { quota } = await fixture([account, otherAccount], { resetCredits: 2 });
+	const selected = await selectAccount(quota, 2);
+	const { fetchReadOnlyOverviewAccount } = await vi.importActual<typeof import("../packages/core/lib/tui-quota-overview.js")>(
+		"../packages/core/lib/tui-quota-overview.js",
+	);
+	fetchOverview.mockImplementation(fetchReadOnlyOverviewAccount);
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: endAt }));
+	const before = await quota({ subscriptions: true });
+	expect(before.accounts[0]).toMatchObject({ subscriptionEndAt: endAt, resetCredits: 2, fiveHour: { remainingPercent: 50 } });
+	vi.mocked(Date.now).mockReturnValue(endAt);
+	fetchSubscription.mockClear().mockImplementation(async (url) => {
+		switch (new URL(String(url)).pathname) {
+			case "/backend-api/wham/usage":
+				return Response.json({
+					rate_limit: { primary_window: { used_percent: 25, limit_window_seconds: 18_000, reset_after_seconds: 3_600 } },
+					rate_limit_reset_credits: { available_count: 2, applicable_available_count: 1 },
+				});
+			case "/backend-api/subscriptions":
+				return Response.json({ active_until: graceAt });
+			default:
+				return new Response(null, { status: 503 });
+		}
+	});
+
+	const refreshed = await quota({ refresh: true, automatic: false, account: selected });
+	const requests = fetchSubscription.mock.calls.map(([url, options]) => {
+		const { pathname, searchParams } = new URL(String(url));
+		const id = new Headers(options?.headers).get("chatgpt-account-id");
+		return [pathname, id, searchParams.get("account_id")];
+	});
+	expect(requests).toHaveLength(2);
+	expect(requests).toEqual(expect.arrayContaining([
+		["/backend-api/wham/usage", otherAccount.accountId, null],
+		["/backend-api/subscriptions", otherAccount.accountId, otherAccount.accountId],
+	]));
+	expect(refreshed.refreshTargetStale).not.toBe(true);
+	expect(refreshed.accounts).toHaveLength(2);
+	expect(refreshed.accounts[0]).toEqual(before.accounts[0]);
+	expect(refreshed.accounts[1]).toMatchObject({
+		index: 2, subscriptionEndAt: graceAt, updatedAt: endAt, fiveHour: { remainingPercent: 75 },
+	});
+});
+
+it("returns a stale refresh target without fetching when the selected row is reindexed", async () => {
+	const { quota, poolPath } = await fixture([account, otherAccount], { resetCreditsApplicable: 1 });
+	const selected = await selectAccount(quota, 2);
+	await writeFile(poolPath, JSON.stringify({ version: 3, accounts: [otherAccount, account], activeIndex: 0 }));
+
+	const refreshed = await quota({ refresh: true, automatic: false, account: selected });
+	expect(fetchOverview).not.toHaveBeenCalled();
+	expect(fetchSubscription).not.toHaveBeenCalled();
+	expect(refreshed.refreshTargetStale).toBe(true);
+	const newSelection = await selectAccount(quota, 2);
+	expect(newSelection.target).not.toBe(selected.target);
+	expect(refreshed.accounts[1]?.accountTarget).toBe(newSelection.target);
+});
 
 it("rejects an account action after the row identity changes or the pool is reordered", async () => {
 	const { quota, updateAccount, poolPath } = await fixture([account, otherAccount]);

@@ -923,6 +923,9 @@ export async function fetchCodexUsage(params: {
 			method: "GET",
 			headers,
 			signal: controller.signal,
+		}).catch((error: unknown) => {
+			if (controller.signal.aborted || isCodexAbortError(error)) throw createUsageRequestTimeoutError();
+			throw new CodexNetworkError("Usage request failed", { cause: error });
 		});
 		if (!response.ok) {
 			let bodyText = "";
@@ -957,7 +960,7 @@ export async function fetchCodexUsage(params: {
 					"Your authentication token has been invalidated. Please try signing in again.",
 				);
 			}
-			throw new Error(sanitizeCodexApiErrorMessage(response.status, bodyText));
+			throw new CodexApiError(sanitizeCodexApiErrorMessage(response.status, bodyText), { status: response.status });
 		}
 		return (await response.json()) as UsagePayload;
 	} catch (error) {
@@ -1076,12 +1079,18 @@ export async function fetchCodexSubscriptionDates(params: {
 	}
 }
 
-/** Subscription lookup only; the caller owns credential refresh policy. */
-export async function fetchAccountSubscriptionDates(account: AccountMetadataV3, accessToken: string, signal?: AbortSignal) {
+export function subscriptionAccountId(account: AccountMetadataV3, accessToken: string) {
 	const accountId = resolveCodexUsageAccountId({ account, accessToken });
 	// Headers rejects malformed values and can include the rejected value in
 	// its TypeError. Treat a corrupt credential as unavailable for this row.
 	if (!accountId || [accountId, accessToken, account.organizationId ?? ""].some(value => /[^\x21-\x7e]/u.test(value))) return null;
+	return accountId;
+}
+
+/** Subscription lookup only; the caller owns credential refresh policy. */
+export async function fetchAccountSubscriptionDates(account: AccountMetadataV3, accessToken: string, signal?: AbortSignal) {
+	const accountId = subscriptionAccountId(account, accessToken);
+	if (!accountId) return null;
 	return fetchCodexSubscriptionDates({ accountId, accessToken, organizationId: account.organizationId, signal });
 }
 

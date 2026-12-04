@@ -9,7 +9,8 @@ import {
 	consumeCodexResetCredit, createRedeemRequestId, fetchCodexResetCredits, normalizeResetCreditCount, parseCodexResetCredits,
 	type CodexResetConsumePayload, type CodexResetCreditsSummary,
 } from "./lib/codex-reset.js";
-import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId } from "./lib/codex-usage.js";
+import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId, subscriptionAccountId } from "./lib/codex-usage.js";
+import type { RefreshErrorCode } from "./lib/refresh-error.js";
 import { getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
 import { MODEL_FAMILIES } from "./lib/prompts/codex.js";
 import { isKeychainOptInEnabled, readFromKeychain } from "./lib/storage/keychain.js";
@@ -25,8 +26,8 @@ import { CodexQuotaRpc } from "./quota-rpc.js";
 const REFRESH_INTERVAL_MS = 5 * 60_000;
 const redeemingAccounts = new Set<string>();
 
-type UsageEntry = { attemptedAt: number; pending?: Promise<void>; reading?: TuiQuotaOverviewAccount; failedAt?: number };
-type PoolUsage = { users: number; entries: Map<string, UsageEntry>; invalidations: Map<string, number> };
+type UsageEntry = { attemptedAt: number; pending?: Promise<void>; reading?: TuiQuotaOverviewAccount; failedAt?: number; error?: RefreshErrorCode };
+type PoolUsage = { users: number; entries: Map<string, UsageEntry>; invalidations: Map<string, number>; skippedSubscriptionAt: Map<string, number> };
 // Locations backed by the same pool coalesce. Never share observations across storage scopes.
 const usageByPool = new Map<string, PoolUsage>();
 
@@ -38,7 +39,13 @@ function mergeCachedRows(usage: PoolUsage, snapshot: TuiQuotaOverviewSnapshot, m
 		if (fetchedAt >= (entry.reading?.fetchedAt ?? -Infinity)) entry.reading = { ...row, fetchedAt };
 		if (row.invalidatedAt !== undefined) usage.invalidations.set(row.fingerprint,
 			Math.max(usage.invalidations.get(row.fingerprint) ?? -Infinity, row.invalidatedAt));
-		if (row.readFailedAt !== undefined) entry.failedAt = Math.max(entry.failedAt ?? -Infinity, row.readFailedAt);
+		if (row.readFailedAt !== undefined && row.readFailedAt >= (entry.reading?.fetchedAt ?? -Infinity) && row.readFailedAt > (entry.failedAt ?? -Infinity)) {
+			entry.failedAt = row.readFailedAt;
+			entry.error = "unavailable"; // Older/shared snapshots carry no typed reason.
+		} else if (entry.failedAt !== undefined && fetchedAt > entry.failedAt && row.readFailedAt === undefined) {
+			entry.failedAt = undefined;
+			entry.error = undefined;
+		}
 		usage.entries.set(row.fingerprint, entry);
 	}
 }
@@ -67,8 +74,14 @@ async function refreshUsageRow(cachePath: string, usage: PoolUsage, pool: Accoun
 			const committed = await mergeTuiQuotaOverviewAccounts(cachePath, [row], fetchedAt).catch(() => undefined);
 			if (committed) mergeCachedRows(usage, committed, new Set([fingerprint]));
 			else if (generation === usage.invalidations.get(fingerprint) && fetchedAt >= (entry.reading?.fetchedAt ?? -Infinity)) entry.reading = row;
-			if (fetchedAt >= (entry.failedAt ?? -Infinity)) entry.failedAt = undefined;
-		} else entry.failedAt = Math.max(now, entry.failedAt ?? -Infinity);
+			if (fetchedAt >= (entry.failedAt ?? -Infinity)) {
+				entry.failedAt = undefined;
+				entry.error = undefined;
+			}
+		} else if (result && now >= (entry.failedAt ?? -Infinity)) {
+			entry.failedAt = now;
+			entry.error = result.reason;
+		}
 	}).finally(() => { entry.pending = undefined; });
 	return entry.pending;
 }
@@ -133,7 +146,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 	const stateDir = run(() => dirname(getStoragePath()));
 	const cachePath = join(stateDir, TUI_QUOTA_OVERVIEW_CACHE_FILE);
 	const subscriptionCachePath = getSubscriptionCachePath(stateDir);
-	const usage: PoolUsage = usageByPool.get(cachePath) ?? { users: 0, entries: new Map(), invalidations: new Map() };
+	const usage: PoolUsage = usageByPool.get(cachePath) ?? { users: 0, entries: new Map(), invalidations: new Map(), skippedSubscriptionAt: new Map() };
 	usageByPool.set(cachePath, usage);
 	usage.users++;
 	let released = false;
@@ -143,7 +156,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 		if (--usage.users === 0) usageByPool.delete(cachePath);
 	};
 	const resetSecret = randomBytes(32);
-	const { invalidations } = usage;
+	const { invalidations, skippedSubscriptionAt } = usage;
 	const uncertainCredits = new Map<string, string>();
 	const creditCounts = new Map<string, CreditCountEntry>();
 	function resetTarget(index: number, fingerprint: string) {
@@ -182,10 +195,14 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 	async function refreshSubscriptions(accounts: FingerprintedAccount[]) {
 		// Match quota polling's limit of two accounts per pass at a time.
 		for (let offset = 0; offset < accounts.length; offset += 2) {
-			await Promise.all(accounts.slice(offset, offset + 2).map(async ({ account }) => {
+			await Promise.all(accounts.slice(offset, offset + 2).map(async ({ account, fingerprint }) => {
+				if (account.enabled === false) return;
 				const accessToken = account.accessToken;
 				// A read-only Desktop caller with no usable token must not claim a refresh from V2.
-				if (typeof accessToken !== "string" || !accessToken.trim() || (account.expiresAt ?? 0) <= Date.now() + 30_000) return;
+				if (typeof accessToken !== "string" || !accessToken.trim() || (account.expiresAt ?? 0) <= Date.now() + 30_000 || !subscriptionAccountId(account, accessToken)) {
+					if (readSubscriptionSnapshot(subscriptionCachePath, account).status !== "fresh") skippedSubscriptionAt.set(fingerprint, Date.now());
+					return;
+				}
 				await refreshSubscriptionSnapshot(subscriptionCachePath, account, () => fetchAccountSubscriptionDates(account, accessToken));
 			}));
 		}
@@ -196,7 +213,11 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				readPool(), readTuiQuotaOverviewSnapshot(cachePath), loadSubscriptionCache(subscriptionCachePath),
 			]);
 			const poolAccounts = (pool?.accounts ?? []).map((account) => ({ account, fingerprint: createUsageAccountFingerprint(account) }));
+			const selection = input.account;
+			const selected = selection && poolAccounts[selection.index - 1];
+			const refreshTargetStale = selection && (!selected || selection.target !== accountTarget(selection.index, selected.account));
 			const members = new Set(poolAccounts.map(({ fingerprint }) => fingerprint));
+			for (const fingerprint of skippedSubscriptionAt.keys()) if (!members.has(fingerprint)) skippedSubscriptionAt.delete(fingerprint);
 			if (disk) mergeCachedRows(usage, disk, members);
 			const visibleRow = (fingerprint: string) => {
 				const row = usage.entries.get(fingerprint)?.reading;
@@ -207,16 +228,19 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				for (const [fingerprint, entry] of usage.entries) {
 					if (!members.has(fingerprint) && !entry.pending && Date.now() - entry.attemptedAt >= REFRESH_INTERVAL_MS) usage.entries.delete(fingerprint);
 				}
-				const indices = deduplicateUsageAccountIndices(pool);
+				const indices = selection ? [selection.index - 1] : deduplicateUsageAccountIndices(pool);
 				for (let offset = 0; offset < indices.length; offset += 2) {
 					await Promise.all(indices.slice(offset, offset + 2).map((index) => refreshUsageRow(cachePath, usage, pool, index, !!input.automatic)));
 				}
 			};
-			await Promise.all([
-				input.refresh ? refreshUsage() : undefined,
-				input.refresh || input.subscriptions ? refreshSubscriptions(poolAccounts) : undefined,
-			]);
-			if (input.refresh || input.subscriptions) {
+			// A shifted/replaced row must never turn a targeted read into a pool refresh.
+			if (!refreshTargetStale && selected?.account.enabled !== false) {
+				await Promise.all([
+					input.refresh ? refreshUsage() : undefined,
+					input.refresh || input.subscriptions ? refreshSubscriptions(selected ? [selected] : poolAccounts) : undefined,
+				]);
+			}
+			if (!selection && (input.refresh || input.subscriptions)) {
 				// An applicable-now count takes the place of the banked count in
 				// the overview. List credits to disambiguate it, and after a spend.
 				const accounts = poolAccounts.filter(({ fingerprint }) => typeof visibleRow(fingerprint)?.resetCreditsApplicable === "number" || creditCounts.has(fingerprint));
@@ -247,11 +271,19 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				const fiveHour = window(300);
 				const weekly = window(10080);
 				if (!observed) stale = true;
-				const { dates } = readSubscriptionSnapshot(subscriptionCachePath, account, now);
+				const subscription = readSubscriptionSnapshot(subscriptionCachePath, account, now);
+				const { dates } = subscription;
+				const skippedAt = skippedSubscriptionAt.get(fingerprint);
+				if (skippedAt !== undefined && (subscription.resultAt ?? subscription.observedAt ?? -Infinity) >= skippedAt) skippedSubscriptionAt.delete(fingerprint);
+				const subscriptionError = skippedSubscriptionAt.has(fingerprint) ? "credentials" as const : subscription.error;
+				const quotaError = usage.entries.get(fingerprint)?.error;
 				const planType = dates?.planType?.trim() || row?.planType?.trim() || null;
 				const knownCount = creditCounts.get(fingerprint)?.count ??
 					(invalidations.has(fingerprint) ? null : normalizeResetCreditCount(row?.resetCredits));
 				return { index: index + 1, active: index === pool?.activeIndex, enabled: account.enabled !== false,
+					...(account.enabled !== false && (quotaError || subscriptionError) ? { refreshErrors: {
+						...(quotaError ? { quota: quotaError } : {}), ...(subscriptionError ? { subscription: subscriptionError } : {}),
+					} } : {}),
 					accountTarget: accountTarget(index + 1, account),
 					isDelinquent: dates?.isDelinquent ?? null, subscriptionEndAt: dates?.activeUntilAt ?? null,
 					gracePeriodEndAt: dates?.gracePeriodEndAt ?? null,
@@ -259,7 +291,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 					resetTarget: resetCredentials(account) ? resetTarget(index + 1, fingerprint) : null,
 					fiveHour, weekly, updatedAt };
 			});
-			return { accounts, stale };
+			return { accounts, stale, ...(refreshTargetStale ? { refreshTargetStale: true as const } : {}) };
 		}),
 		updateAccount: (input) => run(async (): Promise<{ outcome: "updated" | "stale" | "failed" }> => {
 			const { index, target, action } = input;

@@ -30,6 +30,7 @@ import {
 import { loadAccounts, saveAccounts, type AccountStorageV3 } from "../packages/core/lib/storage.js";
 import { setStoragePathDirect } from "../packages/core/lib/storage/state.js";
 import { formatQuotaDetailsText, type CompactQuotaStatus } from "../packages/core/lib/tui-status.js";
+import { fetchReadOnlyOverviewAccount } from "../packages/core/lib/tui-quota-overview.js";
 
 describe("Codex subscription dates", () => {
 	it("parses Unix-second timestamps and preserves missing dates as null", () => {
@@ -772,6 +773,19 @@ describe("disabled usage windows (issue #194)", () => {
 describe("Codex usage endpoint", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it("returns only safe failure codes for Desktop reads", async () => {
+		const fetch = vi.fn().mockRejectedValueOnce(new DOMException("FAKE_RAW", "AbortError"))
+			.mockRejectedValueOnce(new TypeError("FAKE_RAW"))
+			.mockResolvedValueOnce(new Response("FAKE_RAW", { status: 403 }))
+			.mockResolvedValueOnce(new Response("FAKE_RAW", { status: 500 }));
+		vi.stubGlobal("fetch", fetch);
+		const member = makeAccount({ accountId: "FAKE_ID", accessToken: "FAKE_ACCESS", expiresAt: Date.now() + 300_000 });
+		for (const reason of ["timeout", "network", "credentials", "unavailable"]) {
+			const result = await fetchReadOnlyOverviewAccount({ version: 3, activeIndex: 0, accounts: [member] }, 0);
+			expect(result).toMatchObject({ reason, error: reason });
+		}
 	});
 
 	it("fetches free-plan quotas without selecting a model", async () => {

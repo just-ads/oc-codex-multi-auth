@@ -82,7 +82,8 @@ describe("subscription cache", () => {
 		expect(fetchDates).toHaveBeenCalledTimes(1);
 
 		const atActiveEnd = await cache.refreshSubscriptionSnapshot(path, primary, fetchDates, activeUntilAt);
-		expect(atActiveEnd).toMatchObject({ status: "stale", dates: expiring, observedAt: NOW, expiresAt: activeUntilAt });
+		expect(atActiveEnd).toMatchObject({ status: "stale", dates: expiring, observedAt: NOW, expiresAt: activeUntilAt, error: "unavailable" });
+		expect(await readFile(path, "utf8")).not.toContain("FAKE boundary failure");
 		expect(fetchDates).toHaveBeenCalledTimes(2);
 		await cache.refreshSubscriptionSnapshot(path, primary, fetchDates, activeUntilAt + 1);
 		expect(fetchDates).toHaveBeenCalledTimes(2);
@@ -91,6 +92,7 @@ describe("subscription cache", () => {
 		cache = await importCache();
 		await cache.loadSubscriptionCache(path);
 		await cache.refreshSubscriptionSnapshot(path, primary, fetchDates, gracePeriodEndAt - 1);
+		expect(cache.readSubscriptionSnapshot(path, primary).error).toBe("unavailable");
 		expect(fetchDates).toHaveBeenCalledTimes(2);
 		const atGraceEnd = await cache.refreshSubscriptionSnapshot(path, primary, fetchDates, gracePeriodEndAt);
 		expect(atGraceEnd).toMatchObject({ dates: expiring, observedAt: NOW });

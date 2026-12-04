@@ -10,8 +10,10 @@ const quotaDateOptions: Intl.DateTimeFormatOptions = {
 	month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
 };
 
+type AccountSelection = { index: number; target: string };
+
 function requestQuota(session: MountedSession, location: NonNullable<MountedSession["location"]>,
-	input: { refresh?: boolean; subscriptions?: boolean; automatic?: boolean }, signal: AbortSignal) {
+	input: { refresh?: boolean; subscriptions?: boolean; automatic?: boolean; account?: AccountSelection }, signal: AbortSignal) {
 	return session.server.client.rpc(CodexQuotaRpc).quota(input, { location, signal });
 }
 
@@ -139,6 +141,24 @@ function Subscription(props: { account: Account; formatDate: (timestamp: number)
 	</details>;
 }
 
+function AccountRefreshErrors(props: { account: Account; pending: boolean; t: Translate }) {
+	const quota = () => props.pending ? undefined : props.account.refreshErrors?.quota;
+	const subscription = () => props.pending ? undefined : props.account.refreshErrors?.subscription;
+	return <div aria-live="polite" style={{ position: quota() || subscription() ? undefined : "absolute" }}>
+		<Show when={quota() || subscription()}>
+			<div style={{ color: text, "font-size": "11px" }}>
+				<strong>{props.t("account.refreshFailed")}</strong>
+				<Show when={quota()}>{(reason) => <div>{props.t("account.quotaRefreshError", {
+					reason: props.t(`refreshError.${reason()}`),
+				})}</div>}</Show>
+				<Show when={subscription()}>{(reason) => <div>{props.t("account.subscriptionRefreshError", {
+					reason: props.t(`refreshError.${reason()}`),
+				})}</div>}</Show>
+			</div>
+		</Show>
+	</div>;
+}
+
 function RefreshButton(props: { disabled: boolean; onClick: () => void; t: Translate }) {
 	return <button type="button" title={props.t("refresh.title")}
 		style={{ ...buttonStyle, display: "inline-flex", "align-items": "center", gap: "4px",
@@ -240,12 +260,14 @@ export default Plugin.define({
 			render(props) {
 				const data = () => reading(props.session)[0]();
 				const [loading, setLoading] = createSignal(false);
+				const [pendingAccountRefresh, setPendingAccountRefresh] = createSignal<AccountSelection>();
 				const [refreshBlocked, setRefreshBlocked] = createSignal(false);
 				const [failed, setFailed] = createSignal(false);
 				const [accountNotice, setAccountNotice] = createSignal<Parameters<Translate>>();
 				const showNotice = (...args: Parameters<Translate>) => { setAccountNotice(args); };
 				const refreshDisabled = () => refreshBlocked() || !props.session.location;
 				let refresh: (() => void) | undefined;
+				let refreshAccount: ((account: Account) => void) | undefined;
 				let mutate: ((account: Account, action: AccountAction) => Promise<void>) | undefined;
 				let previous: MountedSession | undefined;
 				createEffect(() => {
@@ -263,8 +285,8 @@ export default Plugin.define({
 					let manualPending = false;
 					let mutating = false;
 					let requestVersion = 0;
-					const load = async (manual: boolean, onOpen = false) => {
-						if (mutating || manualPending || (!manual && automaticPending)) return;
+					const load = async (manual: boolean, onOpen = false, account?: AccountSelection) => {
+						if (mutating || manualPending || (automaticPending && (!manual || account))) return;
 						if (onOpen) {
 							const now = Date.now();
 							for (const [key, timestamp] of panelOpenChecks) {
@@ -278,24 +300,36 @@ export default Plugin.define({
 							manualPending = true;
 							setRefreshBlocked(true);
 						} else automaticPending = true;
+						if (account) setPendingAccountRefresh(account);
 						const version = ++requestVersion;
 						setLoading(true);
 						setFailed(false);
 						try {
-							const latest = await requestQuota(session, location, { refresh: true, automatic: !manual }, controller.signal);
-							if (!controller.signal.aborted && version === requestVersion) setData(latest);
+							const latest = await requestQuota(session, location, {
+								refresh: true, automatic: !manual, ...(account && { account }),
+							}, controller.signal);
+							if (!controller.signal.aborted && version === requestVersion) {
+								setData(latest);
+								if (latest.refreshTargetStale) showNotice("account.stale");
+							}
 						} catch {
 							if (!controller.signal.aborted && version === requestVersion) setFailed(true);
 						} finally {
 							if (manual) manualPending = false;
 							else automaticPending = false;
 							if (!controller.signal.aborted) {
+								if (account) setPendingAccountRefresh(undefined);
 								setLoading(manualPending || automaticPending);
 								setRefreshBlocked(manualPending);
 							}
 						}
 					};
 					refresh = () => { void load(true); };
+					refreshAccount = (account) => {
+						if (!account.enabled || !account.accountTarget || !account.refreshErrors || controller.signal.aborted) return;
+						setAccountNotice(undefined);
+						void load(true, false, { index: account.index, target: account.accountTarget });
+					};
 					mutate = async (account, action) => {
 						const { index } = account;
 						const target = action === "reset" ? account.resetTarget : account.accountTarget;
@@ -354,7 +388,9 @@ export default Plugin.define({
 						controller.abort();
 						clearInterval(interval);
 						refresh = undefined;
+						refreshAccount = undefined;
 						mutate = undefined;
+						setPendingAccountRefresh(undefined);
 						setLoading(false);
 						setRefreshBlocked(false);
 					});
@@ -381,6 +417,10 @@ export default Plugin.define({
 						</summary>
 					<ul style={{ display: "grid", gap: "8px", margin: 0, padding: 0, "list-style": "none" }}>
 						<Index each={data()?.accounts}>{(account) => {
+							const refreshing = () => {
+								const pending = pendingAccountRefresh();
+								return pending?.index === account().index && pending.target === account().accountTarget;
+							};
 							const updatedTitle = () => {
 								const updatedAt = account().updatedAt;
 								return updatedAt === null ? undefined : t("account.updatedAt", { date: formatDate(updatedAt) });
@@ -400,10 +440,18 @@ export default Plugin.define({
 										{plan()}
 									</span>}</Show>
 								</div>
+								<AccountRefreshErrors account={account()} pending={refreshing()} t={t} />
 								<Windows account={account()} t={t} formatDate={formatDate} />
 								<ResetCredits account={account()} busy={loading()} run={() => void mutate?.(account(), "reset")} t={t} />
 								<Subscription account={account()} t={t} formatDate={formatSubscriptionDate} />
 								<div style={{ ...controls, "justify-content": "flex-end" }}>
+									<Show when={account().enabled && (refreshing() || account().refreshErrors?.quota || account().refreshErrors?.subscription)}>
+										<button type="button" style={buttonStyle} disabled={loading() || refreshDisabled() || !account().accountTarget}
+											title={t("account.refreshTitle", { index: account().index })}
+											aria-label={refreshing() ? t("account.refreshing") : t("account.refreshTitle", { index: account().index })}
+											aria-busy={refreshing()}
+											onClick={() => refreshAccount?.(account())}>{t(refreshing() ? "account.refreshing" : "refresh")}</button>
+									</Show>
 									<button type="button" style={buttonStyle} disabled={loading() || !account().accountTarget}
 										onClick={() => void mutate?.(account(), account().enabled ? "disable" : "enable")}>
 										{t(account().enabled ? "account.disable" : "account.enable")}
