@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recoverWarmedAccount } from "../packages/core/lib/accounts/warm-recovery.js";
 import { AccountManager } from "../packages/core/lib/accounts.js";
+import { CodexNetworkError } from "../packages/core/lib/errors.js";
 import { loadAccounts, saveAccounts, setStoragePathDirect, withAccountStorageTransaction, type AccountMetadataV3 } from "../packages/core/lib/storage.js";
 
 describe("warm recovery evidence", () => {
@@ -108,8 +109,9 @@ describe("warm recovery scoped block cleanup", () => {
 		await saveAccounts({ version: 3, activeIndex: 0, accounts: [account] });
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("usage endpoint unreachable"));
 
-		await expect(recoverWarmedAccount({ account, model: "gpt-5-codex", accessToken: "fake-access" }))
-			.rejects.toThrow("usage endpoint unreachable");
+		const recovery = recoverWarmedAccount({ account, model: "gpt-5-codex", accessToken: "fake-access" });
+		await expect(recovery).rejects.toBeInstanceOf(CodexNetworkError);
+		await expect(recovery).rejects.toHaveProperty("message", "Usage request failed");
 
 		const stored = (await loadAccounts())?.accounts[0];
 		expect(stored?.rateLimitResetTimes?.[modelKey]).toBeUndefined();

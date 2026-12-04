@@ -298,7 +298,7 @@ describe("codex-reset tool", () => {
 		) as { redeemed: boolean; usageError: string | null; error?: string };
 
 		expect(parsed.redeemed).toBe(true);
-		expect(parsed.usageError).toContain("network down");
+		expect(parsed.usageError).toBe("Usage request failed");
 		// The consume schema is stable: `error` is always present, null here.
 		expect(parsed.error).toBeNull();
 	});
