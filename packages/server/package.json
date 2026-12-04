@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth",
-  "version": "6.37.0",
+  "version": "6.38.0",
   "description": "OpenCode Agent tools for Codex accounts, with automatic activation of Codex Core",
   "type": "module",
   "main": "./dist/index.js",
@@ -74,7 +74,7 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@ads/oc-codex-multi-auth-core": "1.3.0",
+    "@ads/oc-codex-multi-auth-core": "1.4.0",
     "@opencode-ai/plugin": "1.19.6",
     "@opencode-ai/sdk": "1.19.6",
     "@opencode/plugin": "2.4.3",

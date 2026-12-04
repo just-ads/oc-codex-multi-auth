@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-core",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "OpenCode Codex OAuth, account-pool management, model routing, and quota services",
   "type": "module",
   "license": "MIT",
