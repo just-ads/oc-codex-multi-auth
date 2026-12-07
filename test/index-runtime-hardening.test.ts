@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -22,7 +23,7 @@ import { resetTrackers } from "../packages/core/lib/rotation.js";
 
 const captured = vi.hoisted((): {
 	contexts: ToolContext[];
-	watchCalls: { path: unknown; listener: () => void }[];
+	watchCalls: { path: unknown; listener: () => void; runInScope: ReturnType<typeof AsyncLocalStorage.snapshot> }[];
 	unwatchCalls: { path: unknown; listener: unknown }[];
 	reads: Promise<unknown>[];
 	maxRetries?: number;
@@ -43,7 +44,8 @@ const captured = vi.hoisted((): {
 vi.mock("node:fs", async (original) => ({
 	...await original<typeof import("node:fs")>(),
 	watchFile: vi.fn((path: unknown, _options: unknown, listener: () => void) => {
-		captured.watchCalls.push({ path, listener });
+		// Real StatWatcher callbacks inherit the scope active when the watcher starts.
+		captured.watchCalls.push({ path, listener, runInScope: AsyncLocalStorage.snapshot() });
 	}),
 	unwatchFile: vi.fn((path: unknown, listener: unknown) => {
 		captured.unwatchCalls.push({ path, listener });
@@ -119,7 +121,7 @@ vi.mock("../packages/core/lib/request/fetch-helpers.js", async (original) => {
 
 import { createV1Plugin } from "./helpers/v1-plugin.js";
 import * as logger from "../packages/core/lib/logger.js";
-import { setStoragePathDirect } from "../packages/core/lib/storage.js";
+import { setStoragePath, setStoragePathDirect } from "../packages/core/lib/storage.js";
 
 type PluginInstance = Awaited<ReturnType<typeof createV1Plugin>>;
 
@@ -176,14 +178,17 @@ describe("index runtime hardening", () => {
 	};
 
 	const tick = async () => {
-		const listener = captured.watchCalls.at(-1)?.listener;
-		expect(listener).toBeTypeOf("function");
-		listener?.();
+		const watcher = captured.watchCalls.at(-1);
+		expect(watcher?.path).toBe(path);
+		watcher?.runInScope(watcher.listener);
 		await drainReads();
 	};
 
 	const settle = async () => {
-		await vi.advanceTimersByTimeAsync(500);
+		const watcher = captured.watchCalls.at(-1);
+		if (!watcher) throw new Error("Missing accounts watcher");
+		// Unlike native timers, fake timers run in the scope that advances the clock.
+		await watcher.runInScope(() => vi.advanceTimersByTimeAsync(500));
 		await drainReads();
 	};
 
@@ -215,9 +220,13 @@ describe("index runtime hardening", () => {
 		vi.useFakeTimers();
 		vi.stubEnv("CODEX_RETRY_ALL_UNBOUNDED", "1");
 		vi.spyOn(logger, "logWarn").mockImplementation(() => {});
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network request in runtime test"));
 		directory = await fs.mkdtemp(join(tmpdir(), "index-runtime-"));
+		vi.stubEnv("OPENCODE_STATE_DIR", join(directory, "state"));
+		vi.stubEnv("XDG_DATA_HOME", join(directory, "data"));
 		path = join(directory, "accounts.json");
-		setStoragePathDirect(path);
+		// Use the fixture inside whichever runtime scope selects storage.
+		vi.mocked(setStoragePath).mockImplementation(() => setStoragePathDirect(path));
 		captured.accountsPath = path;
 		await fs.writeFile(path, JSON.stringify(storage([account()])));
 		captured.contexts.length = 0;
@@ -245,7 +254,7 @@ describe("index runtime hardening", () => {
 			await context.cachedAccountManagerRef.current?.flushPendingSave();
 			context.cachedAccountManagerRef.current?.disposeShutdownHandler();
 		}
-		setStoragePathDirect(null);
+		vi.mocked(setStoragePath).mockReset();
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
 		vi.useRealTimers();
@@ -462,7 +471,7 @@ describe("index runtime hardening", () => {
 
 	describe("host auth.json backfill", () => {
 		it("writes to XDG_DATA_HOME/opencode/auth.json atomically with mode 0600", async () => {
-			const xdg = await fs.mkdtemp(join(tmpdir(), "xdg-data-"));
+			const xdg = join(directory, "backfill-data");
 			vi.stubEnv("XDG_DATA_HOME", xdg);
 			const plugin = await Reflect.apply(createV1Plugin, undefined, [
 				{ client: client() },

@@ -120,15 +120,34 @@ export async function acquireV1Runtime(input: PluginInput) {
 }
 
 export async function OpenAIOAuthPlugin(input: PluginInput): Promise<Hooks & { dispose: () => Promise<void> }> {
-	const { runtime, release } = await acquireV1Runtime(input);
+	const { runtime, run, release } = await acquireV1Runtime(input);
+	const bind = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A) => run(() => fn(...args));
 	try {
-		await runtime.initializeHostAuth();
+		await run(() => runtime.initializeHostAuth());
+		const auth = runtime.auth;
+		const loader = auth?.loader;
 		return {
-			auth: runtime.auth,
-			"chat.headers": runtime["chat.headers"],
+			// The host calls fetch and OAuth callbacks separately, after loader/authorize return.
+			auth: auth && {
+				...auth,
+				loader: loader && bind(async (...args: Parameters<typeof loader>) => {
+					const options = await loader(...args);
+					return typeof options.fetch === "function" ? { ...options, fetch: bind(options.fetch as typeof fetch) } : options;
+				}),
+				methods: auth.methods.map((method) => method.type === "oauth" ? {
+					...method,
+					authorize: bind(async (inputs?: Record<string, string>) => {
+						const result = await method.authorize(inputs);
+						return result.method === "code"
+							? { ...result, callback: (code: string) => run(() => result.callback(code)) }
+							: { ...result, callback: () => run(() => result.callback()) };
+					}),
+				} : method),
+			},
+			"chat.headers": runtime["chat.headers"] && bind(runtime["chat.headers"]),
 			event: async (input) => {
 				if (input.event.type === "server.instance.disposed") await release();
-				else await runtime.event?.(input);
+				else await run(() => runtime.event?.(input));
 			},
 			dispose: release,
 		};

@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createOpencodeClient } from "@opencode-ai/sdk";
+import type { PluginInput } from "@opencode-ai/plugin";
 import type { ToolContext } from "../packages/server/tools/index.js";
 
 const captured = vi.hoisted((): {
@@ -51,6 +52,7 @@ vi.mock("../packages/core/lib/storage.js", async (original) => ({
 }));
 
 import { createV1Plugin } from "./helpers/v1-plugin.js";
+import { acquireV1Runtime } from "../packages/core/index.js";
 import { AccountManager } from "../packages/core/lib/accounts.js";
 import * as logger from "../packages/core/lib/logger.js";
 import { saveAccounts, setStoragePathDirect } from "../packages/core/lib/storage.js";
@@ -60,6 +62,7 @@ describe("accounts live reload", () => {
 	let directory: string;
 	let path: string;
 	let plugin: Awaited<ReturnType<typeof createV1Plugin>>;
+	let run: Awaited<ReturnType<typeof acquireV1Runtime>>["run"];
 	let request: typeof fetch;
 	const storage = (enabled: boolean) => ({
 		version: 3 as const,
@@ -77,8 +80,10 @@ describe("accounts live reload", () => {
 		captured.listener?.();
 		await drainReads();
 	};
+	// Fake timers do not restore the runtime scope.
+	const advanceTimers = (ms: number) => run(() => vi.advanceTimersByTimeAsync(ms));
 	const settle = async () => {
-		await vi.advanceTimersByTimeAsync(500);
+		await advanceTimers(500);
 		await drainReads();
 	};
 	const nextReload = () => {
@@ -97,16 +102,25 @@ describe("accounts live reload", () => {
 		vi.stubEnv("CODEX_RETRY_ALL_UNBOUNDED", "1");
 		directory = await fs.mkdtemp(join(tmpdir(), "accounts-live-reload-"));
 		path = join(directory, "accounts.json");
-		setStoragePathDirect(path);
 		await fs.writeFile(path, JSON.stringify(storage(true)));
+		captured.context = undefined;
 		captured.listener = undefined;
 		captured.onWatch = undefined;
 		captured.onQuotaProbe = undefined;
 		captured.reads.length = 0;
 		captured.maxRetries = undefined;
-		plugin = await Reflect.apply(createV1Plugin, undefined, [{
+		const input = {
 			client: createOpencodeClient({ baseUrl: "http://localhost" }),
-		}]);
+			directory,
+		} as PluginInput;
+		const lease = await acquireV1Runtime(input);
+		run = lease.run;
+		try {
+			run(() => setStoragePathDirect(path));
+			plugin = await createV1Plugin(input);
+		} finally {
+			await lease.release();
+		}
 		const loader = plugin.auth?.loader;
 		if (!loader) throw new Error("Missing auth loader");
 		const sdk = await Reflect.apply(loader, undefined, [async () => ({ type: "api", key: "test" }), {}]);
@@ -114,9 +128,8 @@ describe("accounts live reload", () => {
 	});
 	afterEach(async () => {
 		await plugin?.event?.({ event: { type: "server.instance.disposed", properties: { directory } } });
-		await captured.context?.cachedAccountManagerRef.current?.flushPendingSave();
+		await run?.(() => captured.context?.cachedAccountManagerRef.current?.flushPendingSave());
 		captured.context?.cachedAccountManagerRef.current?.disposeShutdownHandler();
-		setStoragePathDirect(null);
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
 		vi.useRealTimers();
@@ -134,13 +147,13 @@ describe("accounts live reload", () => {
 	});
 	it("ignores content written by this process", async () => {
 		const load = vi.spyOn(AccountManager, "loadFromDisk");
-		await saveAccounts(storage(false));
+		await run(() => saveAccounts(storage(false)));
 		await tick();
 		await settle();
 		expect(load).not.toHaveBeenCalled();
 	});
 	it("reloads an external restore of content that this process wrote earlier", async () => {
-		await saveAccounts(storage(true));
+		await run(() => saveAccounts(storage(true)));
 		const original = await fs.readFile(path, "utf8");
 		await tick();
 		await settle();
@@ -165,7 +178,7 @@ describe("accounts live reload", () => {
 		await tick();
 		await settle();
 		expect(load).toHaveBeenCalledTimes(1);
-		await vi.advanceTimersByTimeAsync(1500);
+		await advanceTimers(1500);
 		await drainReads();
 		await reloaded;
 		expect(load).toHaveBeenCalledTimes(2);
@@ -177,13 +190,13 @@ describe("accounts live reload", () => {
 		await tick();
 		await settle();
 		await plugin.event?.({ event: { type: "server.instance.disposed", properties: { directory } } });
-		await vi.advanceTimersByTimeAsync(10000);
+		await advanceTimers(10000);
 		expect(load).toHaveBeenCalledTimes(1);
 	});
 	it("retires only cleared account markers while retaining unrelated pending 429s", async () => {
 		const seeded = { ...storage(true), accounts: [storage(true).accounts[0],
 			{ ...storage(true).accounts[0], accountId: "other-account", refreshToken: "other-refresh" }] };
-		await saveAccounts(seeded);
+		await run(() => saveAccounts(seeded));
 		const manager = new AccountManager(undefined, seeded);
 		const first = manager.setActiveIndex(0);
 		const other = manager.setActiveIndex(1);
@@ -192,13 +205,13 @@ describe("accounts live reload", () => {
 		manager.markRateLimited(first, 60_000, "codex");
 		manager.markRateLimited(other, 120_000, "codex");
 		const cleared = manager.getAccountsSnapshot()[0];
-		manager.saveToDiskDebounced(10_000);
+		run(() => manager.saveToDiskDebounced(10_000));
 		let flushed: Promise<void> | undefined;
 		const flush = manager.flushPendingSave.bind(manager);
 		vi.spyOn(manager, "flushPendingSave").mockImplementation(() => {
 			const pending = flush(); flushed = pending; return pending;
 		});
-		captured.context.invalidateAccountManagerCache([cleared]);
+		run(() => captured.context?.invalidateAccountManagerCache([cleared]));
 		await flushed;
 		const stored = JSON.parse(await fs.readFile(path, "utf8"));
 		expect(stored.accounts[0].rateLimitResetTimes ?? {}).toEqual({});
@@ -210,7 +223,7 @@ describe("accounts live reload", () => {
 		const account = manager.getCurrentAccount();
 		if (!account) throw new Error("Missing account");
 		manager.markRateLimited(account, 60_000, "codex");
-		manager.saveToDiskDebounced(10_000);
+		run(() => manager.saveToDiskDebounced(10_000));
 		let flushed: Promise<void> | undefined;
 		const flush = manager.flushPendingSave.bind(manager);
 		vi.spyOn(manager, "flushPendingSave").mockImplementation(() => {
@@ -222,7 +235,7 @@ describe("accounts live reload", () => {
 			...storage(true).accounts,
 			{ accountId: "new-import", refreshToken: "new-import-refresh", addedAt: 2, lastUsed: 2 },
 		] }));
-		captured.context?.invalidateAccountManagerCache();
+		run(() => captured.context?.invalidateAccountManagerCache());
 		await flushed;
 		const stored = JSON.parse(await fs.readFile(path, "utf8"));
 		expect(stored.accounts[0].rateLimitResetTimes.codex).toBe(Date.now() + 60_000);
@@ -261,7 +274,7 @@ describe("accounts live reload", () => {
 			await tick();
 			await settle();
 			await reloaded;
-			await vi.advanceTimersByTimeAsync(5000);
+			await advanceTimers(5000);
 			expect(status).toBe(429);
 		} finally {
 			controller.abort();
@@ -293,7 +306,7 @@ describe("accounts live reload", () => {
 		await tick();
 		await settle();
 		await reloaded;
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		expect((await response).status).toBe(200);
 	});
 	it("wakes a long wait when an upstream re-probe finds the block lifted", async () => {
@@ -326,10 +339,10 @@ describe("accounts live reload", () => {
 		});
 		await waiting;
 		for (let elapsed = 0; elapsed < 120_000 && probes === 0; elapsed += 5000) {
-			await vi.advanceTimersByTimeAsync(5000);
+			await advanceTimers(5000);
 		}
 		expect(probes).toBe(1);
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		expect((await response).status).toBe(200);
 	});
 	it("wakes a waiting request when a login adds an account mid-sleep", async () => {
@@ -364,7 +377,7 @@ describe("accounts live reload", () => {
 		await tick();
 		await settle();
 		await reloaded;
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		expect((await response).status).toBe(200);
 	});
 	it("keeps the loaded pool when an external change loads as empty", async () => {
@@ -380,7 +393,7 @@ describe("accounts live reload", () => {
 		expect(captured.context?.cachedAccountManagerRef.current).toBe(previous);
 		expect(captured.context?.cachedAccountManagerRef.current?.getAccountCount()).toBe(1);
 		const reloaded = nextReload();
-		await vi.advanceTimersByTimeAsync(1500);
+		await advanceTimers(1500);
 		await drainReads();
 		await reloaded;
 		expect(load).toHaveBeenCalledTimes(2);
@@ -409,10 +422,10 @@ describe("accounts live reload", () => {
 		// What a re-probe leaves behind mid-wait: the cache invalidated, then a
 		// loadAccounts() read that loses a cross-process race resolves as an
 		// empty manager. Installing it would poison the pool for every request.
-		captured.context?.invalidateAccountManagerCache();
+		run(() => captured.context?.invalidateAccountManagerCache());
 		const empty = new AccountManager(undefined, { ...storage(true), accounts: [] });
 		vi.spyOn(AccountManager, "loadFromDisk").mockResolvedValueOnce(empty);
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		await drainReads();
 		expect((await response).status).toBe(200);
 		const installed = captured.context?.cachedAccountManagerRef.current;
@@ -436,20 +449,20 @@ describe("accounts live reload", () => {
 		if (!account) throw new Error("Missing account");
 		previous.markQuotaExhausted(account, Date.now() + 86_400_000, "codex");
 		previous.markRateLimited(account, 60_000, "codex");
-		previous.saveToDiskDebounced(10_000);
+		run(() => previous.saveToDiskDebounced(10_000));
 		const reloaded = nextReload();
 		await fs.writeFile(path, JSON.stringify({ ...storage(true), activeIndexByFamily: {} }));
 		await tick();
 		await settle();
 		await reloaded;
-		await previous.saveToDisk();
+		await run(() => previous.saveToDisk());
 		const after = JSON.parse(await fs.readFile(path, "utf8"));
 		expect(after.accounts[0].quotaExhaustedUntil).toBeUndefined();
 		expect(after.accounts[0].rateLimitResetTimes ?? {}).toEqual({});
 		expect(captured.context?.cachedAccountManagerRef.current?.getSelectionExplainability("codex")[0]?.eligible).toBe(true);
 		// New server evidence from an in-flight request must still survive retirement.
 		previous.markRateLimited(account, 90_000, "codex");
-		await previous.saveToDisk();
+		await run(() => previous.saveToDisk());
 		const fresh = JSON.parse(await fs.readFile(path, "utf8"));
 		expect(fresh.accounts[0].rateLimitResetTimes.codex).toBe(Date.now() + 90_000);
 	});
@@ -458,7 +471,7 @@ describe("accounts live reload", () => {
 		const reloaded = nextReload();
 		await fs.writeFile(path, JSON.stringify(storage(false)));
 		await tick();
-		await vi.advanceTimersByTimeAsync(250);
+		await advanceTimers(250);
 		await fs.writeFile(path, JSON.stringify({ ...storage(false), activeIndexByFamily: {} }));
 		await tick();
 		await settle();
@@ -478,7 +491,7 @@ describe("accounts live reload", () => {
 		const registered = new Promise<void>((resolve) => {
 			captured.onWatch = resolve;
 		});
-		setStoragePathDirect(nextPath);
+		run(() => setStoragePathDirect(nextPath));
 		await registered;
 		expect(unwatchFile).toHaveBeenCalledWith(path, expect.any(Function));
 		expect(watchFile).toHaveBeenLastCalledWith(nextPath, { interval: 1500, persistent: false }, expect.any(Function));
@@ -488,7 +501,7 @@ describe("accounts live reload", () => {
 		await fs.writeFile(keychainPath, JSON.stringify(storage(true)));
 		const watchCalls = vi.mocked(watchFile).mock.calls.length;
 		vi.stubEnv("CODEX_KEYCHAIN", "1");
-		setStoragePathDirect(keychainPath);
+		run(() => setStoragePathDirect(keychainPath));
 		await drainReads();
 		expect(unwatchFile).toHaveBeenCalledWith(path, expect.any(Function));
 		expect(watchFile).toHaveBeenCalledTimes(watchCalls);
@@ -530,17 +543,17 @@ describe("accounts live reload", () => {
 			await gate;
 			return realLoad();
 		});
-		captured.context?.invalidateAccountManagerCache();
+		run(() => captured.context?.invalidateAccountManagerCache());
 		const second = request("https://api.openai.com/v1/responses", {
 			method: "POST", body: JSON.stringify({ model: "gpt-5.1", stream: true, input: [] }),
 		});
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		// The waiting request resumed into the rotation loop and must reuse the
 		// in-flight load instead of starting a second one whose loser would be
 		// an unretired manager that can still write full membership saves.
 		expect(load).toHaveBeenCalledTimes(1);
 		release();
-		await vi.advanceTimersByTimeAsync(5000);
+		await advanceTimers(5000);
 		expect((await first).status).toBe(200);
 		expect((await second).status).toBe(200);
 	});
@@ -556,7 +569,7 @@ describe("accounts live reload", () => {
 		// A concurrent actor installs a fresh manager while the watcher's
 		// bounded retry is still pending.
 		captured.context!.cachedAccountManagerRef.current = replacement;
-		await vi.advanceTimersByTimeAsync(1500);
+		await advanceTimers(1500);
 		await reloaded;
 		const installed = captured.context?.cachedAccountManagerRef.current;
 		expect(installed).not.toBe(replacement);

@@ -23,7 +23,7 @@ vi.mock("../packages/core/lib/storage.js", async (original) => ({
 }));
 
 import core from "../packages/core/index.js";
-import { setStoragePathDirect } from "../packages/core/lib/storage.js";
+import { setStoragePath, setStoragePathDirect } from "../packages/core/lib/storage.js";
 
 type Hooks = {
 	"chat.headers": (input: unknown, output: { headers: Record<string, string> }) => Promise<void>;
@@ -42,20 +42,21 @@ describe("TUI session header with the real Codex header builder", () => {
 	beforeEach(async () => {
 		directory = await fs.mkdtemp(join(tmpdir(), "tui-session-header-"));
 		vi.stubEnv("OPENCODE_STATE_DIR", join(directory, "state"));
+		vi.stubEnv("XDG_DATA_HOME", join(directory, "data"));
 		const path = join(directory, "accounts.json");
-		setStoragePathDirect(path);
+		vi.mocked(setStoragePath).mockImplementation(() => setStoragePathDirect(path));
 		await fs.writeFile(path, JSON.stringify({
 			version: 3, activeIndex: 0,
 			accounts: [{ accountId: "FAKE_ACCOUNT", refreshToken: "FAKE_REFRESH", accessToken: "FAKE_ACCESS", expiresAt: Date.now() + 86_400_000, enabled: true, addedAt: 1, lastUsed: 1 }],
 		}));
-		plugin = await Reflect.apply(core.server, undefined, [{ client: createOpencodeClient({ baseUrl: "http://localhost" }) }]) as Hooks;
 		upstream = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 200 }));
+		plugin = await Reflect.apply(core.server, undefined, [{ client: createOpencodeClient({ baseUrl: "http://localhost" }) }]) as Hooks;
 	});
 
 	afterEach(async () => {
 		await plugin.dispose?.();
 		await plugin.event?.({ event: { type: "server.instance.disposed", properties: { directory } } });
-		setStoragePathDirect(null);
+		vi.mocked(setStoragePath).mockReset();
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
 		await fs.rm(directory, { recursive: true, force: true });
@@ -68,6 +69,7 @@ describe("TUI session header with the real Codex header builder", () => {
 	};
 
 	const sendUpstream = async (pluginFetch: typeof fetch, headers: Record<string, string>) => {
+		upstream.mockClear();
 		await pluginFetch("https://api.openai.com/v1/responses", {
 			method: "POST",
 			headers: { ...headers, "content-type": "application/json" },

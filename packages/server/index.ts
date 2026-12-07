@@ -26,10 +26,14 @@ export async function OpenAIOAuthPlugin(input: PluginInput): Promise<Hooks & { d
 	const [{ acquireV1Runtime }, { createToolRegistry }] = await Promise.all([
 		import("@ads/oc-codex-multi-auth-core"), import("./tools/index.js"),
 	]);
-	const { runtime, release } = await acquireV1Runtime(input);
+	const { runtime, run, release } = await acquireV1Runtime(input);
 	try {
+		const tools = run(() => createToolRegistry(runtime.toolContext));
+		for (const [name, definition] of Object.entries(tools)) {
+			tools[name] = { ...definition, execute: (...args) => run(() => definition.execute(...args)) };
+		}
 		return {
-			tool: createToolRegistry(runtime.toolContext),
+			tool: tools,
 			event: async ({ event }) => { if (event.type === "server.instance.disposed") await release(); },
 			dispose: release,
 		};

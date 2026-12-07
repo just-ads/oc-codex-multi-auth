@@ -2077,9 +2077,16 @@ describe("AccountManager", () => {
       // queue externally (same pathway `beforeExit` uses). The handler
       // must flush the pending save and release the `shutdownHandler`
       // slot so the next `saveToDiskDebounced()` can re-register.
-      manager.saveToDiskDebounced(100);
+      const { createStorageScope, getCurrentStoragePath, setStoragePathDirect } = await import("../packages/core/lib/storage/state.js");
+      let flushedPath: string | null = null;
+      mockSaveAccounts.mockImplementationOnce(async () => { flushedPath = getCurrentStoragePath(); });
+      createStorageScope()(() => {
+        setStoragePathDirect("/fixture/project-accounts.json");
+        manager.saveToDiskDebounced(100);
+      });
       expect(getCleanupCount()).toBe(1);
       await runCleanup();
+      expect(flushedPath).toBe("/fixture/project-accounts.json");
       expect(mockSaveAccounts).toHaveBeenCalledTimes(1);
       expect(getCleanupCount()).toBe(0);
 

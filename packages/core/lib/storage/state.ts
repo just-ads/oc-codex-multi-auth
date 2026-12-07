@@ -43,7 +43,7 @@ export function withStorageLock<T>(fn: () => Promise<T>): Promise<T> {
   return previousMutex.then(fn).finally(() => releaseLock());
 }
 
-/** Create an independent path/listener set for one V2 location or the V1 default. */
+/** Independent paths and listeners for each plugin runtime, or the standalone default. */
 function newStorageState() {
   return {
     currentStoragePath: null as string | null,
@@ -76,10 +76,17 @@ const state = () => pinnedScope.getStore() ?? storageScope.getStore() ?? default
 /** Read the location state mutations target — intentionally pin-blind. */
 const mutableState = () => storageScope.getStore() ?? defaultState;
 
-/** V2 hosts multiple locations in one process. Timers inherit their owner's scope. */
+/** Timers and async work inherit their owning runtime's storage location. */
 export function createStorageScope() {
   const scoped = newStorageState();
   return <T>(operation: () => T): T => storageScope.run(scoped, operation);
+}
+
+/** A shared watcher or process shutdown dispatcher does not inherit each subscriber's scope. */
+export function bindStorageCallback<T>(callback: () => T): () => T {
+  const scoped = mutableState();
+  // Keep the live location, not the transaction pin of whoever registers or dispatches.
+  return () => pinnedScope.exit(() => storageScope.run(scoped, callback));
 }
 
 /**

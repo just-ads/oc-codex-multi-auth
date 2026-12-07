@@ -27,7 +27,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { watchFile, unwatchFile } from "node:fs";
 import { writeFileAtomic } from "./lib/storage/atomic-write.js";
 import { consumeLastWrittenAccountsDigest } from "./lib/storage/load-save.js";
-import { subscribeToStoragePathChanges } from "./lib/storage/state.js";
+import { bindStorageCallback, subscribeToStoragePathChanges } from "./lib/storage/state.js";
 import { isKeychainOptInEnabled } from "./lib/storage/keychain.js";
 import { AnyAccountStorageSchema } from "./lib/schemas.js";
 import { registerCleanup, unregisterCleanup } from "./lib/shutdown.js";
@@ -2198,9 +2198,9 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			}, 500);
 			accountsReloadTimer.unref();
 		};
-		const onAccountsStatChanged = (): void => {
+		const onAccountsStatChanged = bindStorageCallback((): void => {
 			void onAccountsFileChanged();
-		};
+		});
 		const ensureAccountsWatcher = async (): Promise<void> => {
 			if (accountsWatcherDisposed) return;
 			const path = getStoragePath();

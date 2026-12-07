@@ -16,6 +16,7 @@ import {
 	type AccountStorageV3,
 } from "../storage.js";
 import { getWorkspaceIdentityKey } from "../storage/identity.js";
+import { bindStorageCallback } from "../storage/state.js";
 import { nowMs } from "../utils.js";
 import { clampNonNegativeInt } from "./rate-limits.js";
 import { hasMissingScopeReauthNote, type AccountState, type ManagedAccount } from "./state.js";
@@ -543,8 +544,8 @@ export class AccountPersistence {
 				if (timeoutTimer) clearTimeout(timeoutTimer);
 			}
 		};
-		this.shutdownHandler = handler;
-		registerCleanup(handler);
+		this.shutdownHandler = bindStorageCallback(handler);
+		registerCleanup(this.shutdownHandler);
 	}
 
 	/**
