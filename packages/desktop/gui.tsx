@@ -259,6 +259,10 @@ export default Plugin.define({
 			list: ({ open }) => open.includes(TAB) ? [tab] : [],
 			render(props) {
 				const data = () => reading(props.session)[0]();
+				const accountCountLabel = () => {
+					const snapshot = data();
+					return snapshot ? t("accounts.count", { count: snapshot.accounts.length }) : t("accounts");
+				};
 				const [loading, setLoading] = createSignal(false);
 				const [pendingAccountRefresh, setPendingAccountRefresh] = createSignal<AccountSelection>();
 				const [refreshBlocked, setRefreshBlocked] = createSignal(false);
@@ -361,8 +365,19 @@ export default Plugin.define({
 								: { ...input, action }, options);
 							if (controller.signal.aborted) return;
 							const updated = { remove: "account.removed", disable: "account.disabledNotice", enable: "account.enabledNotice" } as const;
-							if (outcome === "updated") showNotice(updated[action], { index });
-							else showNotice(`account.${outcome}`);
+							if (outcome === "updated") {
+								showNotice(updated[action], { index });
+								if (action === "remove") {
+									// The pool has changed; do not wait for live quota requests to update its count.
+									++requestVersion;
+									try {
+										const snapshot = await requestQuota(session, location, {}, controller.signal);
+										if (!controller.signal.aborted) setData(snapshot);
+									} catch {
+										// The follow-up refresh below can still update the snapshot.
+									}
+								}
+							} else showNotice(`account.${outcome}`);
 						} catch {
 							if (!controller.signal.aborted) showNotice(submitted ? "operation.uncertain" : "operation.dialogFailed");
 						} finally {
@@ -413,7 +428,7 @@ export default Plugin.define({
 					</section>
 					<details open={accountsOpen()} onToggle={(event) => saveAccountsOpen(event.currentTarget.open)}>
 						<summary style={{ cursor: "pointer", "padding-bottom": "6px" }}>
-							<Show when={data()} fallback={t("accounts")}>{(quota) => t("accounts.count", { count: quota().accounts.length })}</Show>
+							{accountCountLabel()}
 						</summary>
 					<ul style={{ display: "grid", gap: "8px", margin: 0, padding: 0, "list-style": "none" }}>
 						<Index each={data()?.accounts}>{(account) => {
