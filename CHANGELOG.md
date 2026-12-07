@@ -5,6 +5,11 @@ Dates use ISO format (`YYYY-MM-DD`).
 
 This repository's current stable release line is `6.x`. Full release notes live in [`docs/releases/`](docs/releases/). Conventions: entry headings are `## [x.y.z] - YYYY-MM-DD`; section headings come from `Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Internal`, and `Notes`; issue and pull-request references link as `[#N](https://github.com/ndycode/oc-codex-multi-auth/pull/N)`.
 
+## [6.39.0] - 2026-12-07
+
+Split the combined plugin into Core, Server, TUI, Desktop, and CLI packages. The new installer defaults to Core only and offers separate Server, TUI, and V2 Desktop opt-ins. The Desktop account count now updates after deletion without waiting for live quota refreshes.
+[Full notes](docs/releases/v6.39.0.md).
+
 ## [6.34.1] - 2026-12-01
 
 Plugin entrypoints now load the runtime graph lazily. Request shaping uses copy-on-write payloads, shared prompt resolution work, cached backoff keys, and batched SSE decoding.
