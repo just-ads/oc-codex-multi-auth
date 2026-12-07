@@ -1,12 +1,14 @@
 import {
 	withAccountStorageTransaction,
 	type AccountMetadataV3,
-	clearRefreshedAccountsStaleState,
+} from "../storage.js";
+import {
 	buildRefreshInputs,
 	findAccountIndexByIdentity,
 	refreshAndPersistAccount,
 	type RefreshAccountIdentity,
-} from "@ads/oc-codex-multi-auth-core";
+} from "./refresh-account.js";
+import { clearRefreshedAccountsStaleState } from "./stale-state.js";
 
 export async function repairDoctorAccounts(accounts: AccountMetadataV3[]) {
 	const refreshedAccounts: {

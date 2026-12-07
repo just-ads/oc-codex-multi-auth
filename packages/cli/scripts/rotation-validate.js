@@ -19,6 +19,7 @@ export async function runRotationValidate(argv) {
 		return fail("Invalid rotation validation arguments");
 	}
 	try {
+		// Resolve the CLI's Core dependency, independently of the host.
 		const { loadPluginConfig, setShutdownOwnsProcess, validateRotation } = await import("@ads/oc-codex-multi-auth-core");
 		if (!module) {
 			module = loadPluginConfig().customRotation?.module;

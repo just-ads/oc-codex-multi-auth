@@ -4,6 +4,7 @@ import { acquireCore, adoptDesktopPoolChange, type CoreLease } from "../packages
 import { AccountManager } from "../packages/core/lib/accounts.js";
 import type { AccountStorageV3 } from "../packages/core/lib/storage/migrations.js";
 import { createStorageScope, setStoragePathDirect } from "../packages/core/lib/storage/state.js";
+import server from "../packages/server/index.js";
 
 const { createV2Core } = vi.hoisted(() => ({ createV2Core: vi.fn() }));
 vi.mock("../packages/core/lib/opencode-v2.js", () => ({ createV2Core }));
@@ -25,6 +26,20 @@ function mockRuntime() {
 }
 
 describe("V2 Core activation", () => {
+	it("Server acquires Core automatically and removes its own tools before releasing Core", async () => {
+		const { runtime, stopBinding } = mockRuntime();
+		createV2Core.mockReset().mockResolvedValue(runtime);
+		const disposeTools = vi.fn(async () => { expect(stopBinding).not.toHaveBeenCalled(); });
+		const transform = vi.fn(async () => ({ dispose: disposeTools }));
+		const context = { ...host("/core-test/server-tools"), tool: { transform } } as unknown as Plugin.Context;
+		const unload = await server.setup(context);
+		expect(runtime.bind).toHaveBeenCalledExactlyOnceWith(context);
+		expect(transform).toHaveBeenCalledOnce();
+		await unload();
+		expect(disposeTools).toHaveBeenCalledOnce();
+		expect(runtime.dispose).toHaveBeenCalledOnce();
+	});
+
 	it("shares a runtime and hands off host registrations when the owner unloads", async () => {
 		const { runtime, stopBinding } = mockRuntime();
 		createV2Core.mockReset().mockResolvedValue(runtime);

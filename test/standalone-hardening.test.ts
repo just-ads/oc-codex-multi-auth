@@ -10,8 +10,8 @@ import { join } from "node:path";
 // handling, special-file guards, stdout/stderr discipline, the diag --json
 // contract, option-value parsing, and warm error masking.
 
-vi.mock("../packages/server/scripts/install-oc-codex-multi-auth-core.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js")>();
+vi.mock("../packages/cli/scripts/install-oc-codex-multi-auth-core.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js")>();
 	return { ...actual, runInstaller: async (...args: Parameters<typeof actual.runInstaller>) => {
 		const [argv, options] = args;
 		return actual.runInstaller(argv, {
@@ -103,7 +103,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		const nested = join(tempHome, "work", "notes");
 		await mkdir(nested, { recursive: true });
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, [PER_PROJECT_ENV]: "1" },
@@ -121,7 +121,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		const projDir = join(tempHome, "myproj");
 		await mkdir(join(projDir, ".git"), { recursive: true });
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const key = __test.getStandaloneProjectStorageKey(projDir);
 		await mkdir(join(tempHome, ".opencode", "projects", key), { recursive: true });
 		await writeFile(
@@ -130,7 +130,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 			"utf-8",
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome, [PER_PROJECT_ENV]: "1" },
@@ -155,7 +155,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 			"utf-8",
 		);
 		vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		for (const command of ["status", "list", "doctor", "health"]) {
 			const result = await runInstaller([command, "--json"], {
@@ -180,7 +180,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		const migrated = join(tempHome, "accounts.migrated-to-keychain.20260101000000.json");
 		await writeFile(migrated, VALID_V3, "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const env = { ...process.env, HOME: tempHome, USERPROFILE: tempHome };
 
 		const status = await runInstaller(["status", "--config-path", migrated, "--json"], { env });
@@ -214,7 +214,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 			"utf-8",
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -242,7 +242,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		await mkdir(opencodeDir, { recursive: true });
 		await writeFile(join(opencodeDir, "oc-codex-multi-auth-accounts.json"), contents, "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -261,7 +261,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		await mkdir(opencodeDir, { recursive: true });
 		await writeFile(join(opencodeDir, "oc-codex-multi-auth-accounts.json"), "{ broken", "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -286,7 +286,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 			"utf-8",
 		);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -306,7 +306,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		await makeFifo(join(opencodeDir, "oc-codex-multi-auth-accounts.json"));
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const started = Date.now();
 		const result = await runInstaller(["status", "--json"], {
@@ -327,7 +327,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		await writeFile(join(opencodeDir, "oc-codex-multi-auth-accounts.json"), "{ broken", "utf-8");
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["status"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -347,7 +347,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		await seedPool(tempHome, []);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const result = await runInstaller(["diag", "--json"], {
 			env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -366,7 +366,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["status", "--json", "--bogus"], {
@@ -392,7 +392,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(args, {
@@ -408,7 +408,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 		vi.stubEnv("USERPROFILE", tempHome);
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(
 			runInstaller(["status", "--config-path", "", "--json"], {
@@ -431,7 +431,7 @@ describe("standalone CLI hardening (fuzz corpus regressions)", () => {
 			},
 		]);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const leakedBody = "upstream said refresh_token=rt-leak-candidate for warm-user@example.com";
 		const result = await runInstaller(["warm", "--json"], {

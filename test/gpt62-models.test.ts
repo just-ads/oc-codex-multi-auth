@@ -186,10 +186,10 @@ describe("GPT-6.2 Astra and Sol model support", () => {
 	});
 
 	it("ships all six client-side effort variants in both config templates", () => {
-		const modern = JSON.parse(readFileSync("packages/server/config/opencode-modern.json", "utf8")) as {
+		const modern = JSON.parse(readFileSync("packages/cli/config/opencode-modern.json", "utf8")) as {
 			provider: { openai: { models: Record<string, { variants?: Record<string, unknown> }> } };
 		};
-		const legacy = JSON.parse(readFileSync("packages/server/config/opencode-legacy.json", "utf8")) as {
+		const legacy = JSON.parse(readFileSync("packages/cli/config/opencode-legacy.json", "utf8")) as {
 			provider: { openai: { models: Record<string, unknown> } };
 		};
 		for (const model of [ASTRA, SOL]) {

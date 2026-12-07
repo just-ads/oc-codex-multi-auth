@@ -170,12 +170,12 @@ describe("GPT-6.1 Sol Model Support", () => {
 			(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models;
 
 		it("ships in the modern template with catalog-matching variants", () => {
-			const models = read("packages/server/config/opencode-modern.json");
+			const models = read("packages/cli/config/opencode-modern.json");
 			expect(Object.keys(models[SOL61]?.variants ?? {})).toEqual([...SOL61_EFFORTS]);
 		});
 
 		it("ships one legacy selector per catalog effort", () => {
-			const ids = Object.keys(read("packages/server/config/opencode-legacy.json"));
+			const ids = Object.keys(read("packages/cli/config/opencode-legacy.json"));
 			expect(ids.filter((id) => id.startsWith(`${SOL61}-`))).toEqual(
 				SOL61_EFFORTS.map((effort) => `${SOL61}-${effort}`),
 			);

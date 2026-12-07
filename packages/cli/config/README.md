@@ -1,6 +1,6 @@
 # Config templates
 
-Example `opencode.json` files shipped with `oc-codex-multi-auth`, and which
+Example `opencode.json` files shipped with `@ads/oc-codex-multi-auth-cli`, and which
 installer mode produces the same shape. Pick one file — the installer writes
 these for you, you only copy by hand for a manual/debug setup.
 
@@ -8,12 +8,16 @@ these for you, you only copy by hand for a manual/debug setup.
 
 | File | Installer equivalent | Contents |
 | --- | --- | --- |
-| [`minimal-opencode.json`](./minimal-opencode.json) | `npx -y @ads/oc-codex-multi-auth@latest` (plugin-only) | debug skeleton: registers the plugin and pins `model`, no model catalog — OpenCode supplies whatever models it knows |
+| [`minimal-opencode.json`](./minimal-opencode.json) | `npx -y @ads/oc-codex-multi-auth-cli@latest` (plugin-only) | debug skeleton: registers the plugin and pins `model`, no model catalog — OpenCode supplies whatever models it knows |
 | [`opencode-modern.json`](./opencode-modern.json) | `--modern` | compact catalog: 14 base model families with 77 variants via OpenCode's `--variant` picker (OpenCode v1.0.210+) |
 | [`opencode-legacy.json`](./opencode-legacy.json) | `--legacy` | the same presets as 77 explicit selector entries (`gpt-5.5-medium`, …) for OpenCode v1.0.209 and below |
 | (no file — merged output) | `--full` | modern bases **plus** all 77 explicit selector entries, for scripts that need typed ids |
 | (no file — V1 skipped) | `--v2` | registers the plugin in the OpenCode V2 `plugins` entry only; no V1 catalog |
 
+New installations register only Core. Use `--server` for agent tools and
+`--tui` for terminal quota status (`tui.json` on V1, `cli.json` on V2).
+Use `--v2 --desktop` to add the Desktop quota plugin to `opencode.json`'s
+`plugins` array without enabling Server or TUI or installing the Desktop app.
 Other installer flags: `--plugin-only` (explicit form of the default),
 `--dry-run` (preview without writing), `--no-cache-clear` (skip the OpenCode
 plugin-cache cleanup), `update` (refresh the package cache without touching

@@ -22,22 +22,6 @@ const knobs = vi.hoisted(() => ({
 	maxRetries: "1",
 }));
 
-vi.mock("@opencode-ai/plugin/tool", () => {
-	const makeSchema = () => ({
-		optional: () => makeSchema(),
-		describe: () => makeSchema(),
-	});
-	const tool = (definition: any) => definition;
-	(tool as any).schema = {
-		number: () => makeSchema(),
-		boolean: () => makeSchema(),
-		string: () => makeSchema(),
-		array: () => makeSchema(),
-		enum: () => makeSchema(),
-	};
-	return { tool };
-});
-
 vi.mock("../packages/core/lib/request/fetch-helpers.js", () => ({
 	applyServiceTier: () => undefined,
 	extractRequestUrl: (input: any) => (typeof input === "string" ? input : String(input)),
@@ -225,9 +209,9 @@ describe("clock audit — sleepWithCountdown under wall-clock jumps", () => {
 	let originalFetch: typeof globalThis.fetch;
 
 	const bootPlugin = async () => {
-		const { OpenAIAuthPlugin } = (await import("../packages/server/index.js")) as any;
+		const { default: { server: openAuth } } = await import("../packages/core/index.js");
 		const client = { tui: { showToast: vi.fn() }, auth: { set: vi.fn() } } as any;
-		const plugin = await OpenAIAuthPlugin({ client } as any);
+		const plugin = await openAuth({ client } as never);
 		const getAuth = async () => ({
 			type: "oauth" as const,
 			access: "a",

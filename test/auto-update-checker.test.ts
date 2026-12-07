@@ -236,7 +236,7 @@ describe("auto-update-checker", () => {
 
 			const result = await checkForUpdates(true);
 
-			expect(result.updateCommand).toBe("npx -y @ads/oc-codex-multi-auth@latest update");
+			expect(result.updateCommand).toBe("npx -y @ads/oc-codex-multi-auth-cli@latest update");
 		});
 
 		it("ignores a malformed version string from the registry", async () => {
@@ -358,7 +358,7 @@ describe("auto-update-checker", () => {
 			});
 
 			expect(showToast).toHaveBeenCalledWith(
-				expect.stringContaining("Run: npx -y @ads/oc-codex-multi-auth@latest update"),
+				expect.stringContaining("Run: npx -y @ads/oc-codex-multi-auth-cli@latest update"),
 				"info"
 			);
 			expect(scheduleCacheClear).not.toHaveBeenCalled();

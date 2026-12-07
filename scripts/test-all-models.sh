@@ -139,17 +139,17 @@ update_config() {
 
     case "${config_type}" in
         "legacy")
-            cat "${REPO_DIR}/packages/server/config/opencode-legacy.json" > "${OPENCODE_JSON}"
+            cat "${REPO_DIR}/packages/cli/config/opencode-legacy.json" > "${OPENCODE_JSON}"
             echo "✓ Updated opencode.json with legacy config (GPT 5.x)"
             ;;
         "minimal")
-            cat "${REPO_DIR}/packages/server/config/minimal-opencode.json" > "${OPENCODE_JSON}"
+            cat "${REPO_DIR}/packages/cli/config/minimal-opencode.json" > "${OPENCODE_JSON}"
             echo "✓ Updated opencode.json with minimal config"
             ;;
     esac
 
     # Replace npm package with local dist for testing
-    sed -i.bak -E 's|"oc-codex-multi-auth(@[^"]*)?"|"file://'"${REPO_DIR}"'/dist"|' "${OPENCODE_JSON}"
+    sed -i.bak -E 's|"@ads/oc-codex-multi-auth-core(@[^"]*)?"|"file://'"${REPO_DIR}"'/packages/core"|' "${OPENCODE_JSON}"
 
     rm -f "${OPENCODE_JSON}.bak"
     echo "✓ Using local dist for plugin"
@@ -244,8 +244,8 @@ echo -e "Results saved to: ${RESULTS_FILE} (will be removed)"
 echo ""
 
 # Restore original config
-if [ -f "${REPO_DIR}/packages/server/config/opencode-legacy.json" ]; then
-    cat "${REPO_DIR}/packages/server/config/opencode-legacy.json" > "${OPENCODE_JSON}"
+if [ -f "${REPO_DIR}/packages/cli/config/opencode-legacy.json" ]; then
+    cat "${REPO_DIR}/packages/cli/config/opencode-legacy.json" > "${OPENCODE_JSON}"
     echo "✓ Restored original legacy config to opencode.json"
 fi
 

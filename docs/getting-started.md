@@ -15,26 +15,41 @@ Codex/GPT-5/GPT-6 models through `oc-codex-multi-auth`.
 ## 1. Install
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest --modern
+npx -y @ads/oc-codex-multi-auth-cli@latest --modern
 ```
 
-`--modern` registers the plugin and writes the compact model catalog: 14 base
-model families with 77 variants selectable through `--variant`. Alternatives:
+This example runs the installer from the CLI package for OpenCode V1. `--modern` registers the Core backend and writes the compact model catalog: 14 base model families with 77 variants selectable through `--variant`. Alternatives:
 
 | Flag | Use it when |
 | --- | --- |
-| (none) | OpenCode already supplies the model entries you need; registers the plugin only |
+| (none) | OpenCode already supplies the model entries you need; registers Core only on a fresh install |
+| `--server` | You want Agent tools |
+| `--tui` | You want the terminal quota panel |
 | `--full` | You also want explicit selector IDs such as `openai/gpt-5.5-medium` |
 | `--legacy` | Explicit-only catalog entries |
-| `--v2` | OpenCode 2.0.16+ — see [README V2 section](../README.md#opencode-v2) |
 | `--dry-run` | Preview the changes first |
 
-Config files may be `opencode.json` or `opencode.jsonc` — comments and
+On V1, config files may be `opencode.json` or `opencode.jsonc` — comments and
 trailing commas are fine, and the installer merges into the `.jsonc` file when
 that is your effective config. It refuses to overwrite a config it cannot
 parse — a JSONC file with an unterminated block comment is refused rather
 than truncated. Rerun with `update` to refresh the cached package without
 touching config at all.
+
+### OpenCode V2
+
+Choose one of these commands instead of the V1 example above:
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2           # Core only on a fresh install
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop  # Also register the Desktop quota card
+```
+
+`--desktop` requires `--v2` and adds the Desktop plugin to the `plugins` array in
+your global `opencode.json`. It does not install the Desktop app or enable Server
+or TUI. If you already use `opencode.jsonc`, follow the
+[manual Desktop registration](../packages/desktop/README.md) instead of creating
+a second config file. See [OpenCode V2](../README.md#opencode-v2) for package roles.
 
 ## 2. Sign in
 
@@ -82,8 +97,8 @@ forwarded from the browser's machine to the service host.
 ## 3. Verify
 
 ```bash
-oc-codex-multi-auth status    # accounts + which storage file is in use
-oc-codex-multi-auth doctor    # config and credential diagnostics
+npx -y @ads/oc-codex-multi-auth-cli@latest status    # accounts + which storage file is in use
+npx -y @ads/oc-codex-multi-auth-cli@latest doctor    # config and credential diagnostics
 opencode run "Summarize this repo" --model=openai/gpt-5.5 --variant=medium
 ```
 
@@ -95,9 +110,10 @@ itself provides.
 
 There is no `uninstall` command — removal is manual:
 
-1. Delete the `oc-codex-multi-auth` plugin entry the installer added to
-   `~/.config/opencode/opencode.json` (the `plugin` list, or `plugins` for V2)
-   and to `~/.config/opencode/tui.json`.
+1. Remove the Core and optional Server entries from your OpenCode configuration.
+   If installed, also remove the TUI entry from the terminal client configuration
+   (`~/.config/opencode/tui.json` on V1). On V2, remove Desktop too if you want
+   to disable Core completely: Server and Desktop can both activate Core.
 2. Optionally remove the model entries the catalog modes wrote to
    `provider.openai.models` in the same file.
 3. Runtime state stays under `~/.opencode` (account pools, config, caches,
@@ -111,7 +127,7 @@ Restart OpenCode afterward; the plugin's entry point is only loaded at startup.
 Requests go to the ChatGPT-backed Codex endpoint and stay stateless: every
 body carries `store: false` and includes `reasoning.encrypted_content` for
 multi-turn continuity. GPT-6 and GPT-5.6 models additionally use the
-responses-lite request shape. The [shipped model templates](../packages/server/config/README.md)
+responses-lite request shape. The [shipped model templates](../packages/cli/config/README.md)
 already encode all of this.
 
 ## Related

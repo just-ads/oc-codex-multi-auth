@@ -12,7 +12,6 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { Integration, type Credential, type Model, type Plugin } from "@opencode/plugin";
-import { z } from "zod";
 import type { Hooks } from "@opencode-ai/plugin";
 import { loadAccounts } from "./storage.js";
 import { coordinatePersistedRefresh } from "./storage/coordinated-refresh.js";
@@ -422,7 +421,7 @@ async function setupScopedV2(
 							? `The browser must reach localhost:${OAUTH_CALLBACK_PORT} on the OpenCode service host. If the client and service are on different machines without port forwarding, cancel and choose ${AUTH_LABELS.OAUTH_DEVICE_CODE} or ${AUTH_LABELS.OAUTH_MANUAL}.\n`
 							: "";
 						const instructions = flow.url
-								? `${flow.instructions}\n${remoteInstructions}Adds this account to the configured Codex account pool. Use a private browser window or switch accounts to add a different login. Repeat opencode auth login for another account; view the pool with /codex-accounts.`
+								? `${flow.instructions}\n${remoteInstructions}Adds this account to the configured Codex account pool. Use a private browser window or switch accounts to add a different login. Repeat opencode auth login for another account.`
 							: flow.instructions;
 						const credential = (code?: string): Promise<Credential.OAuth> => run(async () => {
 							const result = flow.method === "code" ? await flow.callback(code ?? "") : await flow.callback();
@@ -624,25 +623,4 @@ async function setupScopedV2(
 		await cleanup();
 		throw error;
 	}
-}
-
-/** Server extension only: Core itself does not register any Agent tools. */
-export function registerV2Tools(context: Plugin.Context, run: ReturnType<typeof createStorageScope>, tools: NonNullable<Hooks["tool"]>) {
-	return context.tool.transform((editor) => {
-		for (const [name, definition] of Object.entries(tools)) {
-			const schema = z.object(definition.args);
-			editor.add({
-				name, description: definition.description, input: z.toJSONSchema(schema),
-				execute: (input, call) => run(async () => {
-					const result = await definition.execute(schema.parse(input ?? {}), {
-						sessionID: call.sessionID, messageID: call.messageID, agent: call.agent,
-						directory: context.location.directory, worktree: context.location.project.directory,
-						abort: call.signal, metadata: (update) => { void call.progress(update).catch(() => {}); },
-						ask: () => { throw new Error("Legacy tool permission requests are not supported by the V2 adapter"); },
-					});
-					return typeof result === "string" ? { content: result } : { content: result.output, metadata: result.metadata };
-				}),
-			});
-		}
-	});
 }

@@ -52,13 +52,16 @@ retry), not as dedicated `CODEX_*` codes.
 **Plugin does not load / no logs appear.**
 
 1. Confirm `~/.config/opencode/opencode.json` (or `opencode.jsonc` — both are
-   supported) contains `"plugin": ["@ads/oc-codex-multi-auth"]` on V1, or your
-   checkout's `packages/server` path when developing.
-2. Rerun `npx -y @ads/oc-codex-multi-auth@latest` — it refreshes the entry and
+   supported) lists `@ads/oc-codex-multi-auth-core` in `plugin` on V1, or your
+   checkout's `packages/core` path when developing.
+2. On V1, rerun `npx -y @ads/oc-codex-multi-auth-cli@latest` — it refreshes the entry and
    clears OpenCode's cached plugin copy, then restart OpenCode.
 3. Request logs are written only after the first request and only when
    `ENABLE_PLUGIN_REQUEST_LOGGING=1` is set.
-4. Check the package resolves: `npm view @ads/oc-codex-multi-auth version`.
+4. Check the package resolves: `npm view @ads/oc-codex-multi-auth-core version`.
+
+If OAuth and routing work but Agent tools or the quota panel are missing, check
+that you installed the optional Server or TUI package, respectively.
 
 **Installer refuses to write.**
 
@@ -68,8 +71,6 @@ retry), not as dedicated `CODEX_*` codes.
   unterminated `/*` is refused rather than silently blanked to end-of-file
   and overwritten.
 - Unknown flags are errors; check spelling against `--help`.
-- `--v2` refuses an existing `opencode.jsonc` and any V1 `plugin` entries;
-  edit the JSONC `plugins` list by hand or keep separate V1/V2 configs.
 
 ## Sign-in and callback
 
@@ -192,8 +193,10 @@ process.
 - `Codex refresh account is ambiguous` means one refresh token maps to
   several pool entries — remove duplicates (`codex_remove`) and re-login once
   per account.
-- Tool names normalize to `codex_list` etc.; `/codex-accounts` and the
-  **Codex accounts** palette command show the pool.
+- Server tool names normalize to `codex_list` etc. The TUI's `/codex-accounts`
+  and **Codex accounts** palette command show the pool. If the terminal UI is
+  installed but unavailable, check that Core is running on the backend; the
+  TUI does not require Server.
 
 ## Debugging
 
@@ -209,9 +212,10 @@ Boolean env overrides are truthy only for the literal `"1"`.
 ## Getting help
 
 Before filing an [issue](https://github.com/ndycode/oc-codex-multi-auth/issues),
-collect `opencode --version`, the plugin version (`oc-codex-multi-auth
---version`), a redacted config, and relevant logs. `codex-diag` exports a
-redacted snapshot for exactly this.
+collect `opencode --version`, the affected plugin package and installed version,
+a redacted config, and relevant logs. `codex-diag` exports a redacted snapshot.
+For CLI issues, include the CLI version (`npx -y @ads/oc-codex-multi-auth-cli@latest --version`,
+or `oc-codex-multi-auth --version` if you ran the installed binary).
 
 ---
 

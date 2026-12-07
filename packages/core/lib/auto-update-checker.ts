@@ -3,11 +3,12 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createLogger } from "./logger.js";
+import { PACKAGE_NAME } from "./constants.js";
 
 const log = createLogger("update-checker");
 
-const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
-const LEGACY_PACKAGE_NAMES = ["oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
+const OTHER_MANAGED_PACKAGE_NAMES = ["@ads/oc-codex-multi-auth-server", "@ads/oc-codex-multi-auth-tui", "@ads/oc-codex-multi-auth", "oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
+const UPDATE_COMMAND = "npx -y @ads/oc-codex-multi-auth-cli@latest update";
 const NPM_REGISTRY_URL = `https://registry.npmjs.org/${encodeURIComponent(PACKAGE_NAME)}/latest`;
 const CACHE_DIR = join(homedir(), ".opencode", "cache");
 const CACHE_FILE = join(CACHE_DIR, "update-check-cache.json");
@@ -184,7 +185,7 @@ export interface CheckAndNotifyOptions {
 }
 
 function getManagedPackageNames(): string[] {
-  return [PACKAGE_NAME, ...LEGACY_PACKAGE_NAMES];
+  return [PACKAGE_NAME, ...OTHER_MANAGED_PACKAGE_NAMES];
 }
 
 function getManagedCachePaths(): string[] {
@@ -285,7 +286,7 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
       hasUpdate,
       currentVersion,
       latestVersion: cache.latestVersion,
-      updateCommand: `npx -y ${PACKAGE_NAME}@latest update`,
+      updateCommand: UPDATE_COMMAND,
     };
   }
 
@@ -303,7 +304,7 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
     hasUpdate,
     currentVersion,
     latestVersion,
-    updateCommand: `npx -y ${PACKAGE_NAME}@latest update`,
+    updateCommand: UPDATE_COMMAND,
   };
 }
 

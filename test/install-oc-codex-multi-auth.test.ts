@@ -3,7 +3,13 @@ import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const CORE = "@ads/oc-codex-multi-auth-core";
+const SERVER = "@ads/oc-codex-multi-auth-server";
+const TUI = "@ads/oc-codex-multi-auth-tui";
+const DESKTOP = "@ads/oc-codex-multi-auth-desktop";
+const OLD_BUNDLE = "@ads/oc-codex-multi-auth";
 
 type OpenAiTemplate = {
 	provider: {
@@ -25,6 +31,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 	afterEach(async () => {
 		vi.restoreAllMocks();
+		vi.unstubAllEnvs();
 		vi.doUnmock("node:fs/promises");
 		if (tempHome) {
 			await rm(tempHome, { recursive: true, force: true });
@@ -32,11 +39,42 @@ describe("install-oc-codex-multi-auth script", () => {
 		}
 	});
 
+	it.each([
+		{ v2: false, server: false, tui: false },
+		{ v2: false, server: true, tui: false },
+		{ v2: false, server: false, tui: true },
+		{ v2: false, server: true, tui: true },
+		{ v2: true, server: false, tui: false },
+		{ v2: true, server: true, tui: false },
+		{ v2: true, server: false, tui: true },
+		{ v2: true, server: true, tui: true },
+	])("fresh install registers only requested roles (v2=$v2, server=$server, tui=$tui)", async ({ v2, server, tui }) => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const flags = ["--no-cache-clear", ...(v2 ? ["--v2"] : []), ...(server ? ["--server"] : []), ...(tui ? ["--tui"] : [])];
+		await expect(runInstaller(flags, { env: { HOME: tempHome, USERPROFILE: tempHome } })).resolves.toMatchObject({
+			exitCode: 0,
+		});
+
+		const key = v2 ? "plugins" : "plugin";
+		const tuiFile = v2 ? "cli.json" : "tui.json";
+		const main = JSON.parse(await readFile(join(configDir, "opencode.json"), "utf8"));
+		expect(main[key]).toEqual(server ? [CORE, SERVER] : [CORE]);
+		expect(main[v2 ? "plugin" : "plugins"]).toBeUndefined();
+		expect(await readdir(configDir)).toEqual(tui ? ["opencode.json", tuiFile].sort() : ["opencode.json"]);
+		if (tui) {
+			const client = JSON.parse(await readFile(join(configDir, tuiFile), "utf8"));
+			expect(client[key]).toEqual([TUI]);
+			expect(client[v2 ? "plugin" : "plugins"]).toBeUndefined();
+		}
+	});
+
 	it("shows help even when conflicting mode flags are present", async () => {
 		vi.resetModules();
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		await expect(runInstaller(["--modern", "--full", "--legacy", "--help"])).resolves.toMatchObject({
 			action: "help",
@@ -44,14 +82,53 @@ describe("install-oc-codex-multi-auth script", () => {
 		});
 
 		expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("Usage: oc-codex-multi-auth"));
+		expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("--desktop"));
 		expect(errorSpy).not.toHaveBeenCalled();
+	});
+
+	it("installs Desktop without opting into Server or TUI and is idempotent", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const options = { env: { HOME: tempHome, USERPROFILE: tempHome } };
+		const flags = ["install", "--v2", "--desktop"];
+		await expect(runInstaller(flags, options)).resolves.toMatchObject({ wrote: true });
+		await expect(runInstaller(flags, options)).resolves.toMatchObject({ wrote: false });
+		await expect(runInstaller(["--v2"], options)).resolves.toMatchObject({ wrote: false });
+		expect(JSON.parse(await readFile(join(configDir, "opencode.json"), "utf8")).plugins).toEqual([CORE, DESKTOP]);
+		expect(await readdir(configDir)).toEqual(["opencode.json"]);
+	});
+
+	it.each(["pinned", "checkout"])("retains an existing %s Desktop registration without appending another", async (kind) => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const configPath = join(configDir, "opencode.json");
+		const checkout = join(tempHome, "custom-plugin");
+		if (kind === "checkout") {
+			await mkdir(checkout);
+			await writeFile(join(checkout, "package.json"), JSON.stringify({ name: DESKTOP }));
+		}
+		const entry = { package: kind === "checkout" ? checkout : `${DESKTOP}@1.3.1`, options: { enabled: true } };
+		await mkdir(configDir, { recursive: true });
+		await writeFile(configPath, JSON.stringify({ plugins: [entry] }));
+		await runInstaller(["--v2", "--desktop"], { env: { HOME: tempHome, USERPROFILE: tempHome } });
+		expect(JSON.parse(await readFile(configPath, "utf8")).plugins).toEqual([entry, CORE]);
+	});
+
+	it("rejects --desktop without --v2 before writing config", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		await expect(runInstaller(["--desktop"], { env: { HOME: tempHome, USERPROFILE: tempHome } }))
+			.rejects.toThrow("--desktop requires --v2");
+		expect(await readdir(tempHome)).toEqual([]);
 	});
 
 	it("registers V2 using native plugin entries and preserves a local checkout and provider config", async () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const checkout = join(tempHome, "checkout");
@@ -64,7 +141,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		const result = JSON.parse(await readFile(configPath, "utf8"));
 		expect(result.providers).toEqual(providers);
 		expect(result.plugin).toBeUndefined();
-		expect(result.plugins).toEqual([{ package: checkout, options: { enabled: true } }, "another-plugin"]);
+		expect(result.plugins).toEqual([{ package: checkout, options: { enabled: true } }, "another-plugin", CORE]);
 		expect(await readdir(configDir)).not.toContain("tui.json");
 		expect(await readdir(configDir)).not.toContain("cli.json");
 	});
@@ -73,7 +150,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		await mkdir(configDir, { recursive: true });
@@ -87,7 +164,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		await mkdir(configDir, { recursive: true });
 		const original = '{ "plugins": ["another-plugin"] }';
@@ -101,27 +178,28 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-		await runInstaller(["--v2", "--dry-run"], { env: { HOME: tempHome, USERPROFILE: tempHome } });
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		await runInstaller(["--v2", "--server", "--tui", "--desktop", "--dry-run"], { env: { HOME: tempHome, USERPROFILE: tempHome } });
 		expect(await readdir(tempHome)).toEqual([]);
 	});
 
 	it("detects direct CLI execution after path normalization", async () => {
 		vi.resetModules();
-		const { isDirectRunPath } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-		const scriptPath = resolve("scripts", "install-oc-codex-multi-auth.js");
+		const { isDirectRunPath } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const scriptPath = fileURLToPath(new URL("../packages/cli/scripts/install-oc-codex-multi-auth.js", import.meta.url));
 		const symlinkedScriptPath = join(
 			process.cwd(),
 			"global",
 			"node_modules",
-			"oc-codex-multi-auth",
+			"@ads",
+			"oc-codex-multi-auth-cli",
 			"install-oc-codex-multi-auth.js",
 		);
 		const resolveRealPath = (path: string) => path === symlinkedScriptPath ? scriptPath : path;
 
 		expect(isDirectRunPath(symlinkedScriptPath, scriptPath, resolveRealPath)).toBe(true);
 		expect(
-			isDirectRunPath(resolve("scripts", "install-oc-codex-multi-auth-core.js"), scriptPath),
+			isDirectRunPath(fileURLToPath(new URL("../packages/cli/scripts/install-oc-codex-multi-auth-core.js", import.meta.url)), scriptPath),
 		).toBe(false);
 		expect(isDirectRunPath(undefined, scriptPath)).toBe(false);
 	});
@@ -131,7 +209,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -189,10 +267,10 @@ describe("install-oc-codex-multi-auth script", () => {
 		};
 
 		expect(saved.customSetting).toBe(true);
-		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", CORE, SERVER]);
 		expect(saved.provider.anthropic).toEqual({ baseURL: "https://example.invalid" });
 		const modernTemplate = JSON.parse(
-			await readFile(new URL("../packages/server/config/opencode-modern.json", import.meta.url), "utf-8"),
+			await readFile(new URL("../packages/cli/config/opencode-modern.json", import.meta.url), "utf-8"),
 		) as OpenAiTemplate;
 		// Template catalog ids plus the user's preserved `old` entry (deep-merge).
 		// Explicit preset ids from earlier full installs are managed installer
@@ -223,7 +301,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const openai = {
@@ -255,7 +333,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin: string[];
 			provider: { openai: typeof openai };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", CORE]);
 		expect(saved.provider.openai).toEqual(openai);
 	});
 
@@ -264,7 +342,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -287,10 +365,10 @@ describe("install-oc-codex-multi-auth script", () => {
 
 		const saved = JSON.parse(await readFile(configPath, "utf-8")) as OpenAiTemplate;
 		const modernTemplate = JSON.parse(
-			await readFile(new URL("../packages/server/config/opencode-modern.json", import.meta.url), "utf-8"),
+			await readFile(new URL("../packages/cli/config/opencode-modern.json", import.meta.url), "utf-8"),
 		) as OpenAiTemplate;
 		const legacyTemplate = JSON.parse(
-			await readFile(new URL("../packages/server/config/opencode-legacy.json", import.meta.url), "utf-8"),
+			await readFile(new URL("../packages/cli/config/opencode-legacy.json", import.meta.url), "utf-8"),
 		) as OpenAiTemplate;
 		const expectedCount = Object.keys(modernTemplate.provider.openai.models).length
 			+ Object.keys(legacyTemplate.provider.openai.models).length;
@@ -307,7 +385,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const tuiConfigPath = join(configDir, "tui.json");
@@ -352,7 +430,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin_enabled: Record<string, boolean>;
 		};
 		expect(saved.$schema).toBe("https://opencode.ai/tui.json");
-		expect(saved.plugin).toEqual(["other-tui-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-tui-plugin", TUI]);
 		expect(saved.plugin_enabled).toEqual({ "other.id": false });
 		const configEntries = await readdir(configDir);
 		expect(configEntries).toEqual(
@@ -368,7 +446,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -409,7 +487,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			};
 		};
 
-		expect(saved.plugin).toEqual(expect.arrayContaining(["some-other-plugin", "@ads/oc-codex-multi-auth"]));
+		expect(saved.plugin).toEqual(["some-other-plugin", CORE]);
 		expect(saved.provider.openai.myCustomKey).toBe("preserve-me");
 		expect(saved.provider.openai.models["user-only-model"]).toBeDefined();
 		expect(saved.provider.openai.models["gpt-5.5"]).toBeDefined();
@@ -420,7 +498,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -477,7 +555,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -545,7 +623,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -598,7 +676,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 	it("formatConfigDiff unit: emits proposed markers when there is no existing config", async () => {
 		vi.resetModules();
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const diff = __test.formatConfigDiff(undefined, { provider: { openai: { models: {} } } });
 		expect(diff).toContain("--- existing");
 		expect(diff).toContain("+++ proposed");
@@ -612,21 +690,24 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const tuiConfigPath = join(configDir, "tui.json");
+		const cliConfigPath = join(configDir, "cli.json");
 		const cacheDir = join(tempHome, ".cache", "opencode", "packages");
 		const bareCache = join(cacheDir, "oc-codex-multi-auth");
 		const latestCache = join(cacheDir, "oc-codex-multi-auth@latest");
 		const invalidConfig = "{ this is intentionally invalid json";
 		const invalidTuiConfig = "{ this is also intentionally invalid json";
+		const invalidCliConfig = "{ this is intentionally invalid V2 CLI json";
 
 		await mkdir(configDir, { recursive: true });
 		await mkdir(bareCache, { recursive: true });
 		await mkdir(latestCache, { recursive: true });
 		await writeFile(configPath, invalidConfig, "utf-8");
 		await writeFile(tuiConfigPath, invalidTuiConfig, "utf-8");
+		await writeFile(cliConfigPath, invalidCliConfig, "utf-8");
 		await writeFile(join(bareCache, "package.json"), "{}", "utf-8");
 		await writeFile(join(latestCache, "package.json"), "{}", "utf-8");
 
@@ -638,8 +719,9 @@ describe("install-oc-codex-multi-auth script", () => {
 
 		await expect(readFile(configPath, "utf-8")).resolves.toBe(invalidConfig);
 		await expect(readFile(tuiConfigPath, "utf-8")).resolves.toBe(invalidTuiConfig);
+		await expect(readFile(cliConfigPath, "utf-8")).resolves.toBe(invalidCliConfig);
 		await expect(readdir(cacheDir)).resolves.toEqual([]);
-		await expect(readdir(configDir)).resolves.toEqual(["opencode.json", "tui.json"]);
+		await expect(readdir(configDir)).resolves.toEqual(["cli.json", "opencode.json", "tui.json"]);
 	});
 
 	it("install --plugin-only preserves provider.openai while registering the plugin", async () => {
@@ -647,7 +729,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const openai = {
@@ -678,42 +760,54 @@ describe("install-oc-codex-multi-auth script", () => {
 			plugin: string[];
 			provider: { openai: typeof openai };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", CORE]);
 		expect(saved.provider.openai).toEqual(openai);
 	});
 
-	it("migrates unscoped plugin-only config once without rewriting or backing it up again", async () => {
+	it.each([
+		{ v2: false, key: "plugin", tuiFile: "tui.json", oldPackage: "oc-codex-multi-auth" },
+		{ v2: true, key: "plugins", tuiFile: "cli.json", oldPackage: OLD_BUNDLE },
+	])("migrates managed registrations in both $key lists without rewriting or backing them up again", async ({ v2, key, tuiFile, oldPackage }) => {
 		vi.resetModules();
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
-		const tuiConfigPath = join(configDir, "tui.json");
-		const configText = '{"plugin":["oc-codex-multi-auth"],"provider":{"openai":{"custom":true}}}';
-		const tuiText = '{"$schema":"https://opencode.ai/tui.json","plugin":["oc-codex-multi-auth"]}';
+		const tuiConfigPath = join(configDir, tuiFile);
+		const registration = (name: string, options: Record<string, boolean>) =>
+			v2 ? { package: name, options } : [name, options];
+		const serverOptions = { debug: true };
+		const tuiOptions = { enabled: true };
+		const configText = JSON.stringify({ [key]: [registration(oldPackage, serverOptions), "unrelated"] });
+		const tuiText = JSON.stringify({ [key]: [registration(oldPackage, tuiOptions), "another-client-plugin"] });
+		const flags = ["install", "--plugin-only", "--no-cache-clear", ...(v2 ? ["--v2"] : [])];
 
 		await mkdir(configDir, { recursive: true });
 		await writeFile(configPath, configText, "utf-8");
 		await writeFile(tuiConfigPath, tuiText, "utf-8");
 
 		await expect(
-			runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
+			runInstaller(flags, {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
-		).resolves.toMatchObject({ wrote: true, pluginOnly: true, exitCode: 0 });
+		).resolves.toMatchObject({ exitCode: 0 });
 		const migratedConfig = await readFile(configPath, "utf-8");
 		const migratedTui = await readFile(tuiConfigPath, "utf-8");
-		expect(JSON.parse(migratedConfig).plugin).toEqual(["@ads/oc-codex-multi-auth"]);
-		expect(JSON.parse(migratedTui).plugin).toEqual(["@ads/oc-codex-multi-auth"]);
+		expect(JSON.parse(migratedConfig)[key]).toHaveLength(3);
+		expect(JSON.parse(migratedConfig)[key]).toEqual(expect.arrayContaining(["unrelated", registration(SERVER, serverOptions), CORE]));
+		expect(JSON.parse(migratedTui)[key]).toHaveLength(2);
+		expect(JSON.parse(migratedTui)[key]).toEqual(expect.arrayContaining(["another-client-plugin", registration(TUI, tuiOptions)]));
 		const filesAfterMigration = await readdir(configDir);
+		expect(filesAfterMigration.filter((file) => file.startsWith("opencode.json.bak-"))).toHaveLength(1);
+		expect(filesAfterMigration.filter((file) => file.startsWith(`${tuiFile}.bak-`))).toHaveLength(1);
 
 		await expect(
-			runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
+			runInstaller(flags, {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
-		).resolves.toMatchObject({ wrote: false, pluginOnly: true, exitCode: 0 });
+		).resolves.toMatchObject({ exitCode: 0 });
 
 		await expect(readFile(configPath, "utf-8")).resolves.toBe(migratedConfig);
 		await expect(readFile(tuiConfigPath, "utf-8")).resolves.toBe(migratedTui);
@@ -725,7 +819,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const invalidConfig = "{ invalid";
@@ -752,7 +846,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 
@@ -768,12 +862,12 @@ describe("install-oc-codex-multi-auth script", () => {
 		await expect(readdir(configDir)).resolves.toEqual(["opencode.json"]);
 	});
 
-	it("install --plugin-only refuses to replace malformed TUI config", async () => {
+	it("install --plugin-only --tui refuses to replace malformed TUI config", async () => {
 		vi.resetModules();
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const tuiConfigPath = join(configDir, "tui.json");
@@ -785,7 +879,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		await writeFile(tuiConfigPath, invalidTuiConfig, "utf-8");
 
 		await expect(
-			runInstaller(["install", "--plugin-only"], {
+			runInstaller(["install", "--plugin-only", "--tui"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).rejects.toThrow("Could not parse existing TUI config");
@@ -794,12 +888,12 @@ describe("install-oc-codex-multi-auth script", () => {
 		await expect(readdir(configDir)).resolves.toEqual(["opencode.json", "tui.json"]);
 	});
 
-	it("default install refuses structurally invalid TUI config", async () => {
+	it("--tui refuses structurally invalid TUI config", async () => {
 		vi.resetModules();
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const tuiConfigPath = join(configDir, "tui.json");
@@ -811,7 +905,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		await writeFile(tuiConfigPath, invalidTuiConfig, "utf-8");
 
 		await expect(
-			runInstaller([], {
+			runInstaller(["--tui"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).rejects.toThrow("TUI config root must be a JSON object");
@@ -822,7 +916,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 	it("mergeOpenaiProvider unit: strips unknown managed keys even when template omits them", async () => {
 		vi.resetModules();
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const merged = __test.mergeOpenaiProvider(
 			{
 				baseURL: "https://legacy.example.com",
@@ -855,7 +949,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 	it("mergeOpenaiProvider unit: prunes known managed model keys while preserving custom models", async () => {
 		vi.resetModules();
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const merged = __test.mergeOpenaiProvider(
 			{
 				models: {
@@ -884,7 +978,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const cacheDir = join(tempHome, ".cache", "opencode");
@@ -944,7 +1038,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const configPath = join(configDir, "opencode.json");
 		const cacheDir = join(tempHome, ".cache", "opencode");
@@ -1016,7 +1110,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
 		const realCacheDir = join(tempHome, "real-opencode-cache");
 		const cacheDirLink = join(tempHome, ".cache", "opencode");
@@ -1045,7 +1139,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 	it("rejects full-mode merges when modern and legacy templates overlap", async () => {
 		vi.resetModules();
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		const modernTemplate = {
 			provider: {
@@ -1089,7 +1183,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			};
 		});
 
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const backupPath = await __test.backupConfig(sourcePath, false);
 
 		expect(copyFileMock).toHaveBeenCalledTimes(2);
@@ -1112,7 +1206,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			};
 		});
 
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		await expect(__test.renameWithWindowsRetry("from.tmp", "to.json")).resolves.toBeUndefined();
 		expect(renameMock).toHaveBeenCalledTimes(2);
 		expect(renameMock).toHaveBeenNthCalledWith(1, "from.tmp", "to.json");
@@ -1138,7 +1232,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			};
 		});
 
-		const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		await expect(
 			runInstaller(["update"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
@@ -1166,19 +1260,19 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "oc-codex-multi-auth-core");
 			const buildOutput = join(checkout, "dist");
 			await mkdir(buildOutput, { recursive: true });
 			const forkInDifferentlyNamedDirectory = await createCheckout(
 				tempHome,
-				"oc-codex-multi-auth",
+				CORE,
 				"my-codex-fork",
 			);
 			const monorepoCheckout = await createCheckout(
 				join(tempHome, "workspace", "packages"),
-				"oc-codex-multi-auth",
-				"oc-codex-multi-auth",
+				CORE,
+				"core",
 			);
 
 			for (const entry of [
@@ -1197,7 +1291,7 @@ describe("install-oc-codex-multi-auth script", () => {
 
 		it("migrates old package-manager references to the scoped published name", async () => {
 			vi.resetModules();
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 			expect(
 				__test.normalizePluginList([
@@ -1209,15 +1303,15 @@ describe("install-oc-codex-multi-auth script", () => {
 					pathToFileURL(resolve("/absent/node_modules/oc-chatgpt-multi-auth/dist")).href,
 					"/absent/.cache/opencode/packages/oc-codex-multi-auth@latest",
 				]),
-			).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
+			).toEqual(["other-plugin", CORE, SERVER]);
 		});
 
 		it("preserves a path it cannot resolve unless the path is package-manager output", async () => {
 			vi.resetModules();
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const unmountedCheckout = "/absent/projects/oc-codex-multi-auth";
 
-			expect(__test.normalizePluginList([unmountedCheckout])).toEqual([unmountedCheckout]);
+			expect(__test.normalizePluginList([unmountedCheckout])).toEqual([unmountedCheckout, CORE]);
 		});
 
 		it("never rewrites an entry that carries plugin options", async () => {
@@ -1225,15 +1319,15 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "oc-codex-multi-auth-core");
 			const configuredCheckout = [checkout, { debug: true }];
 			const configuredUnrelated = ["other-plugin", { debug: true }];
 
 			expect(__test.normalizePluginList([configuredCheckout])).toEqual([configuredCheckout]);
 			expect(__test.normalizePluginList([configuredUnrelated])).toEqual([
 				configuredUnrelated,
-				"@ads/oc-codex-multi-auth",
+				CORE,
 			]);
 		});
 
@@ -1242,10 +1336,10 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const unrelated = await createCheckout(tempHome, "some-other-plugin", "some-other-plugin");
 
-			expect(__test.normalizePluginList([unrelated])).toEqual([unrelated, "@ads/oc-codex-multi-auth"]);
+			expect(__test.normalizePluginList([unrelated])).toEqual([unrelated, CORE]);
 		});
 
 		it("leaves a config that already registers a local checkout untouched", async () => {
@@ -1253,18 +1347,14 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "oc-codex-multi-auth-core");
 			const entry = pathToFileURL(checkout).href;
 			const configDir = join(tempHome, ".config", "opencode");
 			const configPath = join(configDir, "opencode.json");
 			const tuiConfigPath = join(configDir, "tui.json");
 			const configText = `${JSON.stringify({ plugin: [entry] }, null, 2)}\n`;
-			const tuiText = `${JSON.stringify(
-				{ $schema: "https://opencode.ai/tui.json", plugin: [entry] },
-				null,
-				2,
-			)}\n`;
+			const tuiText = '{"theme":"custom"}\n';
 
 			await mkdir(configDir, { recursive: true });
 			await writeFile(configPath, configText, "utf-8");
@@ -1304,7 +1394,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
 			const historyPath = await writeOriginHistory(tempHome, [sightingFor(checkout)]);
 
@@ -1319,7 +1409,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const absent = join(tempHome, "deleted-checkout");
 			const historyPath = await writeOriginHistory(tempHome, [sightingFor(absent)]);
 
@@ -1337,7 +1427,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const reusedRoot = await createCheckout(tempHome, "oc-codex-multi-auth", "reused-root");
 			const historyPath = await writeOriginHistory(tempHome, [sightingFor(reusedRoot)]);
 
@@ -1363,7 +1453,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
 			const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
 			await writeOriginHistory(tempHome, [sightingFor(checkout)]);
 			const configDir = join(tempHome, ".config", "opencode");
@@ -1387,7 +1477,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			expect(stdout).toContain("last loaded from a checkout");
 
 			const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-			expect(saved.plugin).toEqual(["@ads/oc-codex-multi-auth"]);
+			expect(saved.plugin).toEqual(expect.arrayContaining([SERVER, CORE]));
 		});
 
 		it("keeps a local checkout when a catalog mode rewrites provider.openai", async () => {
@@ -1395,8 +1485,8 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "oc-codex-multi-auth");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "oc-codex-multi-auth-core");
 			const entry = pathToFileURL(checkout).href;
 			const configDir = join(tempHome, ".config", "opencode");
 			const configPath = join(configDir, "opencode.json");
@@ -1419,10 +1509,10 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const configDir = join(tempHome, ".config", "opencode");
 			await mkdir(configDir, { recursive: true });
-			await createCheckout(tempHome, "oc-codex-multi-auth", "my-codex-fork");
+			await createCheckout(tempHome, CORE, "my-codex-fork");
 			const relativeEntry = "../../my-codex-fork";
 			const relativeBuildOutput = "../../my-codex-fork/dist";
 
@@ -1438,7 +1528,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			// particular, so it stays put rather than being retired on a guess.
 			expect(__test.normalizePluginList([relativeEntry])).toEqual([
 				relativeEntry,
-				"@ads/oc-codex-multi-auth",
+				CORE,
 			]);
 		});
 
@@ -1447,19 +1537,19 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "my-codex-fork");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "my-codex-fork");
 
 			expect(
-				__test.normalizePluginList(["other-plugin", checkout, "oc-codex-multi-auth"]),
+				__test.normalizePluginList(["other-plugin", checkout, CORE]),
 			).toEqual(["other-plugin", checkout]);
 			expect(
-				__test.normalizePluginList(["oc-codex-multi-auth", "other-plugin", checkout]),
+				__test.normalizePluginList([`${CORE}@latest`, "other-plugin", checkout]),
 			).toEqual(["other-plugin", checkout]);
-			// A pre-scope checkout must suppress the new published package too.
+			// Core's checkout must not suppress migration of a different role.
 			expect(
-				__test.normalizePluginList(["@ads/oc-codex-multi-auth", "other-plugin", checkout]),
-			).toEqual(["other-plugin", checkout]);
+				__test.normalizePluginList([OLD_BUNDLE, "other-plugin", checkout]),
+			).toEqual(["other-plugin", checkout, SERVER]);
 		});
 
 		it("keeps every checkout of this package that a config registers", async () => {
@@ -1467,9 +1557,9 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const first = await createCheckout(tempHome, "oc-codex-multi-auth", "fork-one");
-			const second = await createCheckout(tempHome, "oc-codex-multi-auth", "fork-two");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const first = await createCheckout(tempHome, CORE, "fork-one");
+			const second = await createCheckout(tempHome, CORE, "fork-two");
 
 			expect(__test.normalizePluginList([first, second])).toEqual([first, second]);
 		});
@@ -1479,7 +1569,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const legacyCheckout = await createCheckout(
 				tempHome,
 				"oc-chatgpt-multi-auth",
@@ -1488,13 +1578,13 @@ describe("install-oc-codex-multi-auth script", () => {
 
 			expect(__test.normalizePluginList([legacyCheckout])).toEqual([
 				legacyCheckout,
-				"@ads/oc-codex-multi-auth",
+				CORE,
 			]);
 		});
 
 		it("treats package-manager path segments case-insensitively only on Windows", async () => {
 			vi.resetModules();
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const uppercased = "C:/Users/dev/NODE_MODULES/oc-codex-multi-auth";
 
 			expect(
@@ -1510,18 +1600,14 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			await createCheckout(tempHome, "oc-codex-multi-auth", "my-codex-fork");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			await createCheckout(tempHome, CORE, "my-codex-fork");
 			const entry = "../../my-codex-fork";
 			const configDir = join(tempHome, ".config", "opencode");
 			const configPath = join(configDir, "opencode.json");
 			const tuiConfigPath = join(configDir, "tui.json");
 			const configText = `${JSON.stringify({ plugin: [entry] }, null, 2)}\n`;
-			const tuiText = `${JSON.stringify(
-				{ $schema: "https://opencode.ai/tui.json", plugin: [entry] },
-				null,
-				2,
-			)}\n`;
+			const tuiText = '{"theme":"custom"}\n';
 
 			await mkdir(configDir, { recursive: true });
 			await writeFile(configPath, configText, "utf-8");
@@ -1543,7 +1629,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const cacheDirectory = join(tempHome, ".cache", "opencode");
 			const packagesDirectory = join(cacheDirectory, "packages");
 			const unversioned = await createCheckout(
@@ -1559,7 +1645,8 @@ describe("install-oc-codex-multi-auth script", () => {
 
 			for (const entry of [unversioned, versioned]) {
 				expect(__test.normalizePluginList([entry], undefined, { cacheDirectory })).toEqual([
-					"@ads/oc-codex-multi-auth",
+					CORE,
+					SERVER,
 				]);
 			}
 		});
@@ -1569,12 +1656,12 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const cacheDirectory = join(tempHome, ".cache", "opencode");
 			const monorepoCheckout = await createCheckout(
 				join(tempHome, "workspace", "packages"),
-				"oc-codex-multi-auth",
-				"oc-codex-multi-auth",
+				CORE,
+				"core",
 			);
 
 			expect(
@@ -1587,7 +1674,7 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const cachePackage = await createCheckout(
 				join(tempHome, ".cache", "opencode", "packages"),
 				"oc-codex-multi-auth",
@@ -1610,25 +1697,25 @@ describe("install-oc-codex-multi-auth script", () => {
 			).resolves.toMatchObject({ action: "install", exitCode: 0 });
 
 			const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-			expect(saved.plugin).toEqual(["@ads/oc-codex-multi-auth"]);
+			expect(saved.plugin).toEqual([CORE, SERVER]);
 			await expect(readdir(cachePackage)).rejects.toMatchObject({ code: "ENOENT" });
 		});
 
 		it("does not let a foreign specifier spelling this package's name retire the published entry", async () => {
 			vi.resetModules();
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 			// Scoped and URL spellings are registry specifiers, not paths: they
 			// compare by exact canonical name, never by their last segment.
 			expect(
 				__test.normalizePluginList(["oc-codex-multi-auth", "@evil/oc-codex-multi-auth"]),
-			).toEqual(["@evil/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
+			).toEqual(["@evil/oc-codex-multi-auth", CORE, SERVER]);
 			expect(
 				__test.normalizePluginList(["https://github.com/example/oc-codex-multi-auth"]),
-			).toEqual(["https://github.com/example/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
+			).toEqual(["https://github.com/example/oc-codex-multi-auth", CORE]);
 			expect(
 				__test.normalizePluginList(["oc-codex-multi-auth", "npm:oc-codex-multi-auth"]),
-			).toEqual(["npm:oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
+			).toEqual(["npm:oc-codex-multi-auth", CORE, SERVER]);
 		});
 
 		it("treats a slash-bearing specifier as a checkout only when it resolves on disk", async () => {
@@ -1636,10 +1723,10 @@ describe("install-oc-codex-multi-auth script", () => {
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const configDir = join(tempHome, ".config", "opencode");
 			await mkdir(configDir, { recursive: true });
-			await createCheckout(configDir, "oc-codex-multi-auth", join("vendor", "oc-codex-multi-auth"));
+			await createCheckout(configDir, CORE, join("vendor", "oc-codex-multi-auth"));
 			const emptyDir = join(tempHome, "elsewhere", "opencode");
 			await mkdir(emptyDir, { recursive: true });
 
@@ -1652,12 +1739,12 @@ describe("install-oc-codex-multi-auth script", () => {
 				__test.normalizePluginList(["vendor/oc-codex-multi-auth"], undefined, {
 					baseDirectory: emptyDir,
 				}),
-			).toEqual(["vendor/oc-codex-multi-auth", "@ads/oc-codex-multi-auth"]);
+			).toEqual(["vendor/oc-codex-multi-auth", CORE]);
 		});
 
 		it("warns that a preserved checkout path does not resolve on disk", async () => {
 			vi.resetModules();
-			const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+			const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 			const gone = "/definitely-absent/oc-codex-multi-auth";
 			const notices: string[] = [];
 
@@ -1665,82 +1752,100 @@ describe("install-oc-codex-multi-auth script", () => {
 				__test.normalizePluginList(["oc-codex-multi-auth", gone], (notice) =>
 					notices.push(notice),
 				),
-			).toEqual([gone]);
+			).toEqual([gone, CORE]);
 			expect(notices.join("\n")).toContain("does not resolve on disk");
 			expect(notices.join("\n")).toContain("may not load until the path exists again");
 		});
 
-		it("suppresses the published name in tui.json when only opencode.json registers a checkout", async () => {
+		it.each([
+			{ v2: false, key: "plugin", tuiFile: "tui.json" },
+			{ v2: true, key: "plugins", tuiFile: "cli.json" },
+		])("a local Core checkout does not suppress migration in $tuiFile", async ({ v2, key, tuiFile }) => {
 			vi.resetModules();
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "my-codex-fork");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, CORE, "my-codex-fork");
 			const configDir = join(tempHome, ".config", "opencode");
 			const configPath = join(configDir, "opencode.json");
-			const tuiConfigPath = join(configDir, "tui.json");
+			const tuiConfigPath = join(configDir, tuiFile);
 
 			await mkdir(configDir, { recursive: true });
 			await writeFile(
 				configPath,
-				JSON.stringify({ plugin: [checkout] }, null, 2),
+				JSON.stringify({ [key]: [checkout] }, null, 2),
 				"utf-8",
 			);
 			await writeFile(
 				tuiConfigPath,
-				JSON.stringify({ plugin: ["oc-codex-multi-auth"] }, null, 2),
+				JSON.stringify({ [key]: [OLD_BUNDLE] }, null, 2),
 				"utf-8",
 			);
 
 			await expect(
-				runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
+				runInstaller(["install", "--no-cache-clear", ...(v2 ? ["--v2"] : [])], {
 					env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 				}),
 			).resolves.toMatchObject({ action: "install", exitCode: 0 });
 
-			const savedConfig = JSON.parse(await readFile(configPath, "utf-8")) as {
-				plugin: string[];
-			};
-			const savedTui = JSON.parse(await readFile(tuiConfigPath, "utf-8")) as {
-				plugin: string[];
-			};
-			expect(savedConfig.plugin).toEqual([checkout]);
-			expect(savedTui.plugin).toEqual([]);
+			const savedConfig = JSON.parse(await readFile(configPath, "utf-8"));
+			const savedTui = JSON.parse(await readFile(tuiConfigPath, "utf-8"));
+			expect(savedConfig[key]).toEqual([checkout]);
+			expect(savedTui[key]).toEqual([TUI]);
 		});
 
-		it("does not add the published name to tui.json when a checkout is registered in opencode.json", async () => {
+		it.each([
+			{ v2: false, key: "plugin", tuiFile: "tui.json" },
+			{ v2: true, key: "plugins", tuiFile: "cli.json" },
+		])("a local old Server checkout suppresses only published Server, not Core or $tuiFile", async ({ v2, key, tuiFile }) => {
 			vi.resetModules();
 			tempHome = await createTempHome();
 			vi.stubEnv("HOME", tempHome);
 			vi.stubEnv("USERPROFILE", tempHome);
-			const { runInstaller } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
-			const checkout = await createCheckout(tempHome, "oc-codex-multi-auth", "my-codex-fork");
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			const checkout = await createCheckout(tempHome, OLD_BUNDLE, "my-server-fork");
 			const configDir = join(tempHome, ".config", "opencode");
 			const configPath = join(configDir, "opencode.json");
-			const tuiConfigPath = join(configDir, "tui.json");
+			const tuiConfigPath = join(configDir, tuiFile);
 
 			await mkdir(configDir, { recursive: true });
 			await writeFile(
 				configPath,
-				JSON.stringify({ plugin: [checkout] }, null, 2),
+				JSON.stringify({ [key]: [checkout, SERVER] }, null, 2),
 				"utf-8",
 			);
 
 			await expect(
-				runInstaller(["install", "--plugin-only", "--no-cache-clear"], {
+				runInstaller(["install", "--server", "--tui", "--no-cache-clear", ...(v2 ? ["--v2"] : [])], {
 					env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 				}),
 			).resolves.toMatchObject({ action: "install", exitCode: 0 });
 
-			const savedConfig = JSON.parse(await readFile(configPath, "utf-8")) as {
-				plugin: string[];
-			};
-			const savedTui = JSON.parse(await readFile(tuiConfigPath, "utf-8")) as {
-				plugin: string[];
-			};
-			expect(savedConfig.plugin).toEqual([checkout]);
-			expect(savedTui.plugin).toEqual([]);
+			const savedConfig = JSON.parse(await readFile(configPath, "utf-8"));
+			const savedTui = JSON.parse(await readFile(tuiConfigPath, "utf-8"));
+			expect(savedConfig[key]).toEqual([checkout, CORE]);
+			expect(savedTui[key]).toEqual([TUI]);
+		});
+
+		it("a local TUI checkout suppresses published TUI only in the terminal config", async () => {
+			tempHome = await createTempHome();
+			const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+			await createCheckout(tempHome, OLD_BUNDLE, "my-old-tui-fork");
+			const configDir = join(tempHome, ".config", "opencode");
+			const mainPath = join(configDir, "opencode.json");
+			const tuiPath = join(configDir, "tui.json");
+			await mkdir(configDir, { recursive: true });
+			const localEntry = ["../../my-old-tui-fork", { enabled: true }];
+			await writeFile(mainPath, JSON.stringify({ plugin: [OLD_BUNDLE] }), "utf8");
+			await writeFile(tuiPath, JSON.stringify({ plugin: [localEntry, TUI] }), "utf8");
+
+			await expect(runInstaller(["--tui", "--no-cache-clear"], {
+				env: { HOME: tempHome, USERPROFILE: tempHome },
+			})).resolves.toMatchObject({ exitCode: 0 });
+
+			expect(JSON.parse(await readFile(mainPath, "utf8")).plugin).toEqual([CORE, SERVER]);
+			expect(JSON.parse(await readFile(tuiPath, "utf8")).plugin).toEqual([localEntry]);
 		});
 	});
 });

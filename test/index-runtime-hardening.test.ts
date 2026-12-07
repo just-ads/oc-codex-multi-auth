@@ -117,13 +117,11 @@ vi.mock("../packages/core/lib/request/fetch-helpers.js", async (original) => {
 	};
 });
 
-import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import { createV1Plugin } from "./helpers/v1-plugin.js";
 import * as logger from "../packages/core/lib/logger.js";
 import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 
-type PluginInstance = Awaited<ReturnType<typeof OpenAIOAuthPlugin>> & {
-	dispose?: () => Promise<void>;
-};
+type PluginInstance = Awaited<ReturnType<typeof createV1Plugin>>;
 
 const client = () => createOpencodeClient({ baseUrl: "http://localhost" });
 
@@ -163,7 +161,7 @@ describe("index runtime hardening", () => {
 	};
 
 	const createPlugin = async (): Promise<PluginInstance> => {
-		const plugin = await Reflect.apply(OpenAIOAuthPlugin, undefined, [
+		const plugin = await Reflect.apply(createV1Plugin, undefined, [
 			{ client: client() },
 		]) as PluginInstance;
 		plugins.push(plugin);
@@ -466,7 +464,7 @@ describe("index runtime hardening", () => {
 		it("writes to XDG_DATA_HOME/opencode/auth.json atomically with mode 0600", async () => {
 			const xdg = await fs.mkdtemp(join(tmpdir(), "xdg-data-"));
 			vi.stubEnv("XDG_DATA_HOME", xdg);
-			const plugin = await Reflect.apply(OpenAIOAuthPlugin, undefined, [
+			const plugin = await Reflect.apply(createV1Plugin, undefined, [
 				{ client: client() },
 			]) as PluginInstance;
 			plugins.push(plugin);

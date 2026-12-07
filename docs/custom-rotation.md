@@ -24,10 +24,10 @@ failed policy uses only currently eligible host fallback accounts.
 ## Contract, version 1
 
 Export a named `select` function from an `.mjs` file. It may return a Promise.
-JSDoc types are available from `@ads/oc-codex-multi-auth/rotation`:
+JSDoc types are available from `@ads/oc-codex-multi-auth-core/rotation`:
 
 ```js
-/** @type {import('@ads/oc-codex-multi-auth/rotation').RotationSelect} */
+/** @type {import('@ads/oc-codex-multi-auth-core/rotation').RotationSelect} */
 export function select({ version, now, model, currentAccountId, accounts }) {
   return accounts.find((account) => account.id === currentAccountId)?.id
     ?? accounts[0]?.id ?? null;
@@ -101,12 +101,14 @@ usage/reset HTTP work at shutdown and discards results after disposal or storage
 scope changes. Coordinated credential refresh is allowed to finish its durable
 commit; a persisted rotation invalidates the cached account manager immediately.
 
-See [the example policy](../packages/server/assets/rotation/my-policy.mjs) for fresh-quota selection.
+See [the example policy](../packages/core/assets/rotation/my-policy.mjs) for fresh-quota selection.
 
 ## Offline validation
 
+The validator is part of `@ads/oc-codex-multi-auth-cli`; Core supplies the policy types and example. Run it through the `oc-codex-multi-auth` binary or use `npx`:
+
 ```bash
-oc-codex-multi-auth rotation validate /absolute/my-policy.mjs --json
+npx -y @ads/oc-codex-multi-auth-cli@latest rotation validate /absolute/my-policy.mjs --json
 oc-codex-multi-auth rotation validate --fixtures /absolute/cases.json --json
 ```
 

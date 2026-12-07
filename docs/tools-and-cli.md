@@ -2,7 +2,7 @@
 
 Reference for the **26** OpenCode `codex-*` tools and the standalone `oc-codex-multi-auth` bin.
 
-Tools run inside OpenCode (agent/tool surface). The standalone bin is an installer plus a thin CLI that runs the same diagnostics without an agent loop.
+The optional Server package supplies Agent tools inside OpenCode. `@ads/oc-codex-multi-auth-cli` ships the installer and standalone commands for diagnostics without an agent loop. Core provides the backend plugin, not the binary. The optional TUI package supplies terminal commands and the quota panel, not Agent tools.
 
 ---
 
@@ -105,7 +105,7 @@ Two conventions coexist, and they are different on purpose:
 - **`codex-accounts`** returns one redacted row per account, numbered from 1, in both text and JSON. It reports subscription start and end dates, grace period, renewal and payment status, and plan and billing details when available. It reads using existing access tokens without refreshing them.
 - **`codex-pool`** accepts 1-based numbers but persists **stable account IDs** in `~/.opencode/openai-codex-auth-config.json`. The fetch path re-reads plugin config each request, so mutations apply on the next request.
 - **`codex-reset`**: `action="consume"` is irreversible and needs `confirm=true`; `dryRun=true` previews.
-- **`codex-doctor fix=true`**: refreshes enabled accounts and clears stale cooldown/rate-limit/quota markers **only after a successful refresh** — shared logic with CLI `doctor --fix` (`packages/server/tools/doctor-repair.ts`).
+- **`codex-doctor fix=true`**: refreshes enabled accounts and clears stale cooldown/rate-limit/quota markers **only after a successful refresh**, like CLI `doctor --fix`.
 - **`codex-keychain rollback`**: restores the newest `.migrated-to-keychain.<ts>` backup next to the accounts file, deletes the keychain entry, and restores the flagged-accounts store's own `.migrated-to-keychain.<ts>` backup the same way so quarantined credentials are not left keychain-only. When a live JSON file exists, `confirm=true` is required and the current file is archived as `.pre-rollback.<ts>` first.
 - **Tool `codex-health` vs CLI `health`.** The tool makes real network calls (refresh-token validation). The CLI scans local storage only.
 - **`maskEmail`** in plugin config renders emails as `us***@example.com` in shared screens; labels are preferred over emails.
@@ -114,11 +114,11 @@ Two conventions coexist, and they are different on purpose:
 
 ## Standalone CLI
 
-Bin: `oc-codex-multi-auth` (or `npx -y @ads/oc-codex-multi-auth@latest …`).
+Bin: `oc-codex-multi-auth` (or `npx -y @ads/oc-codex-multi-auth-cli@latest …`). For a persistent command, run `npm install --global @ads/oc-codex-multi-auth-cli`.
 
 | Command | Role |
 | --- | --- |
-| `install` (default) | Register OpenCode + TUI plugin entries; optionally a model catalog |
+| `install` (default) | Register Core; optionally register Server or TUI or install a model catalog |
 | `update` | Refresh the managed package cache; never touches config |
 | `doctor` | Local account/config diagnostics |
 | `status` | Account/config status |
@@ -128,6 +128,7 @@ Bin: `oc-codex-multi-auth` (or `npx -y @ads/oc-codex-multi-auth@latest …`).
 | `health` | Local token/account health summary (no network) |
 | `diag` | Alias for `doctor --deep` |
 | `warm` | Open every enabled account's usage window (one request each) |
+| `rotation validate` | [Validate a custom rotation policy offline](custom-rotation.md#offline-validation) |
 
 ### Which storage the CLI reads
 
@@ -171,17 +172,19 @@ A `--config-path` naming a `.migrated-to-keychain.<ts>` file is refused for the 
 
 | Flag | Effect |
 | --- | --- |
-| (default) / `--plugin-only` | Register plugin/TUI entries without changing `provider.openai` |
-| `--v2` | Register for OpenCode V2 (`plugins` entry only; plugin-only, includes automatic quota UI) |
+| (default) / `--plugin-only` | Register Core only on a fresh install, without changing `provider.openai` |
+| `--server` | Also register Server for Agent tools where supported |
+| `--tui` | Also register TUI for the terminal quota panel where supported |
+| `--v2` | Select OpenCode V2 mode; see [V2 package requirements](../README.md#opencode-v2) |
 | `--modern` | Compact modern catalog: 14 base OAuth models + variant presets |
 | `--full` | Compact bases plus 77 explicit selector entries |
 | `--legacy` | Explicit-only catalog: 77 preset model entries |
 | `--dry-run` | Show changed paths without values or writes |
 | `--no-cache-clear` | Skip clearing the OpenCode plugin cache |
-| `--version` | Print the installed package version |
+| `--version` | Print the CLI version |
 | `--help`, `-h` | Print usage |
 
-`--plugin-only`, `--modern`, `--full`, and `--legacy` are mutually exclusive. `--v2` is plugin-only: it cannot combine with a catalog mode, refuses an existing `opencode.jsonc`, and refuses V1 `plugin` entries rather than migrating them. `update [--dry-run]` clears the managed cache without reading or writing `opencode.json`/`tui.json`.
+`--plugin-only`, `--modern`, `--full`, and `--legacy` are mutually exclusive. `update [--dry-run]` clears the managed cache without reading or writing OpenCode configuration.
 
 ### What `limits` reports
 

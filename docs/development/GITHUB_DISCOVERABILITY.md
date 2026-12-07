@@ -21,7 +21,7 @@ Use them naturally in the README intro, feature list, docs landing pages, packag
 - **Topics** (≤20): `opencode`, `opencode-plugin`, `codex`, `gpt-5`, `openai`, `chatgpt`, `chatgpt-plus`, `oauth`, `oauth2`, `pkce`, `multi-account`, `account-switching`, `account-health`, `quota-management`, `diagnostics`, `recovery-tools`, `terminal-ui`, `typescript`, `nodejs`
 - **Badges**: npm version, npm downloads, CI status, license. Skip vanity badges.
 
-`test/doc-parity.test.ts` pins `package.json` `description` and the `keywords` set (`opencode-plugin`, `codex-oauth`, `account-switching`, `account-health`, `quota-management`, `diagnostics`, `recovery-tools`), so drift there fails the suite.
+`test/doc-parity.test.ts` checks `packages/server/package.json` for its Agent tools description and required keyword set, and checks package manifests for ownership of the CLI and TUI entrypoints.
 
 ## Wording Rules
 

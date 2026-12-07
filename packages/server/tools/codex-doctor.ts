@@ -35,8 +35,8 @@ import {
 	findAccountIndexByIdentity,
 	type RefreshAccountIdentity,
 	readHostOpenAIOAuth,
+	repairDoctorAccounts,
 } from "@ads/oc-codex-multi-auth-core";
-import { repairDoctorAccounts } from "./doctor-repair.js";
 import {
 	TOOL_OUTPUT_FORMAT_DESCRIPTION,
 	TOOL_OUTPUT_FORMAT_VALUES,

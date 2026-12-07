@@ -10,12 +10,12 @@ Use this skill when the user wants to install, reinstall, upgrade, or troublesho
 ## Happy path
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest   # 1. install (default: plugin entries only, provider.openai preserved)
-opencode auth login               # 2. pick a "Codex OAuth" method and sign in
-oc-codex-multi-auth doctor        # 3. verify
+npx -y @ads/oc-codex-multi-auth-cli@latest          # 1. install (default: Core only, provider.openai preserved)
+opencode auth login                               # 2. pick a "Codex OAuth" method and sign in
+npx -y @ads/oc-codex-multi-auth-cli@latest doctor   # 3. verify
 ```
 
-The default install registers the OpenCode plugin and the TUI quota-status plugin without touching `provider.openai`. A config that already registers this plugin — including a path to the user's own checkout — is kept as written; the published package name is added only when nothing resolves to this plugin.
+The CLI package supplies the installer and the `oc-codex-multi-auth` binary. Do not register the CLI as a plugin. On a fresh install, it registers the Core backend without touching `provider.openai`. Use `--server` for AI account tools and `--tui` for terminal commands and quota status. Existing managed registrations are migrated to the split packages; user-owned checkout paths are kept as written.
 
 ## Config modes (choose at most one)
 
@@ -25,17 +25,25 @@ The default install registers the OpenCode plugin and the TUI quota-status plugi
 | `--modern` | Compact catalog: 14 base OAuth model families + variant presets |
 | `--full` | Compact bases plus 77 explicit selector IDs (e.g. `openai/gpt-5.5-medium`, `openai/gpt-6.2-astra-high`) |
 | `--legacy` | 77 explicit model IDs only, for OpenCode versions without variant support |
-| `--v2` | Register for OpenCode V2 (`plugins` entry; plugin-only, includes quota UI) |
+| `--v2` | Register for OpenCode V2 (`plugins` entry; plugin-only) |
 
 `--v2` cannot combine with a catalog mode; it refuses an existing `opencode.jsonc` or V1 `plugin` entries. Other installer flags: `--dry-run`, `--no-cache-clear`, `--version`, `--help`.
+
+### Optional Desktop quota card (V2 only)
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
+```
+
+Use this only when the user wants the Desktop quota card. `--desktop` requires `--v2` and registers `@ads/oc-codex-multi-auth-desktop` in the `plugins` array of the global `opencode.json`. It does not install the Desktop app or enable Server or TUI. A fresh `--v2` install without opt-ins registers only Core; rerunning it preserves existing managed and custom Desktop entries. For `opencode.jsonc`, use the manual instructions in `packages/desktop/README.md`.
 
 ## Refresh without touching config
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest update   # clears the managed package cache only; restart OpenCode after
+npx -y @ads/oc-codex-multi-auth-cli@latest update   # clears the managed package cache only; restart OpenCode after
 ```
 
-`update` never reads or writes `opencode.json` or `tui.json`. Prefer it over re-running the installer when the goal is just a fresh package cache.
+`update` never reads or writes OpenCode configuration. Prefer it over re-running the installer when the goal is just a fresh package cache.
 
 ## Verify
 
@@ -49,6 +57,8 @@ opencode run "Explain this repository" --model=openai/gpt-5.5-medium
 ```
 
 ## Standalone CLI (no agent cost)
+
+Use `npx -y @ads/oc-codex-multi-auth-cli@latest <command>` if the binary is not on your `PATH`.
 
 ```bash
 oc-codex-multi-auth status
@@ -78,7 +88,7 @@ All live in `~/.opencode/openai-codex-auth-config.json`; every boolean env overr
 
 ## Troubleshooting
 
-- Config must register the plugin: `"plugin": ["@ads/oc-codex-multi-auth"]` (V1) or a `plugins` entry (V2).
+- Config must register Core: `"plugin": ["@ads/oc-codex-multi-auth-core"]` (V1) or a `plugins` entry (V2).
 - `opencode auth login` again if tokens expired or the wrong workspace was picked.
 - Failed requests: `ENABLE_PLUGIN_REQUEST_LOGGING=1`, then inspect `~/.opencode/logs/codex-plugin/` (set `CODEX_PLUGIN_LOG_BODIES=1` only for raw bodies).
 - Deeper docs: `docs/getting-started.md`, `docs/configuration.md`, `docs/troubleshooting.md`, `docs/faq.md`.

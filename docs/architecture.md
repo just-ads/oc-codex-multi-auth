@@ -6,8 +6,8 @@ Public overview of how the plugin installs config, handles ChatGPT Plus/Pro OAut
 
 ## The Short Version
 
-- `oc-codex-multi-auth` is an OpenCode plugin. Its npm bin is an installer plus a small standalone CLI, not a replacement for OpenCode.
-- On OpenCode V2, Core owns OAuth and routing, Server adds Agent tools, and Desktop adds the quota card. Server and Desktop both activate Core automatically. Server retains the V1 provider hook and compatibility `./tui` export.
+- `oc-codex-multi-auth` is an OpenCode plugin. The separate `@ads/oc-codex-multi-auth-cli` package ships the installer and standalone commands, not a replacement for OpenCode.
+- Core owns OAuth and routing on V1 and V2. Server adds Agent tools; TUI adds terminal commands and the quota panel. On V2, Server and Desktop activate Core automatically; TUI reads status from Core on the backend and does not depend on Server.
 - The plugin registers **26** `codex-*` tools via **26 per-file factories** under `packages/server/tools/` (`codex-list`, `codex-switch`, `codex-warm`, `codex-accounts`, and 22 others).
 - Requests to the ChatGPT-backed Codex API stay stateless: `store: false`, `stream: true`, and `reasoning.encrypted_content`.
 - GPT-6.2 Astra/Sol, GPT-6 Astra/Sol/Luna, GPT-6.1 Sol/Terra, the Daybreak tiers, and GPT-5.6 use the responses-lite request shape; other models keep the classic shape.
@@ -18,9 +18,9 @@ Public overview of how the plugin installs config, handles ChatGPT Plus/Pro OAut
 ## Data Flow
 
 ```text
-opencode auth login                npx -y @ads/oc-codex-multi-auth@latest
-  | OAuth (port 1455 callback)       | writes opencode.json / tui.json,
-  v                                  | model catalog, cache cleanup
+opencode auth login                npx -y @ads/oc-codex-multi-auth-cli@latest
+  | OAuth (port 1455 callback)       | registers Core by default;
+  v                                  | optional plugins and model catalog
 ~/.opencode account pool (V3)  <-----+
   |
   | OpenCode prompt -> provider fetch
@@ -46,19 +46,19 @@ tui.ts renders prompt quota status; codex-* tools expose the same state
 
 ### Installer and standalone CLI
 
-`oc-codex-multi-auth` → `packages/server/scripts/install-oc-codex-multi-auth.js` (delegates to `packages/server/scripts/install-oc-codex-multi-auth-core.js`).
+The CLI package ships `oc-codex-multi-auth` via `packages/cli/scripts/install-oc-codex-multi-auth.js` and owns the model templates in `packages/cli/config/`. It registers the Core backend, not itself.
 
 | Flag | Config written |
 | --- | --- |
-| (default) / `--plugin-only` | Register plugin entries; preserve `provider.openai` |
-| `--v2` | V2 `plugins` entry only (refuses `opencode.jsonc` or V1 `plugin` entries) |
+| (default) / `--plugin-only` | Register Core on fresh installs; preserve `provider.openai` |
+| `--server` / `--tui` | Also register Agent tools / the terminal quota panel where supported |
 | `--modern` | Compact modern template: 14 base model families + variant picker (77 variants) |
 | `--full` | Modern bases **plus** 77 explicit selector IDs |
 | `--legacy` | Explicit-only template (77 entries) |
 
 Standalone commands (no agent loop): `doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`. See [tools-and-cli.md](tools-and-cli.md).
 
-### Provider plugin (`packages/server/index.ts`)
+### Core provider plugin (`packages/core/index.ts`)
 
 Owns the auth loader, account manager lifecycle, the custom fetch pipeline, runtime metrics, and `ToolContext` construction for the tool registry. `PluginInput.directory` (falling back to `worktree`) identifies the project for opt-in per-project storage; the global pool is used by default.
 
@@ -92,19 +92,18 @@ Auth methods exposed to OpenCode are the **four OAuth labels only**: default bro
 
 `packages/server/tools/index.ts` builds the tool map from **26 per-file factories** under `packages/server/tools/`; every registered `codex-*` tool is its own file. Groups: setup (`codex-setup`, `codex-help`, `codex-next`), daily account use (`codex-list`, `codex-switch`, `codex-warm`, `codex-status`, `codex-accounts`, `codex-limits`, `codex-reset`), metadata and routing (`codex-label`, `codex-tag`, `codex-note`, `codex-pool`, `codex-enable`, `codex-remove`, `codex-refresh`), diagnostics (`codex-health`, `codex-metrics`, `codex-doctor`, `codex-diag`, `codex-diff`), backup/secrets (`codex-export`, `codex-import`, `codex-keychain`), and the interactive `codex-dashboard`. Full catalog: [tools-and-cli.md](tools-and-cli.md).
 
-### TUI quota plugin (`packages/server/tui.ts`)
+### TUI quota plugin (`packages/tui/tui.ts`)
 
 The compact prompt status line shows the pool total, averaging known, unexpired percentages for each quota window independently. The shared quota cache (`packages/core/lib/tui-quota-cache.ts`) stores each account's latest reading from either response headers or usage queries. `quotaStatus.mode` selects the compact total (`active`), `overview`, `resets`, or `credits` screens, or a list to rotate. V1 still records the serving account per session for the `codex.quota.details` command.
 
 ### OpenCode V2 adapter
 
-On OpenCode 2.0.16+, Core owns the shared runtime. Server and Desktop acquire a lease on it, while the optional `./tui` compatibility entry reads status through an RPC.
+On OpenCode 2.0.16+, Core owns the shared runtime. Server and Desktop acquire a lease on it, while the optional TUI client requires Core on the backend and reads status through an RPC.
 
 - `packages/core/lib/opencode-v2.ts` re-registers the OAuth methods on the `openai` integration, re-points the provider and models at a distinct `aisdk:` package identity (`packages/core/lib/opencode-v2-provider.ts`), installs `sdk`/`language` hooks that re-apply `store: false` and `reasoning.encrypted_content` and strip server-side conversation references, and registers `CodexStatusRpc` (`packages/core/lib/opencode-v2-rpc.ts` + `packages/core/lib/opencode-v2-status.ts`) so remote TUIs need no credentials.
 - `packages/server/index.ts` registers the `codex-*` Agent tools through `tool.transform`.
-- `packages/server/opencode-v2-tui.ts` owns the terminal surface: app poller, `prompt.footer.status`, `sidebar.content`, the `codex.quota.details` / `codex.accounts` palette commands, and `/codex-accounts`.
+- `packages/tui/opencode-v2-tui.ts` owns the terminal surface: app poller, `prompt.footer.status`, `sidebar.content`, the `codex.quota.details` / `codex.accounts` palette commands, and `/codex-accounts`.
 - Each registered location runs in its own `createStorageScope()`, and the adapter stays inert until a pooled account or `openai` OAuth connection exists.
-- Install Server with `npx -y @ads/oc-codex-multi-auth@latest --v2`. Use the [V2 package guide](../README.md#opencode-v2) to configure Core or Desktop directly.
 
 ### Storage
 
@@ -128,7 +127,7 @@ The optional keychain backend (`CODEX_KEYCHAIN=1`) stores pools under service `o
 
 ## Design Constraints
 
-- Server (`@ads/oc-codex-multi-auth`) retains the V1 provider and TUI entrypoints (OpenCode 1.18.29+) and supports the V2 `setup` contract (2.0.16+). Core (`@ads/oc-codex-multi-auth-core`) and Desktop (`@ads/oc-codex-multi-auth-desktop`) are V2-only.
+- On OpenCode V1 (1.18.29+), `@ads/oc-codex-multi-auth-core` provides OAuth and routing, `@ads/oc-codex-multi-auth-server` provides only Agent tools, and `@ads/oc-codex-multi-auth-tui` provides the terminal panel. Desktop remains V2-only.
 - Node `>=22.19.0`, ESM only.
 - OAuth callback is `http://localhost:1455/auth/callback` on both `127.0.0.1` and `::1`.
 - ChatGPT-backed Codex requests require `store: false`, `stream: true`, `reasoning.encrypted_content`. Multi-turn continuity depends on `reasoning.encrypted_content` plus the host-supplied history.

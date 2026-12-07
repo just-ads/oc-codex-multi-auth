@@ -260,7 +260,7 @@ describe("plugin-origin", () => {
 	// module; it spells the same file name itself. Each side would otherwise go
 	// on reporting confidently about a file the other never writes.
 	it("agrees with the installer about where the history lives", async () => {
-		const { __test } = await import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const { __test } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 		expect(__test.ORIGIN_HISTORY_FILE_NAME).toBe(HISTORY_FILE_NAME);
 		expect(__test.buildPaths("/home/dev").originHistoryPath).toBe(

@@ -15,8 +15,8 @@ If a single ChatGPT account covers your work and you never think about quota, Op
 
 Two surfaces, always kept distinct:
 
-1. **In-session plugin.** OpenCode loads the package as a provider plugin (the V1 `server` hook, or the V2 `setup` hook on 2.0.16+). It shapes requests to the stateless Codex contract (`store: false` plus `reasoning.encrypted_content`), rotates to a healthy account on rate limits and failures, and registers the 26 `codex-*` tools the agent can call. The TUI plugin shows live quota status beside the prompt.
-2. **Standalone CLI.** `oc-codex-multi-auth <command>` runs the installer plus nine commands (`doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`, `update`) that read and write the same local pool — useful for scripting and repair without an agent loop.
+1. **OpenCode plugins.** Core handles OAuth and routing on V1 and V2. It shapes requests to the stateless Codex contract (`store: false` plus `reasoning.encrypted_content`) and rotates to a healthy account on rate limits and failures. Optional Server adds the 26 `codex-*` Agent tools, and optional TUI shows live quota beside the prompt.
+2. **Standalone CLI.** `@ads/oc-codex-multi-auth-cli` ships the `oc-codex-multi-auth` binary for installation and maintenance without an agent loop, including `doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`, and `update`.
 
 OAuth sign-in uses a loopback callback on `localhost:1455` (the listener binds both `127.0.0.1` and `::1`), or device-code/manual login for headless shells.
 
@@ -31,10 +31,10 @@ OAuth sign-in uses a loopback callback on `localhost:1455` (the listener binds b
 ## First five minutes
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest   # register the plugin in opencode.json
+npx -y @ads/oc-codex-multi-auth-cli@latest   # register Core on OpenCode V1
 opencode auth login                 # sign in a ChatGPT account (repeat for more)
-oc-codex-multi-auth status          # inspect the pool
-oc-codex-multi-auth limits          # usage windows across the pool
+npx -y @ads/oc-codex-multi-auth-cli@latest status   # inspect the pool
+npx -y @ads/oc-codex-multi-auth-cli@latest limits   # usage windows across the pool
 ```
 
 ## Where to go next

@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["@ads/oc-codex-multi-auth"],
+  "plugin": ["@ads/oc-codex-multi-auth-core"],
 
   "provider": {
     "openai": {

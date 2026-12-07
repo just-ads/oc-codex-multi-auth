@@ -5,41 +5,64 @@ Current installation and maintenance instructions for `oc-codex-multi-auth`.
 ## Update
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest update
+npx -y @ads/oc-codex-multi-auth-cli@latest update
 ```
 
-`update` refreshes OpenCode's cached copy of the package without reading or rewriting your OpenCode configuration.
+`update` refreshes OpenCode's managed plugin cache without reading or rewriting your OpenCode configuration. If you previously ran the installer or maintenance commands through the Core npm package, use the CLI package instead. The binary is still `oc-codex-multi-auth`; an existing Core plugin entry does not need to change.
 
 To refresh plugin registration as well, run the installer again:
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest
+npx -y @ads/oc-codex-multi-auth-cli@latest
 ```
 
 The installer is idempotent. It preserves existing account credentials, plugin settings, quota caches, and other runtime state under `~/.opencode`.
 
+## Migrate from the combined package
+
+If you used `@ads/oc-codex-multi-auth`, run the installer from `@ads/oc-codex-multi-auth-cli` to migrate existing managed registrations. It registers Core, moves the old managed host entry to Server to retain Agent tools, and replaces any old managed terminal entry with TUI. The cache-only `update` command does not migrate configuration. Entries pointing at local checkouts are preserved; update those paths yourself if your checkout layout has changed. Use `--dry-run` to preview the migration.
+
+Run the command for your OpenCode version, then repeat it without `--dry-run` to apply:
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --dry-run      # OpenCode V1
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --dry-run # OpenCode V2
+```
+
+These commands migrate the package layout, not OpenCode itself. V2 expects a V2 config; it does not convert an existing V1 `plugin` array to `plugins`.
+
 ## Verify after updating
 
 ```bash
-oc-codex-multi-auth doctor
-oc-codex-multi-auth status
+npx -y @ads/oc-codex-multi-auth-cli@latest doctor
+npx -y @ads/oc-codex-multi-auth-cli@latest status
 ```
 
 `doctor` checks the installation, account pool, token state, and local storage. Add `--fix` to apply safe local repairs.
 
 ## Change install mode
 
-Choose the mode that matches the OpenCode host:
+On OpenCode V1, choose the installer options for the features you use:
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest           # OpenCode V1 plugin registration
-npx -y @ads/oc-codex-multi-auth@latest --modern  # V1 registration plus compact model catalog
-npx -y @ads/oc-codex-multi-auth@latest --full    # V1 registration plus compact and explicit catalog entries
-npx -y @ads/oc-codex-multi-auth@latest --legacy  # V1 registration plus explicit-only catalog
-npx -y @ads/oc-codex-multi-auth@latest --v2      # OpenCode V2 plugin registration
+npx -y @ads/oc-codex-multi-auth-cli@latest                 # Core only on a fresh install
+npx -y @ads/oc-codex-multi-auth-cli@latest --server --tui  # Also register Agent tools and the quota panel
+npx -y @ads/oc-codex-multi-auth-cli@latest --modern        # Also install the compact model catalog
+npx -y @ads/oc-codex-multi-auth-cli@latest --full          # Compact and explicit catalog entries
+npx -y @ads/oc-codex-multi-auth-cli@latest --legacy        # Explicit-only catalog
 ```
 
-`--v2` writes only the V2 `plugins` entry. It refuses to run when `opencode.jsonc` exists or when `opencode.json` still has V1 `plugin` registrations. If `opencode.jsonc` exists, edit its `plugins` list manually instead of rerunning. Otherwise move/remove the V1 registrations yourself, then rerun the installer.
+On OpenCode V2, add the Desktop quota card to an existing installation with:
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
+```
+
+This registers the Desktop plugin in the `plugins` array of your global
+`opencode.json`; it does not install the Desktop app or enable Server or TUI.
+Existing managed and custom Desktop entries are retained, even if you rerun
+the V2 installer without `--desktop`. To disable the card, remove its entry
+manually. See [OpenCode V2](../README.md#opencode-v2) for package roles.
 
 ## Move between global and per-project pools
 
@@ -55,12 +78,7 @@ Inside OpenCode, use `codex-export` and `codex-import` for a guided transfer.
 
 ## Disable or uninstall
 
-There is no automatic uninstall command. To disable the plugin:
-
-1. Quit OpenCode.
-2. Remove the `oc-codex-multi-auth` entry from `~/.config/opencode/opencode.json` or `opencode.jsonc`.
-3. Remove the TUI entry from `~/.config/opencode/tui.json` when present.
-4. Restart OpenCode.
+There is no automatic uninstall command. See [Uninstall / disable](getting-started.md#uninstall--disable) for the entries to remove.
 
 Account credentials and plugin state remain local under `~/.opencode`. Delete that state manually only when you no longer need it; see [privacy.md](privacy.md#deleting-your-data).
 

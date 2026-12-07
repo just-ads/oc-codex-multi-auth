@@ -1,7 +1,7 @@
 # oc-codex-multi-auth
 
-[![npm version](https://img.shields.io/npm/v/@ads/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth)
-[![npm downloads](https://img.shields.io/npm/dw/@ads/oc-codex-multi-auth.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth)
+[![npm version](https://img.shields.io/npm/v/@ads/oc-codex-multi-auth-cli.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth-cli)
+[![npm downloads](https://img.shields.io/npm/dw/@ads/oc-codex-multi-auth-cli.svg)](https://www.npmjs.com/package/@ads/oc-codex-multi-auth-cli)
 [![CI](https://github.com/ndycode/oc-codex-multi-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/ndycode/oc-codex-multi-auth/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -22,38 +22,38 @@ Using the official Codex CLI rather than OpenCode? The sibling project [`codex-m
 - **Model catalog** — 14 base models covering 77 variants: GPT-6.1 Sol/Terra, GPT-6 Astra/Sol/Luna, the GPT-5.6 tiers, GPT-5.5, and more, routed through the stateless Codex contract (`store: false` + `reasoning.encrypted_content`).
 - **Quota in the prompt** — the TUI prompt line shows remaining quota for the serving account, the whole pool, or banked reset credits, with rotating screens.
 - **`codex-*` tools** — 26 in-session tools for switching, labeling, tagging, subscription and quota reports, diagnostics, and repair.
-- **Standalone CLI** — the same package runs `status`, `list`, `limits`, `doctor`, and friends directly — no agent, no token cost.
+- **Standalone CLI** — the dedicated CLI package runs `status`, `list`, `limits`, `doctor`, and other maintenance commands directly — no agent, no token cost.
 - **OpenCode V2** — OpenCode 2.0.16+ loads the plugin through a V2 adapter that shares the account pool and request pipeline.
 - **Keychain option** — `CODEX_KEYCHAIN=1` stores the pool in macOS Keychain, Windows Credential Manager, or Linux libsecret.
 
 ## Install
 
-Requires Node.js `>=22.19` and [OpenCode](https://opencode.ai).
+Requires Node.js `>=22.19` and [OpenCode](https://opencode.ai). This command is for OpenCode V1; see [OpenCode V2](#opencode-v2) for V2 install commands and package roles.
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest
+npx -y @ads/oc-codex-multi-auth-cli@latest
 ```
 
-
-With no flag, the installer only registers the plugin: it adds the plugin entry to `~/.config/opencode/opencode.json`, enables the TUI quota plugin in `~/.config/opencode/tui.json`, and refreshes the cached package. Your existing `provider.openai` model config is left alone. Add a flag to also install a model catalog:
+The CLI package supplies the installer; it is not an OpenCode plugin. On a fresh install, it registers Core only and leaves your existing `provider.openai` model config alone. Core handles OAuth and routing; opt in to Server for Agent tools and TUI for the terminal quota panel.
 
 | Flag | Effect |
 | --- | --- |
-| (none) / `--plugin-only` | Register the plugin entries only |
+| (none) / `--plugin-only` | Register Core without installing a model catalog |
+| `--server` | Also register Server for Agent tools where supported |
+| `--tui` | Also register TUI for the terminal quota panel where supported |
 | `--modern` | Also install the compact catalog: 14 base models with 77 variants |
 | `--full` | Also install the compact bases plus 77 explicit selector IDs (`openai/gpt-5.5-medium`) |
 | `--legacy` | Install the explicit-only catalog (77 entries) |
-| `--v2` | Register for OpenCode V2 instead (plugin only; see below) |
 | `--dry-run` | Show what would change without writing |
 | `--no-cache-clear` | Skip clearing the OpenCode plugin cache |
-| `--version` | Print the installed version |
+| `--version` | Print the CLI version |
 
-Both `opencode.json` and `opencode.jsonc` are supported, comments and trailing commas included. Changed files are backed up first, and the installer refuses to overwrite a config it cannot parse.
+For V1, both `opencode.json` and `opencode.jsonc` are supported, comments and trailing commas included. Changed files are backed up first, and the installer refuses to overwrite a config it cannot parse. Rerunning the installer [migrates existing managed registrations](docs/upgrade.md#migrate-from-the-combined-package) without replacing local checkout paths.
 
 To update later without touching either config file:
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest update
+npx -y @ads/oc-codex-multi-auth-cli@latest update
 ```
 
 Removal is manual — see [Uninstall / disable](docs/getting-started.md#uninstall--disable).
@@ -65,11 +65,11 @@ Removal is manual — see [Uninstall / disable](docs/getting-started.md#uninstal
 opencode auth login            # choose OpenAI, then a Codex OAuth method
 
 # 2. Repeat login per account, then inspect the pool
-oc-codex-multi-auth status
-oc-codex-multi-auth limits
+npx -y @ads/oc-codex-multi-auth-cli@latest status
+npx -y @ads/oc-codex-multi-auth-cli@latest limits
 
 # 3. Diagnose anything off
-oc-codex-multi-auth doctor
+npx -y @ads/oc-codex-multi-auth-cli@latest doctor
 
 # 4. Run a first prompt (catalog installs only)
 opencode run "Explain this repository" --model=openai/gpt-5.5 --variant=medium
@@ -79,28 +79,37 @@ Headless or remote shell? Four OAuth methods are available (browser, open URL ma
 
 ## OpenCode V2
 
-Choose the packages you want in the `plugins` array in OpenCode's `opencode.json` or `opencode.jsonc`:
+On a fresh V2 install, choose one of these commands:
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2           # Core only on a fresh install
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop  # Also register the Desktop plugin
+```
+
+`--desktop` requires `--v2`. It registers `@ads/oc-codex-multi-auth-desktop` in the `plugins` array of your global `opencode.json`. It does not install the OpenCode Desktop app or enable Server or TUI. Rerunning the V2 installer without `--desktop` keeps existing Desktop entries, including managed packages and custom paths.
+
+Choose the packages for the surfaces you use:
 
 | Package | What it enables |
 | --- | --- |
-| `@ads/oc-codex-multi-auth-core` | Codex OAuth login, account pool, model routing, and rotation |
-| `@ads/oc-codex-multi-auth` (Server) | Core plus `codex-*` Agent tools; retains the existing terminal integration |
+| `@ads/oc-codex-multi-auth-core` | Backend plugin for Codex OAuth login, account pool, model routing, rotation, and quota status |
+| `@ads/oc-codex-multi-auth-server` | `codex-*` Agent tools only |
+| `@ads/oc-codex-multi-auth-tui` | Terminal commands and quota panel only |
 | `@ads/oc-codex-multi-auth-desktop` | Core plus the desktop quota card |
 
-Server and Desktop install and activate Core automatically. You can configure either or both without a separate Core entry. If Core is already configured, the plugins still share one Core runtime per OpenCode location. The legacy V1 entrypoint remains available through the Server package.
+On V2, Server and Desktop activate Core automatically and share one Core runtime per OpenCode location. The TUI client needs Core running on the backend; it reads status through Core's RPC and does not require Server.
 
 The V2 plugin service does not open a browser. Interactive `opencode auth login` opens the authorization URL; in the TUI, press `o` or open the displayed URL yourself. If the client and service run on different machines, forward the service's callback port 1455 or choose **Device Code** or **Manual URL Paste** before starting login. See [remote login](docs/getting-started.md#remote-or-headless-login).
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest --v2
 opencode auth login   # OpenAI -> Codex OAuth (Add account — ChatGPT Plus/Pro)
 ```
 
-`--v2` writes only a `plugins` entry and no model catalog. It refuses to run when `opencode.jsonc` exists or when `opencode.json` still has V1 `plugin` registrations. If `opencode.jsonc` exists, edit its `plugins` list manually instead of rerunning. Otherwise move/remove the V1 registrations yourself, then rerun the installer. In V2, tool names normalize to `codex_list`, `codex_switch`, and so on; `/codex-accounts` and the **Codex accounts** palette command list the pool, and **Codex quota details** shows quota. See [Troubleshooting](docs/troubleshooting.md) for V2-specific issues.
+In V2, Server tool names normalize to `codex_list`, `codex_switch`, and so on. With TUI installed, `/codex-accounts` and the **Codex accounts** palette command list the pool, and **Codex quota details** shows quota. See [Troubleshooting](docs/troubleshooting.md) for V2-specific issues.
 
-For OpenCode Desktop 2.4.3, add the Desktop package to your global `plugins` array. Open **Codex quota** on the right side of the session header to see remaining 5-hour and weekly quota, reset times, and other accounts. The card shows cached readings first and checks for updates while visible. Credentials stay on the server. See the [desktop package guide](packages/desktop/README.md).
+In OpenCode Desktop 2.4.3 with the Desktop plugin registered, open **Codex quota** on the right side of the session header to see remaining 5-hour and weekly quota, reset times, and other accounts. The card shows cached readings first and checks for updates while visible. Credentials stay on the server. See the [desktop package guide](packages/desktop/README.md) for manual registration, including `opencode.jsonc`.
 
-The repository is a private npm workspace with [`packages/core`](packages/core), [`packages/server`](packages/server), and [`packages/desktop`](packages/desktop). `npm run build` builds Core and Server; `npm run build:desktop` builds Core and Desktop. Run both build commands before `npm pack --workspaces` to produce the three tarballs. If you load Server directly from a checkout, point OpenCode at `packages/server`, not the repository root.
+The repository is a private npm workspace with [`packages/core`](packages/core), [`packages/server`](packages/server), [`packages/tui`](packages/tui), [`packages/desktop`](packages/desktop), and the standalone [`packages/cli`](packages/cli). If you load a plugin directly from a checkout, point OpenCode at its plugin package directory, not the repository root.
 
 ### Subscription image generation
 
@@ -126,7 +135,7 @@ References: [Codex image generation](https://developers.openai.com/codex/image-g
 
 ## Command map
 
-Two surfaces: **26 `codex-*` tools** inside an OpenCode session, and a standalone CLI for everything else. The full argument reference is in [docs/tools-and-cli.md](docs/tools-and-cli.md).
+Server supplies **26 `codex-*` tools** inside an OpenCode session. `@ads/oc-codex-multi-auth-cli` supplies the standalone `oc-codex-multi-auth` binary. The full argument reference is in [docs/tools-and-cli.md](docs/tools-and-cli.md).
 
 | Group | Tools | Purpose |
 | --- | --- | --- |
@@ -138,7 +147,7 @@ Two surfaces: **26 `codex-*` tools** inside an OpenCode session, and a standalon
 | Routing | `codex-pool` | pin models to preferred accounts |
 | Backup | `codex-export` / `codex-import`, `codex-diff`, `codex-keychain` | export/restore storage (import previews with `dryRun=true`), compare snapshots, manage the credential backend |
 
-Everyday standalone commands:
+For a persistent command, run `npm install --global @ads/oc-codex-multi-auth-cli`. Everyday standalone commands:
 
 ```bash
 oc-codex-multi-auth status      # pool summary + storagePath
@@ -151,7 +160,7 @@ oc-codex-multi-auth health      # local token/account health
 oc-codex-multi-auth dashboard   # dashboard guidance
 ```
 
-These accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Via npx: `npx -y @ads/oc-codex-multi-auth@latest status --json`.
+These accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Without the binary on your `PATH`, use `npx -y @ads/oc-codex-multi-auth-cli@latest status --json`.
 
 ## Rotation, in one paragraph
 
@@ -185,7 +194,7 @@ The Daybreak-gated tiers (`gpt-daybreak-blue-latest`, `gpt-daybreak-red-latest`,
 
 ## Quota status
 
-The TUI prompt line shows quota for the account that served the current session's last request (OpenCode V2: the last request overall). `quotaStatus.mode` in `~/.opencode/openai-codex-auth-config.json` controls it:
+With the optional TUI package, the prompt line shows quota for the account that served the current session's last request (OpenCode V2: the last request overall). `quotaStatus.mode` in `~/.opencode/openai-codex-auth-config.json` controls it:
 
 - `active` (default): the serving account's remaining quota
 - `overview`: the whole pool on one line, weighted by plan
@@ -245,7 +254,7 @@ Most issues resolve by signing in again or running `codex-doctor fix=true` insid
 | [docs/architecture.md](docs/architecture.md) | How the pieces fit |
 | [docs/troubleshooting.md](docs/troubleshooting.md) / [docs/faq.md](docs/faq.md) | Recovery playbooks and common questions |
 | [docs/privacy.md](docs/privacy.md) | What is stored and where |
-| [Model catalog templates](packages/server/config/README.md) | Modern vs. legacy catalog templates |
+| [Model catalog templates](packages/cli/config/README.md) | Modern vs. legacy catalog templates |
 | [docs/development/](docs/development/ARCHITECTURE.md) | Maintainer docs |
 
 

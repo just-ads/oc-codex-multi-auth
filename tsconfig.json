@@ -25,6 +25,7 @@
   "include": [
     "packages/core/**/*.ts",
     "packages/server/**/*.ts",
+    "packages/tui/**/*.ts",
     "packages/desktop/index.ts"
   ],
   "exclude": [

@@ -1,5 +1,5 @@
 /**
- * Thin public entrypoint for the OpenAI ChatGPT (Codex) OAuth plugin.
+ * Agent tool extension for the OpenAI ChatGPT (Codex) OAuth plugin.
  *
  * The implementation graph is intentionally loaded lazily: OpenCode imports
  * every configured plugin before it knows which host contract (V1 server hook
@@ -9,7 +9,7 @@
  */
 
 import * as nodeModule from "node:module";
-import type { Plugin } from "@opencode-ai/plugin";
+import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 
 // Best-effort by design: Node treats compile-cache activation as an
 // optimization rather than a hard dependency and reports failures instead of
@@ -22,30 +22,34 @@ import type { Plugin } from "@opencode-ai/plugin";
  * V1 server hook. The implementation is shared with V2 and loaded only when a
  * host actually instantiates the plugin.
  */
-export const OpenAIOAuthPlugin: Plugin = async (input) => {
-	const [{ createPluginRuntime }, { createToolRegistry }] = await Promise.all([
+export async function OpenAIOAuthPlugin(input: PluginInput): Promise<Hooks & { dispose: () => Promise<void> }> {
+	const [{ acquireV1Runtime }, { createToolRegistry }] = await Promise.all([
 		import("@ads/oc-codex-multi-auth-core"), import("./tools/index.js"),
 	]);
-	const { client, directory, worktree } = input;
-	const { toolContext, ...runtime } = await createPluginRuntime({ client, directory: directory ?? worktree });
-	return { ...runtime, tool: createToolRegistry(toolContext) };
-};
+	const { runtime, release } = await acquireV1Runtime(input);
+	try {
+		return {
+			tool: createToolRegistry(runtime.toolContext),
+			event: async ({ event }) => { if (event.type === "server.instance.disposed") await release(); },
+			dispose: release,
+		};
+	} catch (error) {
+		await release();
+		throw error;
+	}
+}
 
 // Backward-compat alias for the pre-rename export. Both names resolve to the
-// same function, but they are still two exports: hosts that invoke every
-// exported plugin-shaped value call it twice and boot two runtimes — two
-// account managers and two storage watchers racing on one accounts file.
-// Import only `OpenAIOAuthPlugin` (or the default export's `server` field,
-// which is how `PluginModule` advertises the single entry point), never both.
+// same tool extension. PluginModule advertises a single default.server hook.
 export const OpenAIAuthPlugin = OpenAIOAuthPlugin;
 
 export default {
-	id: "oc-codex-multi-auth",
+	id: "oc-codex-multi-auth-server",
 	server: OpenAIOAuthPlugin,
 	/** V2 Server adds Agent tools to the independently installable Core. */
 	async setup(context: import("@opencode/plugin").Plugin.Context) {
-		const [{ acquireCore, registerV2Tools }, { createToolRegistry }] = await Promise.all([
-			import("@ads/oc-codex-multi-auth-core"), import("./tools/index.js"),
+		const [{ acquireCore }, { createToolRegistry }, { registerV2Tools }] = await Promise.all([
+			import("@ads/oc-codex-multi-auth-core"), import("./tools/index.js"), import("./opencode-v2-tools.js"),
 		]);
 		const core = await acquireCore(context);
 		try {

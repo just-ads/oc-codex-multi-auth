@@ -69,7 +69,7 @@ export default defineConfig({
       reporter: ['text', 'json', 'html'],
       // Production sources only: test files, scripts, configs, and generated
       // output never belong in the instrumented set.
-      include: ['packages/core/lib/**/*.ts', 'packages/core/index-runtime.ts', 'packages/server/**/*.ts'],
+      include: ['packages/core/lib/**/*.ts', 'packages/core/index-runtime.ts', 'packages/server/**/*.ts', 'packages/tui/**/*.ts'],
       exclude: [
         'node_modules/',
         'dist/',
@@ -172,7 +172,7 @@ export default defineConfig({
         // than excluded — keeps the gap visible so coverage can trend UP
         // from here. Track increases in
         // https://github.com/ndycode/oc-codex-multi-auth/issues/149.
-        'packages/server/tui-runtime.ts': {
+        'packages/tui/tui-runtime.ts': {
           statements: 25,
           branches: 30,
           functions: 22,

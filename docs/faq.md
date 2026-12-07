@@ -16,13 +16,15 @@ the OpenAI Platform API.
 ## Which install mode should I use?
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest --modern
+npx -y @ads/oc-codex-multi-auth-cli@latest --modern
 ```
 
-`--modern` fits most setups: it registers the plugin and writes the compact
+On OpenCode V1, `--modern` registers Core and writes the compact
 catalog of 14 base models with 77 `--variant` presets. Use no flag to keep
 your existing `provider.openai` untouched, `--full` to also get explicit
-selector IDs, `--legacy` for the explicit-only catalog, or `--v2` for the OpenCode V2 adapter.
+selector IDs or `--legacy` for the explicit-only catalog. Opt in with `--server`
+for Agent tools or `--tui` for the terminal quota panel. For V2, see the
+[package guide](../README.md#opencode-v2).
 See [Getting Started](getting-started.md).
 
 ## How do I log in?
@@ -104,8 +106,8 @@ same idea has a different name there:
 
 ## How do I uninstall or disable it?
 
-There is no `uninstall` command — remove the plugin entries from
-`opencode.json`/`tui.json` by hand and delete state under `~/.opencode` if you
+There is no `uninstall` command — remove the installed package entries by
+hand and delete state under `~/.opencode` if you
 want it gone. Step-by-step: [Uninstall / disable](getting-started.md#uninstall--disable).
 
 ## Related

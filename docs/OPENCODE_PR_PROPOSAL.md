@@ -6,10 +6,10 @@ This page records the current host-integration surface that `oc-codex-multi-auth
 
 | Surface | Current behavior |
 | --- | --- |
-| OpenCode V1 provider plugin | `packages/server/index.ts` exports the provider runtime and registers the request pipeline, account tools, and disposal hooks. |
-| OpenCode V1 TUI plugin | `packages/server/tui.ts` renders quota status and account details beside the prompt. |
-| OpenCode V2 plugin | The same package exports a `setup` hook that adapts routing, tools, status RPC, and TUI slots without duplicating account storage. |
-| Installer | Registers package entries in OpenCode configuration and refreshes the package cache. It does not run a daemon. |
+| OpenCode V1 provider plugin | `packages/core/index.ts` owns OAuth and the request pipeline. `packages/server/index.ts` supplies only Agent tools. |
+| OpenCode V1 TUI plugin | `packages/tui/tui.ts` renders quota status and account details beside the prompt. |
+| OpenCode V2 plugins | Core handles OAuth, routing, and status RPC. Server adds Agent tools and acquires Core automatically. The TUI client reads status from Core on the backend, without Server. |
+| Installer | The CLI package registers Core by default on fresh installs, with Server and TUI opt-in where supported. It refreshes the package cache and does not run a daemon. |
 
 ## Required contracts
 
@@ -17,7 +17,7 @@ This page records the current host-integration surface that `oc-codex-multi-auth
 - Account credentials and runtime state stay under `~/.opencode`; OpenCode-owned configuration remains under `~/.config/opencode`.
 - The OAuth callback listener uses localhost port `1455`.
 - V2 status is exposed through the plugin RPC boundary so remote TUI clients do not read credential files.
-- Model and provider catalogs remain owned by OpenCode; this package only installs optional catalog entries and adapts supported Codex chat traffic.
+- Model and provider catalogs remain owned by OpenCode; the CLI installs optional catalog entries and Core adapts supported Codex chat traffic.
 
 ## Compatibility checks
 

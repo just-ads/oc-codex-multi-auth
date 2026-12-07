@@ -50,7 +50,7 @@ vi.mock("../packages/core/lib/storage.js", async (original) => ({
 	setStoragePath: vi.fn(),
 }));
 
-import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import { createV1Plugin } from "./helpers/v1-plugin.js";
 import { AccountManager } from "../packages/core/lib/accounts.js";
 import * as logger from "../packages/core/lib/logger.js";
 import { saveAccounts, setStoragePathDirect } from "../packages/core/lib/storage.js";
@@ -59,7 +59,7 @@ import { unwatchFile, watchFile } from "node:fs";
 describe("accounts live reload", () => {
 	let directory: string;
 	let path: string;
-	let plugin: Awaited<ReturnType<typeof OpenAIOAuthPlugin>>;
+	let plugin: Awaited<ReturnType<typeof createV1Plugin>>;
 	let request: typeof fetch;
 	const storage = (enabled: boolean) => ({
 		version: 3 as const,
@@ -104,7 +104,7 @@ describe("accounts live reload", () => {
 		captured.onQuotaProbe = undefined;
 		captured.reads.length = 0;
 		captured.maxRetries = undefined;
-		plugin = await Reflect.apply(OpenAIOAuthPlugin, undefined, [{
+		plugin = await Reflect.apply(createV1Plugin, undefined, [{
 			client: createOpencodeClient({ baseUrl: "http://localhost" }),
 		}]);
 		const loader = plugin.auth?.loader;

@@ -59,7 +59,7 @@ Naming: a suite is named after what it covers — `packages/core/lib/storage/key
 - Coverage: `npm run test:coverage` enforces per-file floors
   (`thresholds.perFile: true`). The global floor is 0 — it only asserts no
   instrumented file is entirely unmeasured. The real gates are per-directory
-  globs under `packages/core/lib/**` plus `packages/core/index-runtime.ts`/`packages/server/tui.ts`; `packages/core/lib/ui/` is deliberately 0
+  globs under `packages/core/lib/**` plus `packages/core/index-runtime.ts`/`packages/tui/tui.ts`; `packages/core/lib/ui/` is deliberately 0
   (interactive widgets can't run under the harness).
 - Property tests use fast-check; `test/property/setup.ts` configures the run
   globally (100 runs default). `FC_SEED=<integer>` replays a failing seed —

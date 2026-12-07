@@ -28,7 +28,7 @@ npm test -- <substring>           # targeted subset, e.g. `npm test -- storage`
 npx vitest run test/doc-parity.test.ts   # one file
 ```
 
-Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` are 15 s. Suites import from source (`packages/core/lib/`, `packages/server/index.ts`, `packages/server/tui.ts`) — never `dist/`.
+Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` are 15 s. Suites import from source (`packages/core/lib/`, `packages/server/index.ts`, `packages/tui/tui.ts`) — never `dist/`.
 
 ## Property seeds
 
@@ -39,7 +39,7 @@ Vitest globals are on (`describe`, `it`, `expect`); `testTimeout`/`hookTimeout` 
 
 ## Coverage floors (`vitest.config.ts`)
 
-V8 coverage over `packages/core/lib/**/*.ts`, `packages/server/index.ts`, `packages/core/index-runtime.ts`, `packages/server/tui.ts`, `packages/server/tui-runtime.ts`. `perFile: true` makes every threshold — including the global one — apply file by file, so the global floor is 0 (no instrumented file may be entirely unmeasured) and the real gates are per-directory:
+V8 coverage over `packages/core/lib/**/*.ts`, `packages/server/index.ts`, `packages/core/index-runtime.ts`, `packages/tui/tui.ts`, `packages/tui/tui-runtime.ts`. `perFile: true` makes every threshold — including the global one — apply file by file, so the global floor is 0 (no instrumented file may be entirely unmeasured) and the real gates are per-directory:
 
 | Glob | stmts | branches | funcs | lines |
 |------|------:|---------:|------:|------:|
@@ -52,7 +52,7 @@ V8 coverage over `packages/core/lib/**/*.ts`, `packages/server/index.ts`, `packa
 | `packages/core/lib/storage/**` | 45 | 48 | 52 | 45 |
 | `packages/server/tools/**` | 36 | 33 | 54 | 36 |
 | `packages/core/index-runtime.ts` | 69 | 50 | 70 | 70 |
-| `packages/server/tui-runtime.ts` | 25 | 30 | 22 | 26 |
+| `packages/tui/tui-runtime.ts` | 25 | 30 | 22 | 26 |
 | `packages/core/lib/ui/**` | 0 | 0 | 0 | 0 |
 | `packages/core/lib/recovery.ts`, `packages/core/lib/storage.ts` (barrels) | 25 | 15 | 25 | 25 |
 
@@ -81,4 +81,4 @@ Two guards make that safe:
 
 ## Example configs
 
-`packages/server/config/` holds working examples: `opencode-modern.json` (variant-based), `opencode-legacy.json` (explicit entries), `minimal-opencode.json` (minimal).
+`packages/cli/config/` holds working examples: `opencode-modern.json` (variant-based), `opencode-legacy.json` (explicit entries), `minimal-opencode.json` (minimal).

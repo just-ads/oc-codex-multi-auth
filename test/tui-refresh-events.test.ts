@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "@opencode-ai/sdk/v2";
 
-import { shouldRefreshQuotaForEvent } from "../packages/server/tui-runtime.js";
+import { shouldRefreshQuotaForEvent } from "../packages/tui/tui-runtime.js";
 
 const tokens = {
 	input: 10,

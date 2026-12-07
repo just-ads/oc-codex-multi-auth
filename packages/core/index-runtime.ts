@@ -511,12 +511,14 @@ type PluginRuntimeHooks = Hooks & {
 	 * Idempotent; equivalent to the `server.instance.disposed` event path.
 	 */
 	dispose: () => Promise<void>;
+	initializeHostAuth: () => Promise<void>;
 	toolContext: ToolContext;
 };
 
-export async function createPluginRuntime({ client, directory = process.cwd() }: {
+export async function createPluginRuntime({ client, directory = process.cwd(), deferHostAuth = false }: {
 	client?: PluginInput["client"];
 	directory?: string;
+	deferHostAuth?: boolean;
 }): Promise<PluginRuntimeHooks> {
 	initLogger(client ?? {});
 	let customBaseURLWarningShown = false;
@@ -2436,11 +2438,15 @@ export async function createPluginRuntime({ client, directory = process.cwd() }:
 	const startupPluginConfig = loadPluginConfig();
 	const startupPerProjectAccounts = getPerProjectAccounts(startupPluginConfig);
 	setStoragePath(startupPerProjectAccounts ? directory : null);
-	if (client) await backfillHostOpenAIAuthFromPool();
+	// Server-only V1 loads must not write the host's provider credentials.
+	let hostAuthInit: Promise<void> | undefined;
+	const initializeHostAuth = () => hostAuthInit ??= client ? backfillHostOpenAIAuthFromPool() : Promise.resolve();
+	if (!deferHostAuth) await initializeHostAuth();
 	quotaMonitor.start();
 	rotationMonitor.start();
 
         return {
+		initializeHostAuth,
                 event: eventHandler,
                 dispose: disposeRuntime,
 		"chat.headers": (input, output) => {

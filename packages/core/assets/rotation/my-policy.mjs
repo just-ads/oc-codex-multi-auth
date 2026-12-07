@@ -1,4 +1,4 @@
-/** @type {import('@ads/oc-codex-multi-auth/rotation').RotationSelect} */
+/** @type {import('@ads/oc-codex-multi-auth-core/rotation').RotationSelect} */
 export function select({ accounts }) {
   const observed = accounts.filter((account) => account.primary.usedPercent.status === 'fresh');
   if (observed.length === 0) return null;

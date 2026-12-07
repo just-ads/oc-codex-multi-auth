@@ -22,10 +22,11 @@ vi.mock("../packages/core/lib/logger.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../packages/core/lib/logger.js")>()),
 	logWarn: mocks.logWarn,
 }));
-import { createV2Core, createV2Fetch, missingV2SdkSurface, promptCacheKeyFromHeaders, registerV2Tools } from "../packages/core/lib/opencode-v2.js";
+import { createV2Core, createV2Fetch, missingV2SdkSurface, promptCacheKeyFromHeaders } from "../packages/core/lib/opencode-v2.js";
 import { createCodexHeaders, transformRequestForCodex } from "../packages/core/lib/request/fetch-helpers.js";
 import { createStorageScope, getStoragePath, setStoragePathDirect, subscribeToStoragePathChanges } from "../packages/core/lib/storage/state.js";
 import { OAUTH_CALLBACK_PORT } from "../packages/core/lib/oauth-constants.js";
+import { registerV2Tools } from "../packages/server/opencode-v2-tools.js";
 
 function host() {
 	const methods: IntegrationOAuthMethodRegistration[] = [];

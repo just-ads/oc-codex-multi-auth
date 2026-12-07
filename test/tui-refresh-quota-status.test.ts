@@ -11,7 +11,7 @@ import {
 	createTuiQuotaSnapshot, getTuiQuotaCachePath, getTuiQuotaOverviewCachePath,
 	writeTuiQuotaSnapshot, writeSessionQuotaEntry, writeTuiQuotaOverviewSnapshot,
 } from "../packages/core/lib/tui-quota-cache.js";
-import { refreshQuotaStatusInner } from "../packages/server/tui-runtime.js";
+import { refreshQuotaStatusInner } from "../packages/tui/tui-runtime.js";
 
 vi.mock("../packages/core/lib/storage.js", async (original) => ({
 	...await original<typeof import("../packages/core/lib/storage.js")>(),

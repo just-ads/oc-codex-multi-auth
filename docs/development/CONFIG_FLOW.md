@@ -24,7 +24,7 @@ How `~/.opencode/openai-codex-auth-config.json` becomes effective settings.
 
 ## Sequence
 
-1. A caller (request path in `packages/server/index.ts`, TUI poll in `packages/server/tui.ts`/
+1. A caller (request path in `packages/core/index-runtime.ts`, TUI poll in `packages/tui/tui-runtime.ts`/
    `packages/core/lib/opencode-v2-status.ts`, quota monitor, CLI) calls `loadPluginConfig()`.
 2. The loader stats the file. If mtime, ctime, size **and** inode match the
    cached signature, the cached object is returned without reading.
@@ -77,7 +77,7 @@ package takes effect after each OpenCode process restarts once.
 | Surface | File | Owner |
 | --- | --- | --- |
 | Provider/plugin/model catalog | `~/.config/opencode/opencode.json` | OpenCode host + installer |
-| TUI plugin entry | `~/.config/opencode/tui.json` | installer writes it |
+| V1 TUI plugin entry | `~/.config/opencode/tui.json` | installer handles optional TUI registration |
 | OAuth tokens | `$XDG_DATA_HOME/opencode/auth.json` (default `~/.local/share/opencode/auth.json`) | auth flow |
 | Account pool (global) | `~/.opencode/oc-codex-multi-auth-accounts.json` | storage layer |
 | Account pool (per project) | `~/.opencode/projects/<project-key>/oc-codex-multi-auth-accounts.json` | storage layer |
@@ -89,20 +89,21 @@ OpenCode config at process start; OpenCode merges them like `opencode.json`.
 
 ## Installer modes
 
-The npm bin (`npx -y @ads/oc-codex-multi-auth@latest`) is an installer, not a
+The CLI package's npm bin (`npx -y @ads/oc-codex-multi-auth-cli@latest`) is an installer, not a
 daemon:
 
 | flag | writes |
 | --- | --- |
-| (none) | registers the plugin entries only; preserves `provider.openai`; no model catalog |
+| (none) | registers Core only on a fresh install; preserves `provider.openai`; no model catalog |
+| `--server` / `--tui` | opts into Agent tools / the terminal quota panel where supported |
 | `--modern` | compact catalog: 14 base model families + 77 variants |
 | `--full` | modern catalog **plus** 77 explicit selector entries (`gpt-5.5-medium`, …) |
 | `--legacy` | legacy explicit-only catalog (the 77 selector entries) |
 | `--dry-run`, `--no-cache-clear` | preview / skip package-cache cleanup |
 
-Templates live in `packages/server/config/`: `minimal-opencode.json` (plugin-only skeleton),
+Templates live in `packages/cli/config/`: `minimal-opencode.json` (plugin-only skeleton),
 `opencode-modern.json` (compact bases + variants), `opencode-legacy.json`
-(explicit selector entries). Pick one in [config/README.md](../../packages/server/config/README.md).
+(explicit selector entries). Pick one in [config/README.md](../../packages/cli/config/README.md).
 
 ## Related
 

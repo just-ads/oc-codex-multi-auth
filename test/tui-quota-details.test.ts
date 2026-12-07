@@ -21,7 +21,7 @@ vi.mock("solid-js", () => ({
 	},
 	onCleanup: (cleanup: () => void) => mocks.cleanups.push(cleanup),
 }));
-import tuiModule from "../packages/server/tui.js";
+import tuiModule from "../packages/tui/tui.js";
 
 type Command = { value: string; onSelect?: () => void };
 

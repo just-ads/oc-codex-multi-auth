@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const ids = {
   core: "oc-codex-multi-auth-core",
-  server: "oc-codex-multi-auth",
+  server: "oc-codex-multi-auth-server",
   desktop: "oc-codex-multi-auth-desktop",
 };
 const probeId = "oc-codex-smoke-probe";

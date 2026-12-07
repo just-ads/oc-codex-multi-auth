@@ -6,6 +6,6 @@
       "@ads/oc-codex-multi-auth-core": ["./packages/core/index.ts"]
     }
   },
-  "include": ["packages/core/**/*.ts", "packages/server/**/*.ts", "packages/desktop/index.ts"],
+  "include": ["packages/core/**/*.ts", "packages/server/**/*.ts", "packages/tui/**/*.ts", "packages/desktop/index.ts"],
   "exclude": ["node_modules", "**/dist"]
 }

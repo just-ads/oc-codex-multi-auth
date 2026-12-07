@@ -4,4 +4,4 @@ export type {
 	RotationObservation,
 	RotationSelect,
 	RotationWindow,
-} from "@ads/oc-codex-multi-auth-core";
+} from "./lib/custom-rotation/contract.js";

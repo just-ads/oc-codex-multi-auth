@@ -4,7 +4,7 @@
  */
 
 /** Published package identifier used across runtime messages and install flows */
-export const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
+export const PACKAGE_NAME = "@ads/oc-codex-multi-auth-core";
 
 /** Previous published package identifier kept for installer and storage migration */
 export const LEGACY_PACKAGE_NAME = "oc-chatgpt-multi-auth";

@@ -9,7 +9,7 @@ import {
 } from "../packages/core/lib/storage.js";
 import { clearTuiQuotaSnapshot } from "../packages/core/lib/tui-quota-cache.js";
 import { createCodexDoctorTool } from "../packages/server/tools/codex-doctor.js";
-import { repairDoctorAccounts } from "../packages/server/tools/doctor-repair.js";
+import { repairDoctorAccounts } from "../packages/core/lib/accounts/doctor-repair.js";
 import { readHostOpenAIOAuth } from "../packages/core/lib/host-auth.js";
 import { describeDisabledReason } from "../packages/core/lib/accounts/state.js";
 import type { ToolContext } from "../packages/server/tools/index.js";
@@ -32,7 +32,7 @@ vi.mock("../packages/core/lib/storage.js", async (importOriginal) => {
 	};
 });
 
-vi.mock("../packages/server/tools/doctor-repair.js", () => ({
+vi.mock("../packages/core/lib/accounts/doctor-repair.js", () => ({
 	repairDoctorAccounts: vi.fn(),
 }));
 

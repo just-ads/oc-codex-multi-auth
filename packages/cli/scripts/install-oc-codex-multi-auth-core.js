@@ -5,9 +5,13 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PACKAGE_NAME = "@ads/oc-codex-multi-auth";
+const CORE_PACKAGE_NAME = "@ads/oc-codex-multi-auth-core";
+const CLI_PACKAGE_NAME = "@ads/oc-codex-multi-auth-cli";
+const SERVER_PACKAGE_NAME = "@ads/oc-codex-multi-auth-server";
+const TUI_PACKAGE_NAME = "@ads/oc-codex-multi-auth-tui";
+const DESKTOP_PACKAGE_NAME = "@ads/oc-codex-multi-auth-desktop";
 const BINARY_NAME = "oc-codex-multi-auth";
-const LEGACY_PACKAGE_NAMES = ["oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
+const LEGACY_PACKAGE_NAMES = ["@ads/oc-codex-multi-auth", "oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
 const ORIGIN_HISTORY_FILE_NAME = "oc-codex-multi-auth-origin.json";
 const WINDOWS_RENAME_RETRY_ATTEMPTS = 5;
 const WINDOWS_RENAME_RETRY_BASE_DELAY_MS = 10;
@@ -123,7 +127,7 @@ function parseLimitsSortField(value) {
 }
 
 function getManagedPackageNames() {
-	return [PACKAGE_NAME, ...LEGACY_PACKAGE_NAMES];
+	return [CORE_PACKAGE_NAME, SERVER_PACKAGE_NAME, TUI_PACKAGE_NAME, ...LEGACY_PACKAGE_NAMES];
 }
 
 export function normalizePathForCompare(path, resolveRealPath = realpathSync) {
@@ -162,27 +166,30 @@ function printHelp(write = console.log) {
 		"  --sort account|usage|reset  Order accounts by number, by usage, or by next reset\n" +
 		"  --asc, --desc               Direction (default --asc: lowest number, least used, earliest reset)\n" +
 		"  --refresh                   Read every account live instead of the plugin's last readings\n\n" +
-		`Installer usage: ${BINARY_NAME} install [--plugin-only|--modern|--full|--legacy] [--dry-run] [--no-cache-clear]\n` +
+		`Installer usage: ${BINARY_NAME} install [--v2 [--desktop]] [--server] [--tui] [--plugin-only|--modern|--full|--legacy] [--dry-run] [--no-cache-clear]\n` +
 		`Updater usage:   ${BINARY_NAME} update [--dry-run]\n\n` +
 		"Default behavior:\n" +
 		"  - Registers plugin entries without changing provider.openai\n" +
-		"  - Enables the prompt status bar TUI plugin at ~/.config/opencode/tui.json\n" +
+		"  - Registers Core only on a fresh install; preserves previously registered extensions\n" +
 		"  - Installs model catalogs only with --modern, --full, or --legacy\n" +
-		"  - Ensures plugin is unpinned (latest)\n" +
+		"  - Uses unpinned Core, Server, and TUI package registrations\n" +
 		"  - Clears OpenCode plugin cache\n\n" +
 		"Options:\n" +
 		"  --plugin-only      Register plugins without changing provider.openai\n" +
-		"  --v2               Register for OpenCode V2 (includes automatic quota UI loading)\n" +
+		"  --v2               Register for OpenCode V2\n" +
+		"  --server           Also register the Server agent tools\n" +
+		"  --tui              Also register the prompt quota UI (V1 tui.json; V2 cli.json)\n" +
+		"  --desktop          Also register the Desktop quota panel (requires --v2; does not install the app)\n" +
 		"  --modern           Force compact modern config (14 base OAuth models + --variant presets)\n" +
 		"  --full             Install compact base models plus 77 explicit selector entries\n" +
 		"  --legacy           Force explicit legacy config (77 preset model entries)\n" +
 		"  --dry-run          Show actions without writing\n" +
 		"  --no-cache-clear   Skip clearing OpenCode cache\n" +
-		"  --version          Print the installed version\n"
+		"  --version          Print the CLI version\n"
 	);
 }
 
-/** Print the published package version from package.json beside this script. */
+/** Read the version of this executable, not the plugin it installs. */
 function readPackageVersion() {
 	try {
 		const parsed = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf-8"));
@@ -261,6 +268,7 @@ function buildPaths(homeDir) {
 		jsoncConfigPath: join(configDir, "opencode.jsonc"),
 		tuiConfigPath: join(configDir, "tui.json"),
 		tuiJsoncPath: join(configDir, "tui.jsonc"),
+		cliConfigPath: join(configDir, "cli.json"),
 		cacheDir,
 		cacheNodeModulesPaths: getManagedPackageNames().map((name) => join(cacheDir, "node_modules", name)),
 		cachePackagePaths: getManagedPackageNames().flatMap((name) => [
@@ -285,6 +293,9 @@ const INSTALLER_FLAGS = new Set([
 	"--version",
 	"--plugin-only",
 	"--v2",
+	"--server",
+	"--tui",
+	"--desktop",
 	"--modern",
 	"--full",
 	"--legacy",
@@ -325,6 +336,9 @@ function parseCliArgs(argv = process.argv.slice(2)) {
 		throw new Error("--plugin-only cannot be combined with --modern, --full, or --legacy.");
 	}
 	const pluginOnly = explicitPluginOnly || requestedModes === 0;
+	if (args.has("--desktop") && !args.has("--v2")) {
+		throw new Error("--desktop requires --v2.");
+	}
 	if (args.has("--v2") && !pluginOnly) {
 		throw new Error("--v2 registers the plugin only; omit --modern, --full, and --legacy.");
 	}
@@ -335,6 +349,9 @@ function parseCliArgs(argv = process.argv.slice(2)) {
 		skipCacheClear: args.has("--no-cache-clear"),
 		pluginOnly,
 		v2: args.has("--v2"),
+		server: args.has("--server"),
+		tui: args.has("--tui"),
+		desktop: args.has("--desktop"),
 		configMode: requestedFull ? "full" : requestedLegacy ? "legacy" : "modern",
 	};
 }
@@ -432,9 +449,10 @@ function isPackageManagerPath(entryPath, options = {}) {
 		segments.some(
 			(segment, index) =>
 				segment === "node_modules" ||
-				// OpenCode's plugin cache spells the version into the directory name.
-				// A `packages/` directory without one is an ordinary monorepo.
-				(segments[index - 1] === "packages" && segment.includes("@")),
+				// Recognize the conventional OpenCode cache even without a
+				// supplied cacheDirectory. packages/@scope/foo in a monorepo
+				// (even a versioned checkout) is not package-manager output.
+				(segment === "packages" && segments[index - 1] === "opencode" && segments[index - 2] === ".cache"),
 		)
 	) {
 		return true;
@@ -469,9 +487,10 @@ function resolveInspectionPath(entryPath, baseDirectory) {
  * Spelling alone never authorizes deleting an entry; it only names the package a
  * missing path was probably meant to point at.
  */
-function managedNameFromPathSpelling(entryPath) {
+function managedNameFromPathSpelling(entryPath, packageNames) {
 	const segments = pluginPathSegments(entryPath);
-	const last = segments.at(-1) === "dist" ? segments.at(-2) : segments.at(-1);
+	if (segments.at(-1) === "dist") segments.pop();
+	const last = segments.at(-1);
 	if (!last) return null;
 	let candidate = last.toLowerCase();
 	try {
@@ -479,9 +498,11 @@ function managedNameFromPathSpelling(entryPath) {
 	} catch {
 		// Keep the raw segment when it carries a malformed escape.
 	}
-	const versionSuffix = candidate.indexOf("@");
+	const versionSuffix = candidate.indexOf("@", 1);
 	if (versionSuffix > 0) candidate = candidate.slice(0, versionSuffix);
-	return getManagedPackageNames().find((name) => name.toLowerCase() === candidate) ?? null;
+	const scope = segments.at(-2);
+	if (scope?.startsWith("@")) candidate = `${scope.toLowerCase()}/${candidate}`;
+	return packageNames.find((name) => name.toLowerCase() === candidate) ?? null;
 }
 
 function readDeclaredPackageName(directoryPath) {
@@ -526,6 +547,7 @@ function classifyPluginEntry(entry, options = {}) {
 		baseDirectory,
 		cacheDirectory,
 		platform = process.platform,
+		packageNames = getManagedPackageNames(),
 	} = options;
 	const specifier = pluginEntrySpecifier(entry);
 	if (specifier === null) return { kind: UNRELATED_ENTRY, name: null };
@@ -533,7 +555,7 @@ function classifyPluginEntry(entry, options = {}) {
 	const entryPath = pluginEntryPath(specifier, baseDirectory);
 	if (entryPath === null) {
 		const bare = specifier.trim().toLowerCase();
-		const name = getManagedPackageNames().find(
+		const name = packageNames.find(
 			(managed) =>
 				bare === managed.toLowerCase() || bare.startsWith(`${managed.toLowerCase()}@`),
 		);
@@ -545,10 +567,10 @@ function classifyPluginEntry(entry, options = {}) {
 	const inspectionPath = resolveInspectionPath(entryPath, baseDirectory);
 	const declaredName = inspectionPath ? resolveDeclaredName(inspectionPath) : null;
 	const managedName = declaredName
-		? getManagedPackageNames().find(
+		? packageNames.find(
 			(managed) => managed.toLowerCase() === declaredName.toLowerCase(),
 		) ?? null
-		: managedNameFromPathSpelling(entryPath);
+		: managedNameFromPathSpelling(entryPath, packageNames);
 
 	if (!managedName) return { kind: UNRELATED_ENTRY, name: null };
 
@@ -584,23 +606,34 @@ function normalizePluginList(list, onNotice, options = {}) {
 		);
 		entries = [list];
 	}
-	const classifications = entries.map((entry) => classifyPluginEntry(entry, options));
-	// A checkout of this package already IS the registration, so a published
-	// entry beside it is a second copy of the same plugin for OpenCode to load.
-	// `options.checkoutRegistered` carries the same fact across config files: a
-	// checkout registered only in opencode.json still suppresses the published
-	// name in tui.json, and vice versa. The unscoped predecessor is also a
-	// working registration; changing the npm scope must not load a second copy.
-	const checkoutRegistered = options.checkoutRegistered === true || classifications.some(
-		(classification) =>
-			classification.kind === LOCAL_CHECKOUT_ENTRY &&
-			(classification.name === PACKAGE_NAME || classification.name === BINARY_NAME),
-	);
+	const desktop = !options.terminal && options.desktop;
+	const classificationOptions = desktop
+		? { ...options, packageNames: [...getManagedPackageNames(), DESKTOP_PACKAGE_NAME] }
+		: options;
+	const classifications = entries.map((entry) => classifyPluginEntry(entry, classificationOptions));
+	// The old combined package had different entrypoints in host and terminal
+	// config. Migrate only the role actually registered in this file.
+	const role = (name) => LEGACY_PACKAGE_NAMES.includes(name)
+		? (options.terminal ? TUI_PACKAGE_NAME : SERVER_PACKAGE_NAME) : name;
+	const local = new Set(classifications.filter((c) => c.kind === LOCAL_CHECKOUT_ENTRY).map((c) => role(c.name)));
+	const required = new Set(options.terminal ? [] : [CORE_PACKAGE_NAME]);
+	if (!options.terminal && options.server) required.add(SERVER_PACKAGE_NAME);
+	if (options.terminal && options.tui) required.add(TUI_PACKAGE_NAME);
+	if (desktop) required.add(DESKTOP_PACKAGE_NAME);
+	const replacements = new Map();
+	const registered = new Set(local);
 	const kept = [];
-	let keptPublishedName = false;
 
 	entries.forEach((entry, index) => {
 		const classification = classifications[index];
+
+		// Existing Desktop registrations may pin a host-compatible version or
+		// point at a checkout. The flag only fills in a missing registration.
+		if (classification.name === DESKTOP_PACKAGE_NAME) {
+			registered.add(DESKTOP_PACKAGE_NAME);
+			kept.push(entry);
+			return;
+		}
 
 		if (classification.kind === LOCAL_CHECKOUT_ENTRY) {
 			kept.push(entry);
@@ -618,13 +651,17 @@ function normalizePluginList(list, onNotice, options = {}) {
 		}
 
 		if (classification.kind === MANAGED_PACKAGE_ENTRY) {
-			// Retire stale duplicates, version pins, renamed packages, and paths
-			// into package-manager output; keep one published-name entry in place
-			// unless a checkout already covers it.
-			const isPublishedName = pluginEntrySpecifier(entry) === PACKAGE_NAME;
-			if (isPublishedName && !checkoutRegistered && !keptPublishedName) {
-				keptPublishedName = true;
+			const target = role(classification.name);
+			required.add(target);
+			if (registered.has(target)) return;
+			if (pluginEntrySpecifier(entry) === target) {
+				registered.add(target);
 				kept.push(entry);
+			} else if (!replacements.has(target)) {
+				// Keep options on configured tuples / native V2 objects when
+				// replacing a pinned or retired package specifier.
+				replacements.set(target, Array.isArray(entry) ? [target, ...entry.slice(1)]
+					: isPlainObject(entry) ? { ...entry, package: target } : target);
 			}
 			return;
 		}
@@ -632,7 +669,10 @@ function normalizePluginList(list, onNotice, options = {}) {
 		kept.push(entry);
 	});
 
-	return checkoutRegistered || keptPublishedName ? kept : [...kept, PACKAGE_NAME];
+	for (const target of required) {
+		if (!registered.has(target)) kept.push(replacements.get(target) ?? target);
+	}
+	return kept;
 }
 
 function readLocalCheckoutSightings(historyPath) {
@@ -689,10 +729,14 @@ function mergeTuiConfig(existingConfig, onNotice, options = {}) {
 		? Object.fromEntries(Object.entries(existingConfig).filter(([key]) => !isUnsafeMergeKey(key)))
 		: {};
 	const next = { ...existing };
-	if (typeof next.$schema !== "string" || !next.$schema.trim()) {
+	const key = options.v2 ? "plugins" : "plugin";
+	const list = existing[key];
+	if (!options.tui && !(Array.isArray(list) ? list : [list]).some((entry) =>
+		classifyPluginEntry(entry, options).kind === MANAGED_PACKAGE_ENTRY)) return existingConfig;
+	if (!options.v2 && (typeof next.$schema !== "string" || !next.$schema.trim())) {
 		next.$schema = "https://opencode.ai/tui.json";
 	}
-	next.plugin = normalizePluginList(existing.plugin, onNotice, options);
+	next[key] = normalizePluginList(list, onNotice, { ...options, terminal: true });
 	return next;
 }
 
@@ -1464,7 +1508,7 @@ function printStandaloneResult(command, payload, json) {
 
 /**
  * Import the compiled Core runtime used by the in-conversation tools. The
- * standalone CLI resolves Core relative to this package, not the caller's cwd.
+ * package self-reference resolves this Core installation, not the caller's cwd.
  */
 async function loadCoreRuntime(label) {
 	try {
@@ -1903,7 +1947,7 @@ async function runLimitsCommandInner(parsed, options = {}) {
 				await usageMod.persistUsageQuotaExhaustion(account, quotaExhaustedResetAtMs);
 			} catch (error) {
 				loggerMod.logWarn(
-					`[${PACKAGE_NAME}] Failed to persist exhausted usage quota: ${formatErrorForLog(error)}`,
+					`[${CLI_PACKAGE_NAME}] Failed to persist exhausted usage quota: ${formatErrorForLog(error)}`,
 				);
 			}
 		}
@@ -2035,7 +2079,7 @@ async function runLimitsCommandInner(parsed, options = {}) {
 				timeoutMs: WORKSPACE_NAME_LOOKUP_TIMEOUT_MS,
 			});
 		},
-		warn: (message) => loggerMod.logWarn(`[${PACKAGE_NAME}] ${loggerMod.maskString(message)}`),
+		warn: (message) => loggerMod.logWarn(`[${CLI_PACKAGE_NAME}] ${loggerMod.maskString(message)}`),
 	});
 
 	// Hand a full live read back to the plugin, so its status line and the next
@@ -2056,7 +2100,7 @@ async function runLimitsCommandInner(parsed, options = {}) {
 			});
 		} catch (error) {
 			loggerMod.logWarn(
-				`[${PACKAGE_NAME}] Failed to cache the pool quota snapshot: ${formatErrorForLog(error)}`,
+				`[${CLI_PACKAGE_NAME}] Failed to cache the pool quota snapshot: ${formatErrorForLog(error)}`,
 			);
 		}
 	}
@@ -2612,9 +2656,9 @@ export async function runStandaloneCommand(command, argv = [], options = {}) {
 	if (repairRequested && !error) {
 		const previousKeychain = process.env.CODEX_KEYCHAIN;
 		try {
-			const [storageMod, repairMod, shutdownMod = storageMod] = options.loadDoctorRuntime
+			const [storageMod, repairMod = storageMod, shutdownMod = storageMod] = options.loadDoctorRuntime
 				? await options.loadDoctorRuntime()
-				: await Promise.all([loadCoreRuntime("doctor"), import("../dist/tools/doctor-repair.js")]);
+				: [await loadCoreRuntime("doctor")];
 			// A CLI file selection must not read or replace the global keychain pool.
 			if (parsed.configPath) process.env.CODEX_KEYCHAIN = "0";
 			pointStorageModuleAtResolution(storageMod, resolution);
@@ -3329,19 +3373,19 @@ function isEvictableCachePath(cachePath, cacheRoot) {
  * unrelated packages under npm/ are left alone, and each candidate still has
  * to pass the same resolve-inside-cache check as the other targets.
  */
-async function collectManagedNpmCacheTargets(paths) {
+async function collectManagedVersionedCacheTargets(root) {
 	const managed = getManagedPackageNames();
 	const targets = [];
 	// Scoped specifiers occupy npm/@scope/<name>@<spec>, not one directory
 	// directly under npm/. Only inspect scopes belonging to this package.
 	for (const scope of new Set(managed.map((name) => name.startsWith("@") ? name.split("/")[0] : ""))) {
-		const directory = join(paths.cacheNpmDir, scope);
+		const directory = join(root, scope);
 		let names;
 		try {
 			names = await readdir(directory);
 		} catch (error) {
 			if (error?.code !== "ENOENT") {
-				log(`Warning: could not inspect plugin npm cache ${directory}: ${formatErrorForLog(error)}`);
+				log(`Warning: could not inspect plugin cache ${directory}: ${formatErrorForLog(error)}`);
 			}
 			continue;
 		}
@@ -3362,10 +3406,13 @@ async function clearCache(paths, dryRun, skipCacheClear) {
 		return;
 	}
 
-	const cacheNpmTargets = await collectManagedNpmCacheTargets(paths);
+	const cacheNpmTargets = await collectManagedVersionedCacheTargets(paths.cacheNpmDir);
+	const cachePackagePaths = new Set([...paths.cachePackagePaths,
+		...await collectManagedVersionedCacheTargets(join(paths.cacheDir, "packages")),
+	]);
 	const cacheTargets = [
 		...paths.cacheNodeModulesPaths,
-		...paths.cachePackagePaths,
+		...cachePackagePaths,
 		...cacheNpmTargets,
 		paths.cacheBunLock,
 	];
@@ -3374,7 +3421,7 @@ async function clearCache(paths, dryRun, skipCacheClear) {
 		for (const cacheNodeModulesPath of paths.cacheNodeModulesPaths) {
 			log(`[dry-run] Would remove ${cacheNodeModulesPath}`);
 		}
-		for (const cachePackagePath of paths.cachePackagePaths) {
+		for (const cachePackagePath of cachePackagePaths) {
 			log(`[dry-run] Would remove ${cachePackagePath}`);
 		}
 		for (const cacheNpmTarget of cacheNpmTargets) {
@@ -3451,6 +3498,10 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 	}
 
 	const { configMode, dryRun, skipCacheClear, pluginOnly } = parsed;
+	const normalizeOptions = {
+		baseDirectory: paths.configDir, cacheDirectory: paths.cacheDir,
+		server: parsed.server, tui: parsed.tui, desktop: parsed.desktop, v2: parsed.v2,
+	};
 	if (parsed.v2) {
 		if (existsSync(paths.jsoncConfigPath)) {
 			throw new Error(`OpenCode config exists at ${paths.jsoncConfigPath}; edit its plugins list directly instead of writing a second config file.`);
@@ -3466,17 +3517,27 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 		const next = Object.fromEntries(
 			Object.entries(existing).filter(([key]) => !isUnsafeMergeKey(key)),
 		);
-		next.plugins = normalizePluginList(existing.plugins, log, {
-			baseDirectory: paths.configDir, cacheDirectory: paths.cacheDir,
-		});
+		next.plugins = normalizePluginList(existing.plugins, log, normalizeOptions);
 		next.$schema ??= "https://opencode.ai/config.json";
+		const cli = existsSync(paths.cliConfigPath) ? await readJson(paths.cliConfigPath) : undefined;
+		if (cli !== undefined && !isPlainObject(cli)) throw new Error("OpenCode CLI config root must be an object");
+		const nextCli = mergeTuiConfig(cli, log, normalizeOptions);
+		const configChanged = formatJson(existing) !== formatJson(next);
+		const cliChanged = nextCli !== undefined && formatJson(nextCli) !== formatJson(cli);
 		if (dryRun) log(`[dry-run] Would register V2 plugin in ${paths.configPath}`);
-		else if (formatJson(existing) !== formatJson(next)) {
+		else if (configChanged) {
 			if (existsSync(paths.configPath)) await backupConfig(paths.configPath, false);
 			await writeFileAtomic(paths.configPath, formatJson(next));
 		}
-		log(dryRun ? "V2 registration dry run complete." : "V2 plugin registered. Restart the OpenCode service to load it.");
-		return { exitCode: 0, action: "install", dryRun: Boolean(dryRun), configMode: "v2" };
+		if (cliChanged) {
+			if (dryRun) log(`[dry-run] Would register V2 TUI plugin in ${paths.cliConfigPath}`);
+			else {
+				if (cli !== undefined) await backupConfig(paths.cliConfigPath, false);
+				await writeFileAtomic(paths.cliConfigPath, formatJson(nextCli));
+			}
+		}
+		log(dryRun ? "V2 registration dry run complete." : "V2 plugin registered.");
+		return { exitCode: 0, action: "install", dryRun: Boolean(dryRun), configMode: "v2", pluginOnly, wrote: !dryRun && (configChanged || cliChanged) };
 	}
 	// On the V1 path OpenCode reads opencode.jsonc as a sibling of
 	// opencode.json. When the .json file is absent but the .jsonc twin exists,
@@ -3507,9 +3568,9 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 	}
 
 	const template = pluginOnly
-		? { $schema: "https://opencode.ai/config.json", plugin: [PACKAGE_NAME] }
+		? { $schema: "https://opencode.ai/config.json", plugin: [CORE_PACKAGE_NAME] }
 		: await loadTemplate(configMode, paths);
-	template.plugin = [PACKAGE_NAME];
+	template.plugin = [CORE_PACKAGE_NAME];
 	const modelKeysToRemove = new Set(STALE_MANAGED_MODEL_KEYS);
 	if (!pluginOnly && configMode === "modern") {
 		for (const key of getTemplateModelKeys(await readJson(paths.legacyTemplatePath))) {
@@ -3557,7 +3618,7 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 					"Refusing to overwrite it; the file was left unchanged. Fix or remove it and rerun the installer.",
 			);
 		}
-	} else {
+	} else if (parsed.tui) {
 		log("No existing TUI config found. Creating new global TUI config.");
 	}
 	// A tui.jsonc twin is shadow configuration: OpenCode loads tui.json, so
@@ -3569,25 +3630,6 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 				"the JSONC twin is left unchanged and TUI settings are written to tui.json.",
 		);
 	}
-
-	// A checkout of this package registered in either file already loads the
-	// plugin, so the published name must not be written beside it anywhere -
-	// otherwise the checkout in opencode.json and the published package in
-	// tui.json both load.
-	const pluginListOptions = {
-		baseDirectory: paths.configDir,
-		cacheDirectory: paths.cacheDir,
-	};
-	const checkoutRegistered = [existingConfig?.plugin, existingTuiConfig?.plugin]
-		.flatMap((list) => (Array.isArray(list) ? list : []))
-		.some((entry) => {
-			const classification = classifyPluginEntry(entry, pluginListOptions);
-			return (
-				classification.kind === LOCAL_CHECKOUT_ENTRY &&
-				(classification.name === PACKAGE_NAME || classification.name === BINARY_NAME)
-			);
-		});
-	const normalizeOptions = { ...pluginListOptions, checkoutRegistered };
 
 	let nextConfig;
 	if (existingConfig !== undefined) {
@@ -3637,7 +3679,7 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 		nextConfig = merged;
 	} else {
 		nextConfig = pluginOnly
-			? { $schema: template.$schema, plugin: [PACKAGE_NAME] }
+			? { $schema: template.$schema, plugin: [CORE_PACKAGE_NAME] }
 			: template;
 		nextConfig.plugin = normalizePluginList(nextConfig.plugin, log, normalizeOptions);
 	}
@@ -3671,7 +3713,7 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 	}
 
 	const configChanged = existingConfig === undefined || formatJson(existingConfig) !== formatJson(nextConfig);
-	const tuiConfigChanged = existingTuiConfig === undefined || formatJson(existingTuiConfig) !== formatJson(nextTuiConfig);
+	const tuiConfigChanged = nextTuiConfig !== undefined && formatJson(existingTuiConfig) !== formatJson(nextTuiConfig);
 	// A JSONC config rewrites as plain JSON — the parse strips comments, so an
 	// operator's notes are silently lost from the file even though a .bak
 	// copy keeps them on disk. Say so before the rewrite instead of letting
@@ -3701,9 +3743,11 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 		if (existingConfigHadComments) {
 			log(`[dry-run] Note: ${v1ConfigPath} contains comments that an actual install would not preserve; that install would create a backup containing them.`);
 		}
-		log(`[dry-run] ${tuiConfigChanged ? "Would write" : "Would leave unchanged"} ${paths.tuiConfigPath} with the TUI status plugin`);
-		log(`[dry-run] Diff for ${paths.tuiConfigPath}:`);
-		log(formatRedactedConfigDiff(existingTuiConfig, nextTuiConfig));
+		if (nextTuiConfig !== undefined) {
+			log(`[dry-run] ${tuiConfigChanged ? "Would write" : "Would leave unchanged"} ${paths.tuiConfigPath}`);
+			log(`[dry-run] Diff for ${paths.tuiConfigPath}:`);
+			log(formatRedactedConfigDiff(existingTuiConfig, nextTuiConfig));
+		}
 		if (existingTuiConfigHadComments) {
 			log(`[dry-run] Note: ${paths.tuiConfigPath} contains comments that an actual install would not preserve; that install would create a backup containing them.`);
 		}

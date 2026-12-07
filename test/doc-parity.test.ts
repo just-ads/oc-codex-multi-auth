@@ -47,7 +47,7 @@ function collectCurrentDocumentationFiles(): string[] {
 		"CODE_OF_CONDUCT.md",
 		"packages/core/lib/AGENTS.md",
 		"packages/server/tools/AGENTS.md",
-		"packages/server/config/README.md",
+		"packages/cli/config/README.md",
 		"skills/oc-codex-setup/SKILL.md",
 		"test/AGENTS.md",
 		"test/README.md",
@@ -72,11 +72,11 @@ function repoPathPatternExists(relativePath: string): boolean {
 	}
 
 	const repoFiles = [
-		...collectRepoFiles("packages/server/config"),
+		...collectRepoFiles("packages/cli/config"),
 		...collectRepoFiles("docs"),
 		...collectRepoFiles("packages/core/lib"),
 			...collectRepoFiles("packages/server/tools"),
-			...collectRepoFiles("packages/server/scripts"),
+			...collectRepoFiles("packages/cli/scripts"),
 		...collectRepoFiles("scripts"),
 		...collectRepoFiles("skills"),
 		...collectRepoFiles("test"),
@@ -231,21 +231,21 @@ describe("runtime documentation parity", () => {
 	it("keeps shipped config examples aligned with the stateless Codex contract", () => {
 		const configExpectations: Array<[string, string[]]> = [
 			[
-				"packages/server/config/minimal-opencode.json",
+				"packages/cli/config/minimal-opencode.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
 				],
 			],
 			[
-				"packages/server/config/opencode-modern.json",
+				"packages/cli/config/opencode-modern.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
 				],
 			],
 			[
-				"packages/server/config/opencode-legacy.json",
+				"packages/cli/config/opencode-legacy.json",
 				[
 					"\"store\": false",
 					"\"reasoning.encrypted_content\"",
@@ -271,12 +271,12 @@ describe("runtime documentation parity", () => {
 		variants: number;
 		legacyEntries: number;
 	} {
-		const modern = JSON.parse(readRepoFile("packages/server/config/opencode-modern.json")) as {
+		const modern = JSON.parse(readRepoFile("packages/cli/config/opencode-modern.json")) as {
 			provider: {
 				openai: { models: Record<string, { variants?: Record<string, unknown> }> };
 			};
 		};
-		const legacy = JSON.parse(readRepoFile("packages/server/config/opencode-legacy.json")) as {
+		const legacy = JSON.parse(readRepoFile("packages/cli/config/opencode-legacy.json")) as {
 			provider: { openai: { models: Record<string, unknown> } };
 		};
 		const modernModels = modern.provider.openai.models;
@@ -291,7 +291,7 @@ describe("runtime documentation parity", () => {
 	}
 
 	it("keeps installer help catalog counts aligned with shipped templates", () => {
-		const installerHelp = readRepoFile("packages/server/scripts/install-oc-codex-multi-auth-core.js");
+		const installerHelp = readRepoFile("packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const { bases, variants, legacyEntries } = readTemplateCounts();
 
 		expect(installerHelp).toContain(`${bases} base OAuth models`);
@@ -556,9 +556,9 @@ describe("runtime documentation parity", () => {
 	it("keeps package metadata aligned with shipped source and install surfaces", () => {
 		const workspace = JSON.parse(readRepoFile("package.json")) as { private: boolean; workspaces: string[] };
 		expect(workspace.private).toBe(true);
-		expect(workspace.workspaces).toEqual(expect.arrayContaining(["packages/core", "packages/server", "packages/desktop"]));
-		const server = "packages/server/";
-		const packageJson = JSON.parse(readRepoFile(`${server}package.json`)) as {
+		expect(workspace.workspaces).toEqual(["packages/core", "packages/server", "packages/tui", "packages/desktop", "packages/cli"]);
+		type Manifest = {
+			name: string;
 			bin?: Record<string, string>;
 			description?: string;
 			exports?: Record<string, string | { import?: string; types?: string }>;
@@ -566,15 +566,26 @@ describe("runtime documentation parity", () => {
 			keywords?: string[];
 			scripts?: Record<string, string>;
 			version?: string;
+			dependencies?: Record<string, string>;
 		};
-		const requiredPackageFiles = [
-			"dist/",
-			"assets/rotation/",
-			"config/",
-			"scripts/",
-			"README.md",
-			"LICENSE",
-		];
+		const getManifest = (name: string): Manifest => JSON.parse(readRepoFile(`packages/${name}/package.json`));
+		const packageJson = getManifest("server");
+		const core = getManifest("core");
+		const tui = getManifest("tui");
+		const cli = getManifest("cli");
+		expect(cli.name).toBe("@ads/oc-codex-multi-auth-cli");
+		expect(cli.dependencies?.[core.name]).toBe(core.version);
+		expect(cli.dependencies?.[packageJson.name]).toBeUndefined();
+		expect(cli.dependencies?.[tui.name]).toBeUndefined();
+		expect(core.bin).toBeUndefined();
+		expect(core.dependencies?.[cli.name]).toBeUndefined();
+		expect(packageJson.name).toBe("@ads/oc-codex-multi-auth-server");
+		expect(packageJson.bin).toBeUndefined();
+		expect(packageJson.exports?.["./tui"]).toBeUndefined();
+		expect(tui.name).toBe("@ads/oc-codex-multi-auth-tui");
+		expect(tui.dependencies?.[core.name]).toBe(core.version);
+		expect(tui.dependencies?.[packageJson.name]).toBeUndefined();
+		expect(core.dependencies?.[packageJson.name]).toBeUndefined();
 
 		expect(packageJson.description).toContain("OpenCode Agent tools");
 		expect(packageJson.description).toContain("Codex Core");
@@ -590,10 +601,15 @@ describe("runtime documentation parity", () => {
 			expect(packageJson.keywords).toContain(keyword);
 		}
 
-		for (const entry of requiredPackageFiles) {
-			expect(packageJson.files).toContain(entry);
-			if (entry !== "dist/") {
-				expect(repoPathExists(`${server}${entry.replace(/\/$/, "")}`)).toBe(true);
+		for (const [name, manifest, files] of [
+			["server", packageJson, ["dist/", "README.md", "LICENSE"]],
+			["core", core, ["dist/", "assets/rotation/", "LICENSE"]],
+			["cli", cli, ["config/", "scripts/", "README.md", "LICENSE"]],
+			["tui", tui, ["dist/", "README.md", "LICENSE"]],
+		] as const) {
+			for (const entry of files) {
+				expect(manifest.files).toContain(entry);
+				if (entry !== "dist/") expect(repoPathExists(`packages/${name}/${entry.replace(/\/$/, "")}`)).toBe(true);
 			}
 		}
 
@@ -608,28 +624,21 @@ describe("runtime documentation parity", () => {
 		expect(pluginJson.interface?.composerIcon).toBe("./assets/icon.svg");
 		expect(repoPathExists(pluginJson.interface?.composerIcon.replace(/^\.\//, "") ?? "")).toBe(true);
 
-		const installerPath = packageJson.bin?.["oc-codex-multi-auth"];
+		const installerPath = cli.bin?.["oc-codex-multi-auth"];
 		expect(installerPath).toBe("scripts/install-oc-codex-multi-auth.js");
-		expect(repoPathExists(`${server}${installerPath}`)).toBe(true);
-		expect(readRepoFile(`${server}${installerPath}`)).toMatch(/^#!\/usr\/bin\/env node/);
+		expect(readRepoFile(`packages/cli/${installerPath}`)).toMatch(/^#!\/usr\/bin\/env node/);
 		expect(packageJson.scripts?.build).toContain("node ../../scripts/clean-dist.js");
 		expect(repoPathExists("scripts/clean-dist.js")).toBe(true);
 
-		const exports = packageJson.exports ?? {};
-		const sourceForExport = new Map([
-			["./dist/index.js", "index.ts"],
-			["./dist/tui.js", "tui.ts"],
-			["./dist/rotation.js", "rotation.ts"],
-		]);
-
-		expect(exports["./package.json"]).toBe("./package.json");
-		for (const entry of Object.values(exports).filter((entry) => typeof entry !== "string")) {
-			expect(entry.import).toBeDefined();
-			expect(entry.types).toBeDefined();
-			expect(entry.types).toBe(entry.import?.replace(/\.js$/, ".d.ts"));
-			const sourcePath = sourceForExport.get(entry.import ?? "");
-			expect(sourcePath).toBeDefined();
-			expect(repoPathExists(`${server}${sourcePath}`)).toBe(true);
+		for (const [name, manifest] of [["server", packageJson], ["core", core], ["tui", tui]] as const) {
+			const exports = manifest.exports ?? {};
+			expect(exports["./package.json"]).toBe("./package.json");
+			for (const entry of Object.values(exports).filter((entry) => typeof entry !== "string")) {
+				expect(entry.import).toBeDefined();
+				expect(entry.types).toBe(entry.import?.replace(/\.js$/, ".d.ts"));
+				const sourcePath = entry.import?.replace(/^\.\/dist\//, "").replace(/\.js$/, ".ts");
+				expect(repoPathExists(`packages/${name}/${sourcePath}`)).toBe(true);
+			}
 		}
 	});
 
@@ -641,11 +650,11 @@ describe("runtime documentation parity", () => {
 			"SECURITY.md",
 			"package.json",
 			...collectRepoFiles(".github"),
-			...collectRepoFiles("packages/server/config"),
+			...collectRepoFiles("packages/cli/config"),
 			...collectRepoFiles("docs"),
 			...collectRepoFiles("packages/core/lib"),
 			...collectRepoFiles("packages/server/tools"),
-			...collectRepoFiles("packages/server/scripts"),
+			...collectRepoFiles("packages/cli/scripts"),
 			...collectRepoFiles("scripts"),
 			...collectRepoFiles("skills"),
 			...collectRepoFiles("test"),

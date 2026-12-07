@@ -219,13 +219,13 @@ describe("GPT-6 Sol and Luna Model Support", () => {
 			(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models;
 
 		it("ships both tiers in the modern template with catalog-matching variants", () => {
-			const models = read("packages/server/config/opencode-modern.json");
+			const models = read("packages/cli/config/opencode-modern.json");
 			expect(Object.keys(models[SOL]?.variants ?? {})).toEqual([...SOL_EFFORTS]);
 			expect(Object.keys(models[LUNA]?.variants ?? {})).toEqual([...LUNA_EFFORTS]);
 		});
 
 		it("ships one legacy selector per catalog effort", () => {
-			const ids = Object.keys(read("packages/server/config/opencode-legacy.json"));
+			const ids = Object.keys(read("packages/cli/config/opencode-legacy.json"));
 			expect(ids.filter((id) => id.startsWith(`${SOL}-`))).toEqual(
 				SOL_EFFORTS.map((effort) => `${SOL}-${effort}`),
 			);
@@ -258,7 +258,7 @@ describe("retired models", () => {
 		!id.startsWith("gpt-5.4-pro");
 
 	it("ships no retired id in either template", () => {
-		for (const path of ["packages/server/config/opencode-modern.json", "packages/server/config/opencode-legacy.json"]) {
+		for (const path of ["packages/cli/config/opencode-modern.json", "packages/cli/config/opencode-legacy.json"]) {
 			const ids = Object.keys(
 				(JSON.parse(readFileSync(path, "utf8")) as TemplateShape).provider.openai.models,
 			);

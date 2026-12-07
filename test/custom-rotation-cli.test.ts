@@ -9,10 +9,10 @@ let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), "rotation-cli-")); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
-function validateFixtures(path: string, module = fileURLToPath(new URL("../packages/server/assets/rotation/my-policy.mjs", import.meta.url))) {
+function validateFixtures(path: string, module = fileURLToPath(new URL("../packages/core/assets/rotation/my-policy.mjs", import.meta.url))) {
 	return spawnSync(process.execPath, [
 		"--input-type=module", "--eval",
-		`import { runRotationValidate } from ${JSON.stringify(new URL("../packages/server/scripts/rotation-validate.js", import.meta.url).href)};
+		`import { runRotationValidate } from ${JSON.stringify(new URL("../packages/cli/scripts/rotation-validate.js", import.meta.url).href)};
 		const result = await runRotationValidate(['validate', ${JSON.stringify(module)}, '--fixtures', process.argv[1], '--json']);
 		process.exitCode = result.exitCode;`,
 		path,
@@ -45,7 +45,7 @@ describe("rotation validation fixture files", () => {
 			// Then it rejects the descriptor normally instead of needing a kill.
 			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(2);
-			expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, results: [] });
+			expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, error: expect.stringContaining("regular file"), results: [] });
 		},
 	);
 
@@ -55,7 +55,7 @@ describe("rotation validation fixture files", () => {
 		// Then validation rejects it with a normal usage error.
 		expect(result.error).toBeUndefined();
 		expect(result.status).toBe(2);
-		expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, results: [] });
+		expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, error: expect.stringContaining("regular file"), results: [] });
 	});
 
 	it("accepts a valid fixture from a regular file", async () => {
@@ -93,6 +93,6 @@ describe("rotation validation fixture files", () => {
 		// Then it rejects the oversized fixture without running a policy.
 		expect(result.error).toBeUndefined();
 		expect(result.status).toBe(2);
-		expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, results: [] });
+		expect(JSON.parse(result.stdout)).toMatchObject({ exitCode: 2, error: expect.stringContaining("1 MiB"), results: [] });
 	});
 });

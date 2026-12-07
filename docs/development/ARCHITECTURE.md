@@ -8,17 +8,16 @@ Maintainer-facing module map and invariants for `oc-codex-multi-auth`. `docs/arc
 
 | Entry | Contract | What it does |
 | --- | --- | --- |
-| `packages/core/index.ts` | standalone V2 plugin | Registers OAuth, routing, and status via a shared runtime per location. |
+| `packages/core/index.ts` | V1 provider and V2 backend plugin | Registers OAuth and routing on V1; adds status via a shared runtime per location on V2. |
 | `packages/core/index-runtime.ts` | shared runtime implementation | OAuth loader, account manager, custom fetch pipeline, tool context, metrics, and recovery toasts. |
-| `packages/server/index.ts` | V1 compatibility and V2 Agent tools | V1 loads Core and the tool registry. V2 acquires the existing Core runtime or starts it, then registers Agent tools. |
+| `packages/server/index.ts` | V1 and V2 Agent tools | V1 registers only the tool surface. V2 acquires the existing Core runtime or starts it, then registers Agent tools. |
 | `packages/desktop/index.ts` | V2 Desktop quota backend | Acquires Core and exposes the read-only quota RPC for `packages/desktop/gui.tsx`. |
-| `packages/server/tui.ts` | thin TUI entrypoint | Enables the compile cache and lazy-loads `packages/server/tui-runtime.ts` when the host invokes the V1 `tui` hook. V2 `setup` delegates directly to `setupV2Tui`. |
-| `packages/server/tui-runtime.ts` | TUI implementation | Registers the `session_prompt_right` slot and `codex.quota.details` command; `dispose`/`onDispose` lifecycle stops the slot polling a dead api. |
-| `packages/server/scripts/install-oc-codex-multi-auth.js` | npm bin | Delegates to `packages/server/scripts/install-oc-codex-multi-auth-core.js`: config merge, model catalog, TUI enablement, cache cleanup, standalone CLI (`doctor` `status` `list` `limits` `dashboard` `health` `diag` `warm`). |
+| `packages/tui/tui.ts` | thin TUI entrypoint | Lazy-loads `packages/tui/tui-runtime.ts` for the V1 `tui` hook; V2 `setup` delegates to `setupV2Tui`. |
+| `packages/tui/tui-runtime.ts` | TUI implementation | Registers the `session_prompt_right` slot and `codex.quota.details` command; `dispose`/`onDispose` stops polling. |
+| `packages/cli/scripts/install-oc-codex-multi-auth.js` | `oc-codex-multi-auth` npm bin | Core registration, optional Server/TUI and model catalog, cache cleanup, and standalone maintenance commands. |
+| `packages/cli/scripts/rotation-validate.js` | Offline validator | Validates trusted custom rotation policies against synthetic and user-provided fixtures. Core owns the `./rotation` type export and example policy. |
 
-`createPluginRuntime` is shared by Core and the Server's V1 adapter through the Core package entrypoint. Server's public entrypoint does not export the factory, since V1 hosts may invoke every exported plugin-shaped value.
-
-Server tools, CLI and TUI import named APIs from the Core package entrypoint, not internal file paths. The Desktop GUI uses the separate browser-safe `./quota-rpc` contract.
+Server tools and TUI use Core's public APIs. TUI does not depend on Server. The Desktop GUI uses the separate browser-safe `./quota-rpc` contract.
 
 ---
 
@@ -36,7 +35,7 @@ There is no lib-wide barrel; modules import focused paths directly.
 | Request | `packages/core/lib/request/` | `fetch-helpers.ts` (URL rewrite, headers, error mapping, fallback, refresh), `request-transformer.ts` (legacy body rewrites), `response-handler.ts` (incremental SSE fold, stall guards, empty-response detection), `retry-budget.ts`, `rate-limit-backoff.ts`, `helpers/` (model-map, responses-lite, client-identity, user-agent, effort-suffix, input-utils, tool-utils) |
 | Prompts | `packages/core/lib/prompts/` | `codex.ts` (families + instructions cache, renders `model_messages.instructions_template` from the Codex catalog), `opencode-codex.ts`, `codex-opencode-bridge.ts`, `codex-instructions.ts` (vendored last-resort bundle when fetch and caches fail) |
 | Tools | `packages/server/tools/` | `index.ts` builds the registry; `args.ts` shares argument metadata; each `codex-*.ts` defines a tool. Core supplies `ToolContext` and single-use refresh persistence. |
-| TUI | `packages/server/tui.ts`, `packages/core/lib/tui-*.ts`, `packages/core/lib/codex-usage.ts`, `packages/core/lib/quota-*.ts` | Prompt status line, shared quota cache, pool overview, slot measuring/flex guard, header parsing, capacity/recovery forecast |
+| TUI | `packages/tui/tui.ts`, `packages/core/lib/tui-*.ts`, `packages/core/lib/codex-usage.ts`, `packages/core/lib/quota-*.ts` | Prompt status line, shared quota cache, pool overview, slot measuring/flex guard, header parsing, capacity/recovery forecast |
 | V2 adapter | `packages/core/lib/opencode-v2*.ts` | `setup` implementations for OpenCode 2.0.16+ (see below) |
 | Recovery | `packages/core/lib/recovery.ts`, `packages/core/lib/recovery/` | `detectErrorType`/`isRecoverableError` + toast content used by the request path; `hook.ts` repair engine (see Recovery below) |
 | Reliability | `packages/core/lib/circuit-breaker.ts`, `packages/core/lib/refresh-queue.ts`, `packages/core/lib/proactive-refresh.ts`, `packages/core/lib/parallel-probe.ts`, `packages/core/lib/shutdown.ts`, `packages/core/lib/health.ts` | Failure isolation, serialized refresh, scheduled refresh, first-success-wins probes (not currently called by entrypoints), exit cleanup, health status |
@@ -104,7 +103,7 @@ Invariants:
 
 `packages/core/index-runtime.ts` builds one `ToolContext` from plugin-closure state (mutable refs for the account-manager cache plus read-only helper functions) and passes it to `createToolRegistry(ctx)` in `packages/server/tools/index.ts`, which registers 26 OpenCode tools — `codex-list`, `codex-switch`, `codex-warm`, `codex-accounts`, and the rest. By convention every registered `codex-*` tool is its own file under `packages/server/tools/` and exports a `createCodex<Name>Tool(ctx)` factory.
 
-Shared argument metadata lives in `packages/server/tools/args.ts` (`TOOL_OUTPUT_FORMAT_VALUES`, descriptions): the `format` field is `tool.schema.enum(...)` per tool — schema calls stay inline because a shared schema factory's inferred zod type cannot cross the module boundary (TS2742). `packages/server/tools/doctor-repair.ts` (refresh + stale-state clear) and `packages/core/lib/accounts/refresh-account.ts` (single-use refresh persistence) are shared helpers, not registered tools.
+Shared argument metadata lives in `packages/server/tools/args.ts` (`TOOL_OUTPUT_FORMAT_VALUES`, descriptions): the `format` field is `tool.schema.enum(...)` per tool — schema calls stay inline because a shared schema factory's inferred zod type cannot cross the module boundary (TS2742). `packages/core/lib/accounts/refresh-account.ts` handles single-use refresh persistence.
 
 The standalone CLI mirrors a subset: `doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`.
 
@@ -112,7 +111,7 @@ The standalone CLI mirrors a subset: `doctor`, `status`, `list`, `limits`, `dash
 
 ## OpenCode V2
 
-OpenCode 2.0.16+ calls `setup` instead of the V1 hooks. Core, Server, and Desktop each acquire a lease on the same location runtime. Server registers the Agent tools, Desktop registers the quota RPC, and Server's `./tui` export delegates to the V2 terminal adapter.
+OpenCode 2.0.16+ calls `setup` instead of the V1 hooks. Core, Server, and Desktop acquire a lease on the same location runtime. Server registers the Agent tools; the separate TUI client requires Core on the backend and reads its status RPC.
 
 | Module | Role |
 | --- | --- |
@@ -120,7 +119,7 @@ OpenCode 2.0.16+ calls `setup` instead of the V1 hooks. Core, Server, and Deskto
 | `packages/core/lib/opencode-v2-provider.ts` | Re-export of `createOpenAI` from `@ai-sdk/openai`; only supported **chat models** receive this separate `aisdk:<module>` identity so V2 retains the multi-account fetch hook. Provider defaults stay native. |
 | `packages/core/lib/opencode-v2-rpc.ts` | `CodexStatusRpc` (`status` method) shared by adapter and V2 TUI |
 | `packages/core/lib/opencode-v2-status.ts` | Server-side quota/account formatting so remote TUIs never need credentials |
-| `packages/server/opencode-v2-tui.ts` | Three `ui.slot`s (app poller, `prompt.footer.status`, `sidebar.content`), `codex.quota.details` + `codex.accounts` palette commands, `/codex-accounts` |
+| `packages/tui/opencode-v2-tui.ts` | Three `ui.slot`s (app poller, `prompt.footer.status`, `sidebar.content`), `codex.quota.details` + `codex.accounts` palette commands, `/codex-accounts` |
 
 Key mechanics:
 
@@ -132,13 +131,12 @@ Key mechanics:
 - GPT Image 2 is the known Codex image model in OpenCode 2.2.7. New model IDs are never rewritten to it: additional image models require an enabled, account-scoped provider inventory bound to the selected connection. Generic catalog presence is not evidence of subscription entitlement. Existing custom image protocols remain owned by their provider/plugin. Older V2 hosts retain chat support but Codex images are disabled until the native contract is supported.
 - Regression coverage: `test/opencode-v2-images.test.ts` replays both transform levels, switches connections, refreshes catalog/credentials, and exercises the actual 2.2.7 native generation/edit protocol with a fake HTTP executor (success/401/403). No generation quota or real credentials are used. The dev-only `@opencode/ai-image-contract` alias pins the 2.2.7 protocol independently of the plugin SDK version; no native runtime dependency is added to the shipped adapter.
 - `codexTuiV2` / `CODEX_TUI_V2` (default on) gates V2-aware TUI formatting in the V1 runtime.
-- Install: `npx -y @ads/oc-codex-multi-auth@latest --v2` writes a `plugins` entry; refuses existing `opencode.jsonc` or V1 `plugin` entries.
 
 ---
 
 ## TUI Quota Status
 
-`packages/server/tui.ts` registers one `session_prompt_right` slot plus the `codex.quota.details` command; `dispose`/`onDispose` flips a flag so nothing renders or polls into a dead api. The status line reads the shared cache (`packages/core/lib/tui-quota-cache.ts`) and refreshes `/wham/usage` when stale; the request path writes the same cache from response quota headers, so the line reflects the account that served the last request. Each V1 slot is bound to its session: `chat.headers` adds the internal `x-oc-codex-tui-session` header, the request path strips it and writes `oc-codex-multi-auth-tui-sessions/<sha256(sessionID)>.json` (display fields plus a rotation-stable account key), and the slot shows that session's serving account.
+`packages/tui/tui-runtime.ts` registers one `session_prompt_right` slot plus the `codex.quota.details` command; `dispose`/`onDispose` flips a flag so nothing renders or polls into a dead api. The status line reads the shared cache (`packages/core/lib/tui-quota-cache.ts`) and refreshes `/wham/usage` when stale; the request path writes the same cache from response quota headers, so the line reflects the account that served the last request. Each V1 slot is bound to its session: `chat.headers` adds the internal `x-oc-codex-tui-session` header, the request path strips it and writes `oc-codex-multi-auth-tui-sessions/<sha256(sessionID)>.json` (display fields plus a rotation-stable account key), and the slot shows that session's serving account.
 
 `quotaStatus.mode` selects the screen: `active` (compact pool total), `overview`, `resets`, `credits`, or a list rotated every `rotateMs`. The pool cache, `oc-codex-multi-auth-tui-quota-overview.json`, keeps the newest observation per account from either usage queries or response headers. A screen that renders nothing is skipped; `resets` appears only at `resetsMinUsedPercent` (default 100) weighted usage for known applicable credits, forecast by `packages/core/lib/quota-recovery.ts` and `packages/core/lib/quota-capacity.ts`.
 
@@ -184,7 +182,7 @@ With `sessionRecovery` on (default), the request path gates on the hook object a
 
 ## Model Catalog
 
-`--modern` writes `packages/server/config/opencode-modern.json`: 14 base model families — `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.5-fast`, `gpt-5.4-nano`, `gpt-5.1` — with 77 effective variants via OpenCode's variant picker, every entry carrying `store: false` + `reasoning.encrypted_content`. `--full` adds 77 explicit selector IDs; `--legacy` writes 77 explicit entries; the default install preserves `provider.openai`.
+`--modern` writes `packages/cli/config/opencode-modern.json`: 14 base model families — `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.5-fast`, `gpt-5.4-nano`, `gpt-5.1` — with 77 effective variants via OpenCode's variant picker, every entry carrying `store: false` + `reasoning.encrypted_content`. `--full` adds 77 explicit selector IDs; `--legacy` writes 77 explicit entries; the default install preserves `provider.openai`.
 
 Unshipped model IDs can still resolve through normalization and configured fallback chains; the installer prunes managed entries that are no longer part of the shipped catalog. `normalizeModel()` defaults to `gpt-6-sol`.
 
@@ -222,7 +220,7 @@ docs/
 
 1. OAuth callback port `1455`, path `/auth/callback`, bound on `127.0.0.1` and `::1`.
 2. Each package owns its source and its generated `dist/`. The private root workspace orchestrates builds, testing, and packaging.
-3. Server (`@ads/oc-codex-multi-auth`) exports `"."`, `"./tui"`, and `"./rotation"`. Core and Desktop expose their own `setup` hooks. The installer does not create duplicate plugin entries.
+3. Server (`@ads/oc-codex-multi-auth-server`) supplies Agent tools, TUI (`@ads/oc-codex-multi-auth-tui`) owns `"./tui"`, and the Core backend owns `"./rotation"`. CLI (`@ads/oc-codex-multi-auth-cli`) owns the binary, installer, config templates, and validator; it is not a plugin. The installer migrates managed entries and preserves local paths.
 4. `store: false` and `reasoning.encrypted_content` stay on every shipped template entry and on the wire (V1 via custom fetch, V2 via `createV2Fetch`).
 5. Account emails/tokens never appear in diagnostics, tool output, or logs; `maskEmail` routes through `packages/core/lib/account-display.ts`.
 6. Keychain failures never silently delete JSON credentials.

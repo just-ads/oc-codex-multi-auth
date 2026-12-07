@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createOpencodeClient } from "@opencode-ai/sdk";
 
-vi.mock("../packages/server/tools/index.js", () => ({ createToolRegistry: () => ({}) }));
 vi.mock("../packages/core/lib/quota-notifications.js", () => ({
 	createQuotaMonitor: () => ({ start() {}, dispose() {}, runNow: async () => {} }),
 }));
@@ -23,7 +22,7 @@ vi.mock("../packages/core/lib/storage.js", async (original) => ({
 	setStoragePath: vi.fn(),
 }));
 
-import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import core from "../packages/core/index.js";
 import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 
 type Hooks = {
@@ -49,7 +48,7 @@ describe("TUI session header with the real Codex header builder", () => {
 			version: 3, activeIndex: 0,
 			accounts: [{ accountId: "FAKE_ACCOUNT", refreshToken: "FAKE_REFRESH", accessToken: "FAKE_ACCESS", expiresAt: Date.now() + 86_400_000, enabled: true, addedAt: 1, lastUsed: 1 }],
 		}));
-		plugin = await Reflect.apply(OpenAIOAuthPlugin, undefined, [{ client: createOpencodeClient({ baseUrl: "http://localhost" }) }]) as Hooks;
+		plugin = await Reflect.apply(core.server, undefined, [{ client: createOpencodeClient({ baseUrl: "http://localhost" }) }]) as Hooks;
 		upstream = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 200 }));
 	});
 

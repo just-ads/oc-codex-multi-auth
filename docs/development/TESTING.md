@@ -32,15 +32,15 @@ Conventions: vitest globals on; `vitest.config.ts` redirects `HOME` to a per-run
 
 ## Coverage Floors
 
-`vitest.config.ts` enforces `perFile` thresholds per directory glob — each floor sits under the weakest file it matches today, so a real drop trips the gate without blocking routine drift. Deliberately low: `packages/core/lib/ui/**` (interactive widgets can't run under the harness), `packages/server/tui.ts`, and the re-export barrels. Keeping them instrumented keeps the gap visible.
+`vitest.config.ts` enforces `perFile` thresholds per directory glob — each floor sits under the weakest file it matches today, so a real drop trips the gate without blocking routine drift. Deliberately low: `packages/core/lib/ui/**` (interactive widgets can't run under the harness), `packages/tui/tui.ts`, and the re-export barrels. Keeping them instrumented keeps the gap visible.
 
 ## Documentation-Adjacent Checks
 
 When docs touch setup/config/tooling claims, verify against the live surface:
 
 1. Confirm commands exist in `packages/server/tools/index.ts` and each has a matching `packages/server/tools/codex-*.ts` module.
-2. Confirm config examples match `packages/server/config/opencode-modern.json`, `packages/server/config/opencode-legacy.json`, `packages/server/config/minimal-opencode.json`.
-3. Confirm install/update guidance matches `packages/server/scripts/install-oc-codex-multi-auth.js`.
+2. Confirm config examples match `packages/cli/config/opencode-modern.json`, `packages/cli/config/opencode-legacy.json`, `packages/cli/config/minimal-opencode.json`.
+3. Confirm install/update guidance matches `packages/cli/scripts/install-oc-codex-multi-auth.js`.
 4. Confirm repo scripts quoted in docs still exist in `package.json`.
 
 `npm test -- test/doc-parity.test.ts` automates most of this — catalog counts, tool counts, path references, npm scripts, auth labels, version strings.
@@ -48,7 +48,7 @@ When docs touch setup/config/tooling claims, verify against the live surface:
 ## Manual Smoke Checks
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest --dry-run      # install + config merge
+npx -y @ads/oc-codex-multi-auth-cli@latest --dry-run # install + config merge
 opencode debug config                          # merged provider.openai + plugin entry
 ENABLE_PLUGIN_REQUEST_LOGGING=1 opencode run "ping" --model=openai/gpt-5.5 --variant=medium
 ```

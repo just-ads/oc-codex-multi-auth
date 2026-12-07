@@ -13,7 +13,7 @@ vi.mock("solid-js", () => ({
 	},
 	onCleanup: (cleanup: () => void) => mocks.cleanups.push(cleanup),
 }));
-import { setupV2Tui } from "../packages/server/opencode-v2-tui.js";
+import { setupV2Tui } from "../packages/tui/opencode-v2-tui.js";
 
 afterEach(() => {
 	for (const cleanup of mocks.cleanups.splice(0)) cleanup();

@@ -65,8 +65,8 @@ Use short sections and scan-friendly tables where they improve clarity. Simple A
 2. The in-session surface is the 26 `codex-*` tool names — always lowercase with the `codex-` prefix (`codex-status`, not `Codex Status`). OpenCode V2 normalizes them to `codex_status` form inside the host; describe that normalization only where V2 behavior is the topic.
 3. Canonical runtime state root is `~/.opencode`; OpenCode host config lives under `~/.config/opencode`, and the OAuth host token at `~/.local/share/opencode/auth.json` (`$XDG_DATA_HOME/opencode/auth.json`).
 4. OpenCode compatibility claims: the V1 plugin supports OpenCode 1.18.29+; the V2 adapter requires OpenCode 2.0.16+.
-5. Use the scoped npm package names for installation and plugin entries: `@ads/oc-codex-multi-auth` (Server), `@ads/oc-codex-multi-auth-core`, and `@ads/oc-codex-multi-auth-desktop`. The project and CLI binary are still named `oc-codex-multi-auth`.
-6. Keep tool names and flags aligned with `packages/server/tools/` and the standalone CLI help in `packages/server/scripts/install-oc-codex-multi-auth-core.js` — the parity test derives catalog counts and auth labels from source.
+5. Target `@ads/oc-codex-multi-auth-cli` in `npx` examples. For OpenCode plugin entries use `@ads/oc-codex-multi-auth-core`, `@ads/oc-codex-multi-auth-server`, `@ads/oc-codex-multi-auth-tui`, or `@ads/oc-codex-multi-auth-desktop`. The project and CLI binary are still named `oc-codex-multi-auth`.
+6. Keep tool names and flags aligned with `packages/server/tools/` and the standalone CLI help in `packages/cli/scripts/install-oc-codex-multi-auth-core.js` — the parity test derives catalog counts and auth labels from source.
 7. Account numbering: in-session tool inputs and tool JSON `index`/`activeIndex` are 1-based; standalone CLI `[N]` labels and `--json` `index` are raw 0-based storage positions. Document this distinction wherever numbering is mentioned.
 
 ---

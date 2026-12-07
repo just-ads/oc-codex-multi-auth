@@ -135,8 +135,8 @@ describe("GPT-6.1 Terra Model Support", () => {
 		expect(wire.reasoning).toBeUndefined();
 	});
 	it("ships each effort in both templates", () => {
-		const modern = JSON.parse(readFileSync("packages/server/config/opencode-modern.json", "utf8"));
-		const legacy = JSON.parse(readFileSync("packages/server/config/opencode-legacy.json", "utf8"));
+		const modern = JSON.parse(readFileSync("packages/cli/config/opencode-modern.json", "utf8"));
+		const legacy = JSON.parse(readFileSync("packages/cli/config/opencode-legacy.json", "utf8"));
 		expect(Object.keys(modern.provider.openai.models[TERRA61].variants)).toEqual(
 			[...TERRA61_EFFORTS],
 		);

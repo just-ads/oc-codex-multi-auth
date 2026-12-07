@@ -316,7 +316,7 @@ describe("GPT-6 Astra and Daybreak Model Support", () => {
 	// three cyber tiers need Daybreak program approval, and Blue/Red are
 	// `visibility: "hide"` in the catalog, so the same rule applies to them.
 	describe("shipped config templates", () => {
-		const templates = ["packages/server/config/opencode-modern.json", "packages/server/config/opencode-legacy.json"];
+		const templates = ["packages/cli/config/opencode-modern.json", "packages/cli/config/opencode-legacy.json"];
 
 		it("ships Astra but no Daybreak-gated cyber tier", () => {
 			for (const template of templates) {

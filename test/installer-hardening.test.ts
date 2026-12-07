@@ -13,11 +13,11 @@ async function createTempHome() {
 	return realpathSync(await mkdtemp(join(tmpdir(), "oc-codex-insthard-")));
 }
 
-type CoreModule = typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+type CoreModule = typeof import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 async function importCore() {
 	vi.resetModules();
-	return import("../packages/server/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
+	return import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
 }
 
 function gatherStdout(logSpy: ReturnType<typeof vi.spyOn>) {
@@ -86,7 +86,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 			const merged = __test.normalizePluginList(pluginValue, (m: string) => notices.push(m));
 
 			expect(merged).toContain(pluginValue);
-			expect(merged).toContain("@ads/oc-codex-multi-auth");
+			expect(merged).toContain("@ads/oc-codex-multi-auth-core");
 			expect(notices.join("\n")).toContain(description);
 			expect(notices.join("\n")).toMatch(/not a list/i);
 		},
@@ -97,12 +97,12 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		const existing = JSON.parse(
 			`{"plugin": [], "__proto__": {"polluted": true}, "constructor": "x", "prototype": 1, "theme": "dark"}`,
 		);
-		const merged = __test.mergeTuiConfig(existing, () => {});
+		const merged = __test.mergeTuiConfig(existing, () => {}, { tui: true });
 		expect(Object.hasOwn(merged, "__proto__")).toBe(false);
 		expect(Object.hasOwn(merged, "constructor")).toBe(false);
 		expect(Object.hasOwn(merged, "prototype")).toBe(false);
 		expect(merged.theme).toBe("dark");
-		expect(merged.plugin).toContain("@ads/oc-codex-multi-auth");
+		expect(merged.plugin).toContain("@ads/oc-codex-multi-auth-tui");
 	});
 
 	it("install --v2 drops unsafe merge keys from the written config", async () => {
@@ -128,7 +128,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		expect(Object.hasOwn(saved, "__proto__")).toBe(false);
 		expect(Object.hasOwn(saved, "constructor")).toBe(false);
 		expect(saved.keep).toBe("yes");
-		expect(saved.plugins).toContain("@ads/oc-codex-multi-auth");
+		expect(saved.plugins).toContain("@ads/oc-codex-multi-auth-core");
 		expect(gatherStdout(logSpy)).toContain("V2 plugin registered");
 	});
 
@@ -201,6 +201,9 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		await mkdir(join(npmDir, "oc-chatgpt-multi-auth@latest", "ts"), { recursive: true });
 		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth@latest", "ts"), { recursive: true });
 		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth@6.34.2", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth-core@latest", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth-server@latest", "ts"), { recursive: true });
+		await mkdir(join(npmDir, "@ads", "oc-codex-multi-auth-tui@latest", "ts"), { recursive: true });
 		await mkdir(join(npmDir, "@ads", "unrelated-pkg@latest", "ts"), { recursive: true });
 		await writeFile(join(npmDir, "@ads", "unrelated-pkg@latest", "ts", "keep.txt"), "keep");
 		await mkdir(join(npmDir, "unrelated-pkg@latest", "ts"), { recursive: true });
@@ -299,7 +302,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		await writeFile(jsoncPath, jsoncContent, "utf-8");
 
 		await expect(
-			runInstaller(["--plugin-only", "--no-cache-clear"], {
+			runInstaller(["--plugin-only", "--tui", "--no-cache-clear"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).resolves.toMatchObject({ exitCode: 0 });
@@ -310,7 +313,7 @@ describe("installer hardening (fuzz corpus regressions)", () => {
 		const tui = JSON.parse(await readFile(join(configDir, "tui.json"), "utf-8")) as {
 			plugin: string[];
 		};
-		expect(tui.plugin).toContain("@ads/oc-codex-multi-auth");
+		expect(tui.plugin).toContain("@ads/oc-codex-multi-auth-tui");
 	});
 
 	it("a FIFO opencode.json fails fast instead of blocking the installer", async () => {

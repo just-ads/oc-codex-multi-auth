@@ -16,7 +16,7 @@ vi.mock("@opentui/solid", async () => {
 	};
 });
 import { createRoot } from "solid-js";
-import tuiModule, { measureStatusSlot, showsQuotaForSession, withStatusPrefix } from "../packages/server/tui-runtime.js";
+import tuiModule, { measureStatusSlot, showsQuotaForSession, withStatusPrefix } from "../packages/tui/tui-runtime.js";
 import * as status from "../packages/core/lib/tui-status.js";
 import * as storage from "../packages/core/lib/storage.js";
 import { formatPromptStatusText, type CompactQuotaStatus } from "../packages/core/lib/tui-status.js";

@@ -3,12 +3,13 @@
 `oc-codex-multi-auth` is an OpenCode plugin: ChatGPT Plus/Pro OAuth, multi-account
 rotation with health scoring and cooldowns, quota-aware Codex/GPT routing
 (GPT-5.6/GPT-6/Daybreak responses-lite included), diagnostics and recovery tools.
-The npm bin is an installer for OpenCode config plus a thin standalone CLI
+`@ads/oc-codex-multi-auth-cli` ships the `oc-codex-multi-auth` binary: an installer
+for OpenCode config plus a thin standalone CLI
 (`doctor`, `status`, `list`, `limits`, `dashboard`, `health`, `diag`, `warm`,
 `update`) — not a daemon.
 
-- OpenCode V1 loads `index.ts` (provider plugin) and `tui.ts` (prompt quota status) from the built `dist/` exports.
-- OpenCode V2 loads the same package through the `setup` hook on each default export instead — see OPENCODE V2 below.
+- OpenCode V1 loads Core for OAuth and routing, Server for Agent tools, and TUI for the prompt quota panel.
+- OpenCode V2 loads the `setup` hook on each package's plugin export — see OPENCODE V2 below.
 - Runtime state stays local under `~/.opencode`; account pools are global by default, with per-project pools opt-in. Project-root detection walks up for markers (`.git`, `package.json`, `.opencode`, …) and stops at the home directory — `$HOME` itself is never a project; outside a project the global pool is used.
 
 ## STRUCTURE
@@ -16,8 +17,10 @@ The npm bin is an installer for OpenCode config plus a thin standalone CLI
 ```text
 ./
 ├── packages/
-│   ├── core/       # installable V2 OAuth/routing plugin; shared runtime (lib/)
-│   ├── server/     # Agent tools, V1/TUI compatibility, installer and config templates
+│   ├── core/       # backend OAuth/routing, shared runtime (lib/), rotation contract and example
+│   ├── cli/        # installer, standalone commands, rotation validator, config templates
+│   ├── server/     # Agent tools only
+│   ├── tui/        # terminal commands and quota panel
 │   └── desktop/    # OpenCode Desktop plugin; activates Core and adds the quota card
 ├── test/           # shared Vitest suites — see test/AGENTS.md
 ├── scripts/        # workspace build, audit and smoke helpers
@@ -32,8 +35,8 @@ The npm bin is an installer for OpenCode config plus a thin standalone CLI
 | Task | Location |
 | --- | --- |
 | Shared runtime | `packages/core/index-runtime.ts` — OAuth loader, request pipeline, metrics, recovery, `ToolContext` assembly |
-| TUI quota status | `packages/server/tui.ts`, Core `lib/tui-status.ts`, `lib/tui-quota-cache.ts`, `lib/codex-usage.ts` |
-| OpenCode V2 adapter | Core `lib/opencode-v2.ts`, Server `opencode-v2-tui.ts`, Desktop `index.ts` and `gui.tsx` |
+| TUI quota status | `packages/tui/tui.ts`, Core `lib/tui-status.ts`, `lib/tui-quota-cache.ts`, `lib/codex-usage.ts` |
+| OpenCode V2 adapter | Core `lib/opencode-v2.ts`, TUI `opencode-v2-tui.ts`, Desktop `index.ts` and `gui.tsx` |
 | `codex-*` tools | `packages/server/tools/index.ts` registry + one factory file per tool |
 | OAuth (PKCE, callback server, device/manual login) | `lib/auth/` |
 | Account selection, health, cooldowns | `lib/accounts.ts`, `lib/accounts/`, `lib/rotation.ts`, `lib/health.ts`, `lib/parallel-probe.ts` |
@@ -42,21 +45,22 @@ The npm bin is an installer for OpenCode config plus a thin standalone CLI
 | Model families + prompt templates | `lib/prompts/` |
 | Plugin config + env overrides | `lib/config.ts`, `lib/schemas.ts` |
 | Session recovery | `lib/recovery.ts`, `lib/recovery/` |
-| Installer + standalone CLI | `packages/server/scripts/install-oc-codex-multi-auth.js` and `install-oc-codex-multi-auth-core.js` |
+| Installer + standalone CLI | `packages/cli/scripts/install-oc-codex-multi-auth.js` delegates to `install-oc-codex-multi-auth-core.js`; templates in `packages/cli/config/` |
+| Custom rotation | Core exports `./rotation` and ships `packages/core/assets/rotation/my-policy.mjs`; CLI owns `packages/cli/scripts/rotation-validate.js` |
 | Maintainer architecture | `docs/development/ARCHITECTURE.md`; user-facing: `docs/architecture.md` |
 
 ## OPENCODE V2
 
-V2 loads each package via `setup`, not the V1 `server` hook. Core binds OAuth,
+V2 loads each plugin package via `setup`, not the V1 `server` hook. Core binds OAuth,
 routing, and status via `lib/opencode-v2.ts`; it can be configured alone or
-activated automatically by the Server and Desktop plugins. Server's `index.ts`
-adds Agent tools and retains the combined V1 `server` hook. Desktop independently
-adds the quota card. A per-location lease shares the Core runtime and preserves
-its storage scope across plugin unloads and registration handoffs.
+activated automatically by the Server and Desktop plugins. Server adds Agent tools;
+Desktop adds the quota card. TUI is a client of Core on the backend and does not
+require Server. A per-location lease shares the Core runtime and preserves its
+storage scope across plugin unloads and registration handoffs.
 
 - The adapter reroutes only supported OpenAI chat models through a distinct `aisdk:` package identity (`lib/opencode-v2-provider.ts`), then installs chat-only `aisdk` hooks that re-add the stateless contract (`store: false`, `reasoning.encrypted_content`, `opencode/<version>` UA) and strip server-side references (`previousResponseId`, `conversation`) that the Codex backend rejects. Provider defaults and non-chat protocols stay native. On OpenCode 2.2.7+, Codex images use the native `openai/images` entrypoint and the host's selected subscription credential, not the chat pool's fetch/body transforms.
 - Quota/accounts status reaches TUIs over `CodexStatusRpc.status` — a remote TUI never touches credential files.
-- Codex chat routing stays inert until a pool-only account or a recognized Codex OAuth connection exists; an explicitly selected API key or unrelated OAuth keeps its native contract. Install mode `--v2` writes a `plugins` entry only; it refuses to migrate V1 `plugin` entries.
+- Codex chat routing stays inert until a pool-only account or a recognized Codex OAuth connection exists; an explicitly selected API key or unrelated OAuth keeps its native contract.
 
 ## CONVENTIONS
 
@@ -94,18 +98,21 @@ npm run audit:ci         # prod audit + dev allowlist
 npx vitest run test/<name>.test.ts   # one suite
 ```
 
-The installer writes the real `~/.config/opencode/opencode.json` and `tui.json` of
-whoever runs it:
+The installer writes real OpenCode configuration for whoever runs it:
 
 ```bash
-npx -y @ads/oc-codex-multi-auth@latest          # register plugin entries only
-npx -y @ads/oc-codex-multi-auth@latest --full   # also install the explicit model catalog
-npx -y @ads/oc-codex-multi-auth@latest update   # refresh package cache; never reads/writes config
+npx -y @ads/oc-codex-multi-auth-cli@latest          # Core only on a fresh install
+npx -y @ads/oc-codex-multi-auth-cli@latest --full   # also install the explicit model catalog
+npx -y @ads/oc-codex-multi-auth-cli@latest update   # refresh package cache; never reads/writes config
 ```
 
-Other modes: `--modern` (compact config), `--legacy` (explicit-only), `--v2`,
-`--plugin-only`, `--dry-run`, `--no-cache-clear`. An existing plugin entry is
-kept as-is, including one pointing at a working checkout.
+`--server` and `--tui` opt in to the additional packages where supported.
+`--desktop` requires `--v2` and opts into the Desktop plugin in `opencode.json`'s
+`plugins` array. It does not install the app or enable Server or TUI. Existing
+managed and custom Desktop entries are retained.
+Other modes include `--modern` (compact config), `--legacy` (explicit-only),
+`--plugin-only`, `--dry-run`, and `--no-cache-clear`. The installer migrates
+existing managed registrations and leaves local checkout paths alone.
 
 ## NOTES
 

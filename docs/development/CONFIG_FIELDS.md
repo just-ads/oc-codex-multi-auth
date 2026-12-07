@@ -10,8 +10,8 @@ Source of truth:
   its type, and its bounds.
 - `packages/core/lib/config.ts` — `DEFAULT_CONFIG` supplies defaults; `get*(config)` getters
   apply the env overrides.
-- `packages/server/config/opencode-modern.json`, `packages/server/config/opencode-legacy.json`,
-  `packages/server/config/minimal-opencode.json` — the catalog templates the installer writes.
+- `packages/cli/config/opencode-modern.json`, `packages/cli/config/opencode-legacy.json`,
+  `packages/cli/config/minimal-opencode.json` — the catalog templates the installer writes.
 
 ## Config surfaces
 
@@ -32,7 +32,7 @@ These are interpreted by OpenCode (and consumed by the plugin via
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `plugin` | string[] | `[]` | `"@ads/oc-codex-multi-auth"` registers the V1 OAuth provider and hooks |
+| `plugin` | string[] | `[]` | `"@ads/oc-codex-multi-auth-core"` registers the V1 OAuth provider and routing hooks; `"@ads/oc-codex-multi-auth-server"` adds Agent tools |
 | `model` | string | host-chosen | default model id, e.g. `openai/gpt-6-sol`; installer writes it only when the templates define matching entries (`--full`/`--modern`/`--legacy`) |
 | `provider.openai.options.reasoningEffort` | `none` \| `minimal` \| `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` | `medium` | default reasoning depth; see the effort table in [configuration.md](../configuration.md#reasoning-effort) |
 | `provider.openai.options.reasoningSummary` | `auto` \| `concise` \| `detailed` \| `none` (`off` means `none`; `on` normalizes to `auto`) | `auto` | reasoning summary depth; `none` omits the field |

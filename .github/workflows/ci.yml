@@ -93,8 +93,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Pack Core and Server
-        run: npm pack -w @ads/oc-codex-multi-auth-core -w @ads/oc-codex-multi-auth --pack-destination "$RUNNER_TEMP"
+      - name: Pack Core, CLI, Server and TUI
+        run: npm pack -w @ads/oc-codex-multi-auth-core -w @ads/oc-codex-multi-auth-cli -w @ads/oc-codex-multi-auth-server -w @ads/oc-codex-multi-auth-tui --pack-destination "$RUNNER_TEMP"
 
       - name: Install the tarball and run the CLI
         run: |
@@ -102,8 +102,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
           npm init -y > /dev/null
-          npm install "$RUNNER_TEMP"/ads-oc-codex-multi-auth-*.tgz
-          node node_modules/@ads/oc-codex-multi-auth/scripts/install-oc-codex-multi-auth.js status --json > status.json
+          npm install "$RUNNER_TEMP"/ads-oc-codex-multi-auth-core-*.tgz
+          test ! -e node_modules/.bin/oc-codex-multi-auth
+          npm install "$RUNNER_TEMP"/ads-oc-codex-multi-auth-cli-*.tgz
+          node_modules/.bin/oc-codex-multi-auth status --json > status.json
           cat status.json
           node -e '
             const { readFileSync } = require("node:fs");
@@ -115,6 +117,8 @@ jobs:
               throw new Error("status output is missing totalAccounts");
             }
           '
+          npm install "$RUNNER_TEMP"/ads-oc-codex-multi-auth-server-*.tgz "$RUNNER_TEMP"/ads-oc-codex-multi-auth-tui-*.tgz
+          node --input-type=module -e 'await import("@ads/oc-codex-multi-auth-server"); await import("@ads/oc-codex-multi-auth-tui/tui");'
 
   audit-ci:
     name: Dependency audit

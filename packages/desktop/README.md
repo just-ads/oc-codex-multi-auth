@@ -2,7 +2,15 @@
 
 This plugin adds a quota panel to the right side of the OpenCode Desktop 2.4.3 session header. It automatically activates Core for Codex login, the account pool, and model routing. The Server plugin is not required.
 
-Add the Desktop package to the `plugins` array in your global `opencode.json` or `opencode.jsonc`:
+If you already have the OpenCode Desktop app, register the quota plugin with:
+
+```bash
+npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
+```
+
+`--desktop` requires `--v2`. It adds the Desktop package to the `plugins` array in your global `opencode.json`. It does not install the Desktop app or enable Server or TUI. The V2 installer retains existing managed and custom Desktop entries, even when run without `--desktop`.
+
+For manual registration, or if you already use `opencode.jsonc`, add the Desktop package to the `plugins` array in your existing global config:
 
 ```json
 {
@@ -26,7 +34,7 @@ The header reads cached quotas only. Model responses and usage queries share one
 
 The card reads the session server's account pool. If it is empty, choose **Codex OAuth (Add account)** in `opencode auth login`. The desktop renderer receives quotas and account numbers, not credentials.
 
-Add `@ads/oc-codex-multi-auth` separately if you also want Agent tools. No separate Core entry is required; when present, it shares the same runtime.
+Add `@ads/oc-codex-multi-auth-server` separately if you also want Agent tools. No separate Core entry is required; when present, it shares the same runtime.
 
 ## Develop in the browser
 

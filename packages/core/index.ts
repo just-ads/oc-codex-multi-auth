@@ -1,10 +1,12 @@
 import * as nodeModule from "node:module";
 import type { Plugin } from "@opencode/plugin";
+import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 
 (nodeModule as { enableCompileCache?: () => void }).enableCompileCache?.();
 
 export { resolveDisplayEmail, resolveSeatSuffixes } from "./lib/account-display.js";
 export { AccountManager, formatCooldown, formatWaitTime } from "./lib/accounts.js";
+export { repairDoctorAccounts } from "./lib/accounts/doctor-repair.js";
 export { expandLegacyModelPoolKeys, getModelPoolAccountKey, isSeatPoolKey, matchesModelPoolAccountKey } from "./lib/accounts/pool-identity.js";
 export { type RefreshAccountIdentity, buildRefreshInputs, findAccountIndexByIdentity, refreshAndPersistAccount } from "./lib/accounts/refresh-account.js";
 export {
@@ -112,9 +114,28 @@ export async function createPluginRuntime(options: Parameters<typeof import("./i
 	return runtime.createPluginRuntime(options);
 }
 
-export async function registerV2Tools(...args: Parameters<typeof import("./lib/opencode-v2.js").registerV2Tools>) {
-	const adapter = await import("./lib/opencode-v2.js");
-	return adapter.registerV2Tools(...args);
+export async function acquireV1Runtime(input: PluginInput) {
+	const activation = await import("./activation-v1.js");
+	return activation.acquireV1Runtime(input);
+}
+
+export async function OpenAIOAuthPlugin(input: PluginInput): Promise<Hooks & { dispose: () => Promise<void> }> {
+	const { runtime, release } = await acquireV1Runtime(input);
+	try {
+		await runtime.initializeHostAuth();
+		return {
+			auth: runtime.auth,
+			"chat.headers": runtime["chat.headers"],
+			event: async (input) => {
+				if (input.event.type === "server.instance.disposed") await release();
+				else await runtime.event?.(input);
+			},
+			dispose: release,
+		};
+	} catch (error) {
+		await release();
+		throw error;
+	}
 }
 
 export async function setupDesktopQuota(context: Plugin.Context) {
@@ -124,6 +145,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 
 export default {
 	id: "oc-codex-multi-auth-core",
+	server: OpenAIOAuthPlugin,
 	async setup(context: Plugin.Context) {
 		const core = await acquireCore(context);
 		return () => core.release();

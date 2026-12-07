@@ -390,9 +390,9 @@ describe("Model Map Module", () => {
   describe("Model count and completeness", () => {
     it("covers every model id shipped in the OpenCode config examples", () => {
       const configModelIds = [
-        ...collectConfigModelIds("packages/server/config/minimal-opencode.json"),
-        ...collectConfigModelIds("packages/server/config/opencode-modern.json"),
-        ...collectConfigModelIds("packages/server/config/opencode-legacy.json"),
+        ...collectConfigModelIds("packages/cli/config/minimal-opencode.json"),
+        ...collectConfigModelIds("packages/cli/config/opencode-modern.json"),
+        ...collectConfigModelIds("packages/cli/config/opencode-legacy.json"),
       ];
 
       expect(configModelIds.length).toBeGreaterThan(0);

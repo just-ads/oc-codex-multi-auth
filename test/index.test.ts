@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { LOG_DIR } from "../packages/core/lib/logger.js";
+import { createV1Plugin } from "./helpers/v1-plugin.js";
 
 const { rewriteUrlForCodexMock } = vi.hoisted(() => ({
 	rewriteUrlForCodexMock: vi.fn((url: string) => url),
@@ -754,8 +755,7 @@ describe("OpenAIOAuthPlugin", () => {
 		mockStorage.activeIndexByFamily = {};
 		mockFlaggedStorage.accounts = [];
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 	});
 
 	afterEach(() => {
@@ -764,10 +764,33 @@ describe("OpenAIOAuthPlugin", () => {
 	});
 
 	describe("plugin structure", () => {
-		it("keeps the V1 server entrypoint alongside the V2 setup method", async () => {
-			const { default: entrypoint, OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-			expect(entrypoint.server).toBe(OpenAIOAuthPlugin);
-			expect(typeof entrypoint.setup).toBe("function");
+		it("exposes separate OAuth and tool surfaces under distinct V1 plugin IDs", async () => {
+			const { default: core, OpenAIOAuthPlugin } = await import("../packages/core/index.js");
+			const { default: server } = await import("../packages/server/index.js");
+			expect(core.id).toBe("oc-codex-multi-auth-core");
+			expect(server.id).toBe("oc-codex-multi-auth-server");
+			expect(core.server).toBe(OpenAIOAuthPlugin);
+			expect(server.server).not.toBe(core.server);
+			expect(core.setup).toBeTypeOf("function");
+			expect(server.setup).toBeTypeOf("function");
+
+			const input = { client: mockClient } as never;
+			const auth = await core.server(input);
+			try {
+				const tools = await server.server(input);
+				try {
+					expect(auth.auth?.provider).toBe("openai");
+					expect(auth["chat.headers"]).toBeTypeOf("function");
+					expect(auth).not.toHaveProperty("tool");
+					expect(tools.tool?.["codex-list"]).toBeDefined();
+					expect(tools).not.toHaveProperty("auth");
+					expect(tools).not.toHaveProperty("chat.headers");
+				} finally {
+					await tools.dispose();
+				}
+			} finally {
+				await auth.dispose();
+			}
 		});
 
 		it("exports event handler", () => {
@@ -4619,8 +4642,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	it("handles event handler errors gracefully", async () => {
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({ event: { type: "account.select", properties: { index: "not-a-number" } } });
 	});
@@ -4628,8 +4650,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 	it("starts the quota monitor and disposes it when the server instance is disposed", async () => {
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		expect(quotaMonitorMock.start).toHaveBeenCalled();
 		expect(quotaMonitorMock.dispose).not.toHaveBeenCalled();
@@ -4664,8 +4685,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-switch"].execute({ index: 1 });
 		expect(result).toContain("Failed to switch to");
@@ -4678,8 +4698,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		// The tool contract has no isError flag — a failed export rejects.
 		await expect(
@@ -4695,8 +4714,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await expect(
 			plugin.tool["codex-import"].execute({
@@ -4713,8 +4731,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-health"].execute();
 		expect(result).toContain("Network error");
@@ -4733,8 +4750,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-refresh"].execute();
 		expect(result).toContain("Failed");
@@ -4748,8 +4764,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-refresh"].execute();
 		expect(result).toContain("Failed - Network timeout");
@@ -4783,8 +4798,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-remove"].execute({ index: 1, confirm: true });
 		expect(result).toContain("Failed to remove");
@@ -4804,8 +4818,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.tool["codex-remove"].execute({ index: 1, confirm: true });
 		// After removing account at 0-based index 0, length is 2.
@@ -4824,8 +4837,7 @@ describe("OpenAIOAuthPlugin edge cases", () => {
 
 		const mockClient = createMockClient();
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.tool["codex-remove"].execute({ index: 2, confirm: true });
 		expect(mockStorage.activeIndex).toBe(0);
@@ -4863,8 +4875,7 @@ describe("OpenAIOAuthPlugin fetch handler", () => {
 
 	const setupPlugin = async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
 			type: "oauth" as const,
@@ -7849,8 +7860,7 @@ describe("OpenAIOAuthPlugin resolveAccountSelection", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
 			type: "oauth" as const,
@@ -7872,8 +7882,7 @@ describe("OpenAIOAuthPlugin resolveAccountSelection", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
 			type: "oauth" as const,
@@ -7912,8 +7921,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		await OpenAIOAuthPlugin({ client: mockClient } as never);
+		await createV1Plugin({ client: mockClient } as never);
 
 		expect(mockStorage.accounts).toHaveLength(1);
 	});
@@ -7929,8 +7937,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		];
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		await OpenAIOAuthPlugin({ client: mockClient } as never);
+		await createV1Plugin({ client: mockClient } as never);
 
 		expect(mockStorage.accounts).toHaveLength(1);
 	});
@@ -7956,8 +7963,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
 		};
@@ -8001,8 +8007,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
 		};
@@ -8049,8 +8054,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
 		};
@@ -8100,8 +8104,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
 		};
@@ -8161,8 +8164,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8214,8 +8216,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8287,8 +8288,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8351,8 +8351,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8412,8 +8411,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8469,8 +8467,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8512,8 +8509,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			.mockReturnValueOnce(undefined);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
 			authorize: (inputs?: Record<string, string>) => Promise<{ instructions: string }>;
 		};
@@ -8600,8 +8596,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		);
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8640,8 +8635,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8675,8 +8669,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8718,8 +8711,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			.mockResolvedValueOnce({ mode: "cancel" });
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8786,8 +8778,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 			});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8915,8 +8906,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -8972,8 +8962,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -9013,8 +9002,7 @@ describe("OpenAIOAuthPlugin persistAccountPool", () => {
 		});
 
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = (await OpenAIOAuthPlugin({
+		const plugin = (await createV1Plugin({
 			client: mockClient,
 		} as never)) as unknown as PluginType;
 		const autoMethod = plugin.auth.methods[0] as unknown as {
@@ -9051,8 +9039,7 @@ describe("OpenAIOAuthPlugin showToast error handling", () => {
 			session: { prompt: vi.fn() },
 		};
 
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const result = await plugin.tool["codex-switch"].execute({ index: 1 });
 		expect(result).toContain("Switched to Account 1");
@@ -9076,8 +9063,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles account.select with accountIndex property", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
 			type: "oauth" as const,
@@ -9096,8 +9082,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("flushes and disposes the cached manager when handling account.select", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const loadFromDiskSpy = vi.spyOn(AccountManager, "loadFromDisk");
 		const flushSpy = vi.spyOn(AccountManager.prototype, "flushPendingSave");
@@ -9133,8 +9118,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("keeps the cached manager when an account.select reload fails", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 		const { AccountManager } = await import("../packages/core/lib/accounts.js");
 		const loadFromDiskSpy = vi.spyOn(AccountManager, "loadFromDisk");
 		const flushSpy = vi.spyOn(AccountManager.prototype, "flushPendingSave");
@@ -9173,8 +9157,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles openai.account.select with openai provider", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		const getAuth = async () => ({
 			type: "oauth" as const,
@@ -9196,8 +9179,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("ignores account.select when cachedAccountManager is null", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({
 			event: { type: "account.select", properties: { index: 0 } },
@@ -9206,8 +9188,7 @@ describe("OpenAIOAuthPlugin event handler edge cases", () => {
 
 	it("handles non-numeric index gracefully", async () => {
 		const mockClient = createMockClient();
-		const { OpenAIOAuthPlugin } = await import("../packages/server/index.js");
-		const plugin = await OpenAIOAuthPlugin({ client: mockClient } as never) as unknown as PluginType;
+		const plugin = await createV1Plugin({ client: mockClient } as never) as unknown as PluginType;
 
 		await plugin.event({
 			event: { type: "account.select", properties: { index: "invalid" } },

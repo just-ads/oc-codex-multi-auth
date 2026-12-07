@@ -1,0 +1,20 @@
+{
+  "name": "@ads/oc-codex-multi-auth-cli",
+  "version": "1.0.0",
+  "description": "Standalone Codex account CLI and OpenCode multi-auth plugin installer",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ndycode/oc-codex-multi-auth.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "oc-codex-multi-auth": "scripts/install-oc-codex-multi-auth.js"
+  },
+  "files": ["scripts/", "config/", "README.md", "LICENSE"],
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@ads/oc-codex-multi-auth-core": "1.5.0"
+  }
+}

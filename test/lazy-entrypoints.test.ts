@@ -14,7 +14,7 @@ export async function load(url, context, nextLoad) {
 `;
 
 function runProbe(entrypoint: "index" | "tui", invoke: boolean): string {
-	const entryUrl = pathToFileURL(join(process.cwd(), "packages", "server", "dist", `${entrypoint}.js`)).href;
+	const entryUrl = pathToFileURL(join(process.cwd(), "packages", entrypoint === "tui" ? "tui" : "server", "dist", `${entrypoint}.js`)).href;
 	const invocation = entrypoint === "index"
 		? `await imported.default.setup({location: {directory: ${JSON.stringify(probeDir)}}}).catch(() => {});`
 		: 'await imported.default.tui({}, {}, {}).catch(() => {});';

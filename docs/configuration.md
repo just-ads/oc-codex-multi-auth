@@ -42,7 +42,7 @@ per field, per request.
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["@ads/oc-codex-multi-auth"],
+  "plugin": ["@ads/oc-codex-multi-auth-core"],
   "provider": {
     "openai": {
       "options": {
@@ -763,7 +763,7 @@ Host-level vars you may see referenced, for completeness:
 
 ```json
 {
-  "plugin": ["@ads/oc-codex-multi-auth"],
+  "plugin": ["@ads/oc-codex-multi-auth-core"],
   "provider": {
     "openai": {
       "options": {
@@ -814,7 +814,7 @@ opencode run "task" --model=openai/gpt-5.5 --variant=medium
 opencode run "task" --model=openai/gpt-5.6-sol --variant=high
 
 # explicit selector ids (--full or --legacy)
-npx -y @ads/oc-codex-multi-auth@latest --full
+npx -y @ads/oc-codex-multi-auth-cli@latest --full
 opencode run "task" --model=openai/gpt-5.5-medium
 opencode run "task" --model=openai/gpt-5.6-sol-high
 ```

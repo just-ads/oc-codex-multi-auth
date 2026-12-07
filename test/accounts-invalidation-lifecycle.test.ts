@@ -54,7 +54,7 @@ vi.mock("../packages/core/lib/storage.js", async (original) => ({
 	setStoragePath: vi.fn(),
 }));
 
-import { OpenAIOAuthPlugin } from "../packages/server/index.js";
+import { createV1Plugin } from "./helpers/v1-plugin.js";
 import { AccountManager } from "../packages/core/lib/accounts.js";
 import { setStoragePathDirect } from "../packages/core/lib/storage.js";
 
@@ -63,7 +63,7 @@ const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 describe("manager lifecycle after cache invalidation", () => {
 	let directory: string;
 	let path: string;
-	let plugin: Awaited<ReturnType<typeof OpenAIOAuthPlugin>>;
+	let plugin: Awaited<ReturnType<typeof createV1Plugin>>;
 	let request: typeof fetch;
 	const storage = (enabled: boolean) => ({
 		version: 3 as const,
@@ -97,7 +97,7 @@ describe("manager lifecycle after cache invalidation", () => {
 		await fs.writeFile(path, JSON.stringify(storage(true)));
 		captured.listener = undefined;
 		captured.reads.length = 0;
-		plugin = await Reflect.apply(OpenAIOAuthPlugin, undefined, [{
+		plugin = await Reflect.apply(createV1Plugin, undefined, [{
 			client: createOpencodeClient({ baseUrl: "http://localhost" }),
 		}]);
 		const loader = plugin.auth?.loader;

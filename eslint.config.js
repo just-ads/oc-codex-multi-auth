@@ -57,7 +57,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.js", "packages/server/scripts/**/*.js", "packages/core/copy-oauth-success.js"],
+    files: ["scripts/**/*.js", "packages/cli/scripts/**/*.js", "packages/core/copy-oauth-success.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

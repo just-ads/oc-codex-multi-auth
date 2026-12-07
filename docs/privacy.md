@@ -32,7 +32,7 @@ All traffic is HTTPS, direct from your machine — there is no maintainer proxy.
 | `https://raw.githubusercontent.com/openai/codex/<tag>/codex-rs/models-manager/models.json` | Model catalog / instructions for GPT-5.6+ models | — |
 | `https://raw.githubusercontent.com/openai/codex/<tag>/codex-rs/core/<prompt>.md` | Per-family Codex prompt files (ETag cached) | — |
 | `https://raw.githubusercontent.com/{sst,anomalyco}/opencode/{main,dev}/packages/opencode/src/session/prompt/codex.{txt,md}` | OpenCode bridge prompt (`OPENCODE_CODEX_PROMPT_URL` overrides the source list) | — |
-| `https://registry.npmjs.org/%40ads%2Foc-codex-multi-auth/latest` | Optional daily update check | — |
+| `https://registry.npmjs.org/%40ads%2Foc-codex-multi-auth-core/latest` | Optional daily update check | — |
 
 The `wham` endpoints are the same undocumented endpoints official Codex clients use; they are reached only from quota-facing surfaces, never on the model request path.
 
@@ -79,7 +79,7 @@ subscription image route.
 
 ### npm auto-update check
 
-With `autoUpdate` on (default; off via `autoUpdate: false` or `CODEX_AUTH_AUTO_UPDATE=0`), the plugin checks the Server package's npm endpoint above at most once per 24 h (cache: `~/.opencode/cache/update-check-cache.json`) and, when a newer version exists, clears the OpenCode-managed plugin cache so a restart picks it up. No tokens or prompts are sent.
+With `autoUpdate` on (default; off via `autoUpdate: false` or `CODEX_AUTH_AUTO_UPDATE=0`), the plugin checks Core's npm endpoint above at most once per 24 h (cache: `~/.opencode/cache/update-check-cache.json`) and, when a newer version exists, clears the OpenCode-managed plugin cache so a restart picks it up. No tokens or prompts are sent.
 
 ## Local data storage
 

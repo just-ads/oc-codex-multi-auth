@@ -39,7 +39,7 @@ interface PackageManifest {
 
 function loadPluginManifest(): PackageManifest {
 	try {
-		const manifestPath = fileURLToPath(import.meta.resolve("@ads/oc-codex-multi-auth/package.json"));
+		const manifestPath = fileURLToPath(import.meta.resolve("@ads/oc-codex-multi-auth-server/package.json"));
 		const raw = readFileSync(manifestPath, "utf8");
 		const parsed = JSON.parse(raw) as { name?: unknown; version?: unknown };
 		return {

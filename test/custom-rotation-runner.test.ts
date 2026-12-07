@@ -139,7 +139,7 @@ describe("offline validation", () => {
 		expect(result.accounts[1]?.subscription).toEqual(subscription);
 	});
 	it("passes synthetic cases when the shipped example honors eligibility", async () => {
-		const result = await validateRotation(resolve("packages/server/assets/rotation/my-policy.mjs"));
+		const result = await validateRotation(resolve("packages/core/assets/rotation/my-policy.mjs"));
 		expect(result.exitCode).toBe(0);
 	});
 	it("fails an expected scenario when override selection differs", async () => {

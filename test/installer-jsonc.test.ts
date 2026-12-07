@@ -13,11 +13,11 @@ async function createTempHome() {
 	return realpathSync(await mkdtemp(join(tmpdir(), "oc-codex-jsonc-")));
 }
 
-type CoreModule = typeof import("../packages/server/scripts/install-oc-codex-multi-auth-core.js");
+type CoreModule = typeof import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 
 async function importCore() {
 	vi.resetModules();
-	return import("../packages/server/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
+	return import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js") as Promise<CoreModule>;
 }
 
 function gatherStdout(logSpy: ReturnType<typeof vi.spyOn>) {
@@ -156,7 +156,7 @@ describe("installer JSONC support and config safety", () => {
 
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		await expect(
-			runInstaller(["--modern", "--no-cache-clear"], {
+			runInstaller(["--modern", "--tui", "--no-cache-clear"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).resolves.toMatchObject({ action: "install", exitCode: 0 });
@@ -188,7 +188,7 @@ describe("installer JSONC support and config safety", () => {
 
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		await expect(
-			runInstaller(["--modern", "--no-cache-clear", "--dry-run"], {
+			runInstaller(["--modern", "--tui", "--no-cache-clear", "--dry-run"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).resolves.toMatchObject({ action: "install", exitCode: 0 });
@@ -233,7 +233,7 @@ describe("installer JSONC support and config safety", () => {
 			plugin: string[];
 			provider: { openai: { myCustomKey?: string; models: Record<string, unknown> } };
 		};
-		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["existing-plugin", "@ads/oc-codex-multi-auth-core"]);
 		expect(saved.provider.openai.myCustomKey).toBe("keep-me");
 		expect(saved.provider.openai.models["user-only"]).toBeDefined();
 		expect(saved.provider.openai.models["gpt-5.5"]).toBeDefined();
@@ -269,7 +269,7 @@ describe("installer JSONC support and config safety", () => {
 		},
 	);
 
-	it("catalog mode refuses a malformed tui.json without touching it", async () => {
+	it("catalog mode with --tui refuses a malformed tui.json without touching it", async () => {
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
@@ -281,7 +281,7 @@ describe("installer JSONC support and config safety", () => {
 		await writeFile(tuiPath, malformed, "utf-8");
 
 		await expect(
-			runInstaller(["--modern", "--no-cache-clear"], {
+			runInstaller(["--modern", "--tui", "--no-cache-clear"], {
 				env: { ...process.env, HOME: tempHome, USERPROFILE: tempHome },
 			}),
 		).rejects.toThrow("Could not parse existing TUI config");
@@ -322,7 +322,7 @@ describe("installer JSONC support and config safety", () => {
 			plugin: string[];
 			theme: string;
 		};
-		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth-core"]);
 		expect(saved.theme).toBe("dark");
 		expect(gatherStdout(logSpy)).toContain("opencode.jsonc");
 	});
@@ -358,18 +358,18 @@ describe("installer JSONC support and config safety", () => {
 		expect(gatherStdout(logSpy)).toContain("Usage: oc-codex-multi-auth");
 	});
 
-	it("prints the package version for --version", async () => {
+	it("prints the CLI package version for --version", async () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		const { runInstaller } = await importCore();
 		const pkg = JSON.parse(
-			await readFile(new URL("../packages/server/package.json", import.meta.url), "utf-8"),
+			await readFile(new URL("../packages/cli/package.json", import.meta.url), "utf-8"),
 		) as { version: string };
 
 		await expect(
 			runInstaller(["--version"], {
 				env: { HOME: "/nonexistent", USERPROFILE: "/nonexistent" },
 			}),
-		).resolves.toMatchObject({ action: "version", exitCode: 0 });
+		).resolves.toMatchObject({ action: "version", exitCode: 0, version: pkg.version });
 		expect(logSpy).toHaveBeenCalledWith(pkg.version);
 	});
 
@@ -406,7 +406,7 @@ describe("installer JSONC support and config safety", () => {
 		const { lstatSync } = await import("node:fs");
 		expect(lstatSync(configPath).isSymbolicLink()).toBe(false);
 		const saved = JSON.parse(await readFile(configPath, "utf-8")) as { plugin: string[] };
-		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth"]);
+		expect(saved.plugin).toEqual(["other-plugin", "@ads/oc-codex-multi-auth-core"]);
 		expect(await readFile(realTarget, "utf-8")).toContain("other-plugin");
 	});
 
