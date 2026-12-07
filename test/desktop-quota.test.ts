@@ -68,7 +68,7 @@ async function connect(directory: string) {
 
 async function fixture(
 	accounts: AccountMetadataV3[] = [account],
-	overviewFields: { resetCredits?: number; resetCreditsApplicable?: number; planType?: string } = {},
+	overviewFields: Partial<Pick<TuiQuotaOverviewAccount, "resetCredits" | "resetCreditsApplicable" | "planType" | "limits">> = {},
 	selection: Pick<AccountStorageV3, "activeIndex" | "activeIndexByFamily"> = { activeIndex: 0 },
 ) {
 	const directory = await mkdtemp(join(homedir(), "desktop-quota-test-"));
@@ -397,12 +397,24 @@ async function redemptionInput(quota: Awaited<ReturnType<typeof connect>>["quota
 	return { index: row.index, target: row.resetTarget, confirm: true as const };
 }
 
-it("reads banked over applicable credits and prefers the subscription plan when known", async () => {
-	const { quota } = await fixture([account], { resetCredits: 0, resetCreditsApplicable: 0, planType: " pro " });
-	expect(await quota({})).toMatchObject({ accounts: [{ resetCredits: 0, planType: "pro" }] });
+it("reads banked over applicable credits and keeps the usage plan when subscription disagrees", async () => {
+	const { quota } = await fixture([account], { resetCredits: 0, resetCreditsApplicable: 0, planType: " free " });
+	expect(await quota({})).toMatchObject({ accounts: [{ resetCredits: 0, planType: "free" }] });
 	fetchSubscription.mockResolvedValueOnce(Response.json({ plan_type: "plus", active_until: endAt }));
 	fetchSubscription.mockResolvedValueOnce(Response.json({ available_count: 1, credits: [available("banked")] }));
-	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [{ resetCredits: 1, planType: "plus" }] });
+	expect(await quota({ subscriptions: true })).toMatchObject({ accounts: [{ resetCredits: 1, planType: "free" }] });
+});
+
+it("uses the 30-day quota to check freshness for a Free account without 5h or weekly quota", async () => {
+	const { quota } = await fixture([account], {
+		planType: "free",
+		limits: [{ label: "30d", windowMinutes: 43200, usedPercent: 0, leftPercent: 100 }],
+	});
+	expect(await quota({})).toMatchObject({ stale: false, accounts: [{
+		planType: "free", fiveHour: { remainingPercent: null }, weekly: { remainingPercent: null },
+	}] });
+	vi.mocked(Date.now).mockReturnValue(now + interval);
+	expect(await quota({})).toMatchObject({ stale: true });
 });
 
 it("spends only the earliest nonexpired credit, deduplicates overlapping clicks, and hides stale quota", async () => {

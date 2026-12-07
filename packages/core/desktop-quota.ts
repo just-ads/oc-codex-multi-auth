@@ -256,6 +256,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				const polledAt = row?.fetchedAt;
 				const failedAt = usage.entries.get(fingerprint)?.failedAt;
 				const updatedAt = polledAt ?? null;
+				const planType = row?.planType?.trim() || null;
 				let observed = false;
 				const window = (minutes: number) => {
 					const limit = row?.limits.find((item) => item.windowMinutes === minutes);
@@ -270,6 +271,8 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				};
 				const fiveHour = window(300);
 				const weekly = window(10080);
+				// Free accounts can be fresh without either of the displayed windows.
+				if (!observed && planType?.toLowerCase() === "free") window(43200);
 				if (!observed) stale = true;
 				const subscription = readSubscriptionSnapshot(subscriptionCachePath, account, now);
 				const { dates } = subscription;
@@ -277,7 +280,6 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				if (skippedAt !== undefined && (subscription.resultAt ?? subscription.observedAt ?? -Infinity) >= skippedAt) skippedSubscriptionAt.delete(fingerprint);
 				const subscriptionError = skippedSubscriptionAt.has(fingerprint) ? "credentials" as const : subscription.error;
 				const quotaError = usage.entries.get(fingerprint)?.error;
-				const planType = dates?.planType?.trim() || row?.planType?.trim() || null;
 				const knownCount = creditCounts.get(fingerprint)?.count ??
 					(invalidations.has(fingerprint) ? null : normalizeResetCreditCount(row?.resetCredits));
 				return { index: index + 1, active: index === pool?.activeIndex, enabled: account.enabled !== false,
