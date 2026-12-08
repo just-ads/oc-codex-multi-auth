@@ -94,6 +94,21 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+it("prefers account labels, honors email masking, and omits missing display names", async () => {
+	const { quota } = await fixture([
+		{ ...account, accountLabel: "Work", email: "work@example.org" },
+		{ ...otherAccount, email: "personal@example.org" },
+		{ ...account, accountId: "FAKE_THIRD", refreshToken: "FAKE_THIRD_REFRESH" },
+	]);
+	vi.stubEnv("CODEX_TUI_MASK_EMAIL", "1");
+	const { accounts } = await quota({});
+	expect(accounts[0]).toMatchObject({ displayName: "Work", active: true });
+	expect(accounts[1]).toMatchObject({ displayName: "pe***@example.org" });
+	expect(accounts[2]).not.toHaveProperty("displayName");
+	vi.stubEnv("CODEX_TUI_MASK_EMAIL", "0");
+	expect((await quota({})).accounts[1]).toMatchObject({ displayName: "personal@example.org" });
+});
+
 it("loads subscriptions without polling fresh quota or writing credentials, then shares the cache across registrations", async () => {
 	const { quota, contents, directory, poolPath } = await fixture();
 	expect(await quota({})).toMatchObject({ stale: false, accounts: [unknown] });

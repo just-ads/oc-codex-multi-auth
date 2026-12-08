@@ -14,6 +14,7 @@ export const CodexQuotaRpc = Rpc.define({
 			output: z.object({
 				accounts: z.array(z.object({
 					index: z.number().int(), active: z.boolean(), enabled: z.boolean(), accountTarget: z.string().nullable(),
+					displayName: z.string().optional(),
 					isDelinquent: z.boolean().nullable(), subscriptionEndAt: z.number().nullable(), gracePeriodEndAt: z.number().nullable(),
 					planType: z.string().nullable(), resetCredits: z.number().int().nonnegative().nullable(), resetTarget: z.string().nullable(),
 					fiveHour: quotaWindow, weekly: quotaWindow, updatedAt: z.number().nullable(),

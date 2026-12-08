@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
 import { adoptDesktopPoolChange } from "./activation.js";
+import { resolveDisplayEmail } from "./lib/account-display.js";
 import { stripAutoDisableNote } from "./lib/accounts/state.js";
 import {
 	consumeCodexResetCredit, createRedeemRequestId, fetchCodexResetCredits, normalizeResetCreditCount, parseCodexResetCredits,
@@ -11,7 +12,7 @@ import {
 } from "./lib/codex-reset.js";
 import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId, subscriptionAccountId } from "./lib/codex-usage.js";
 import type { RefreshErrorCode } from "./lib/refresh-error.js";
-import { getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
+import { getCodexTuiMaskEmail, getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
 import { MODEL_FAMILIES } from "./lib/prompts/codex.js";
 import { isKeychainOptInEnabled, readFromKeychain } from "./lib/storage/keychain.js";
 import { withAccountStorageTransaction } from "./lib/storage/load-save.js";
@@ -21,6 +22,7 @@ import { createStorageScope, getCurrentProjectStorageKey, getStoragePath, setSto
 import { getSubscriptionCachePath, loadSubscriptionCache, readSubscriptionSnapshot, refreshSubscriptionSnapshot } from "./lib/subscription-cache.js";
 import { invalidateTuiQuotaOverviewAccount, mergeTuiQuotaOverviewAccounts, readTuiQuotaOverviewSnapshot, TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount, type TuiQuotaOverviewSnapshot } from "./lib/tui-quota-cache.js";
 import { fetchReadOnlyOverviewAccount } from "./lib/tui-quota-overview.js";
+import { sanitizeDisplayText } from "./lib/ui/display-text.js";
 import { CodexQuotaRpc } from "./quota-rpc.js";
 
 const REFRESH_INTERVAL_MS = 5 * 60_000;
@@ -251,7 +253,9 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 			}
 			const now = Date.now();
 			let stale = false;
+			const maskEmail = getCodexTuiMaskEmail(loadPluginConfig());
 			const accounts = poolAccounts.map(({ account, fingerprint }, index) => {
+				const displayName = sanitizeDisplayText(account.accountLabel?.trim()) ?? sanitizeDisplayText(resolveDisplayEmail(account.email, maskEmail));
 				const row = visibleRow(fingerprint);
 				const polledAt = row?.fetchedAt;
 				const failedAt = usage.entries.get(fingerprint)?.failedAt;
@@ -283,6 +287,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 				const knownCount = creditCounts.get(fingerprint)?.count ??
 					(invalidations.has(fingerprint) ? null : normalizeResetCreditCount(row?.resetCredits));
 				return { index: index + 1, active: index === pool?.activeIndex, enabled: account.enabled !== false,
+					...(displayName ? { displayName } : {}),
 					...(account.enabled !== false && (quotaError || subscriptionError) ? { refreshErrors: {
 						...(quotaError ? { quota: quotaError } : {}), ...(subscriptionError ? { subscription: subscriptionError } : {}),
 					} } : {}),
