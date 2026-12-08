@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Standalone Codex account CLI and OpenCode multi-auth plugin installer",
   "type": "module",
   "license": "MIT",
@@ -15,6 +15,6 @@
   "files": ["scripts/", "config/", "README.md", "LICENSE"],
   "engines": { "node": ">=22.19.0" },
   "dependencies": {
-    "@ads/oc-codex-multi-auth-core": "1.5.0"
+    "@ads/oc-codex-multi-auth-core": "1.5.1"
   }
 }
