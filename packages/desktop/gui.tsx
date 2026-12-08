@@ -1,5 +1,5 @@
 import { Panel, Plugin, Slot, type MountedSession, type PanelTab } from "@opencode/plugin/gui";
-import { createEffect, createMemo, createSignal, Index, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { CodexQuotaRpc } from "@ads/oc-codex-multi-auth-core/quota-rpc";
 import { i18n, type Translate } from "./gui-i18n.js";
 
@@ -19,6 +19,21 @@ function requestQuota(session: MountedSession, location: NonNullable<MountedSess
 
 type Quota = Awaited<ReturnType<typeof requestQuota>>;
 type Account = Quota["accounts"][number];
+
+function compareDates(left: number | null, right: number | null) {
+	if (left === right) return 0;
+	if (left === null) return 1;
+	if (right === null) return -1;
+	return left - right;
+}
+
+function compareAccounts(left: Account, right: Account) {
+	const leftDelinquent = left.isDelinquent === true;
+	const rightDelinquent = right.isDelinquent === true;
+	if (leftDelinquent !== rightDelinquent) return leftDelinquent ? -1 : 1;
+	const graceOrder = leftDelinquent ? compareDates(left.gracePeriodEndAt, right.gracePeriodEndAt) : 0;
+	return graceOrder || compareDates(left.subscriptionEndAt, right.subscriptionEndAt) || left.index - right.index;
+}
 
 const controls: JSX.CSSProperties = { display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap" };
 const muted = "var(--v2-text-text-muted, var(--text-weak))";
@@ -123,9 +138,17 @@ function SubscriptionDate(props: { value: number | null; formatDate: (timestamp:
 }
 
 function Subscription(props: { account: Account; formatDate: (timestamp: number) => string; t: Translate }) {
+	const summaryDate = () => {
+		const { isDelinquent, gracePeriodEndAt, subscriptionEndAt } = props.account;
+		const value = isDelinquent ? gracePeriodEndAt : subscriptionEndAt;
+		return value === null ? undefined : { value };
+	};
 	return <details style={{ "padding-top": "5px", "border-top": `1px solid ${divider}`, "font-size": "11px" }}>
 		<summary style={{ cursor: "pointer" }}>
 			{props.t("subscription")}<Show when={props.account.isDelinquent}><span style={{ color: text }}> · {props.t("subscription.overdue")}</span></Show>
+			<Show when={summaryDate()}>{(date) => <span>
+				{" · "}<SubscriptionDate value={date().value} formatDate={props.formatDate} t={props.t} />
+			</span>}</Show>
 		</summary>
 		<dl style={{ display: "grid", "grid-template-columns": "minmax(0, 1fr) auto", gap: "2px 8px", margin: "4px 0 0" }}>
 			<dt>{props.t("subscription.overdue")}</dt>
@@ -259,12 +282,16 @@ export default Plugin.define({
 			list: ({ open }) => open.includes(TAB) ? [tab] : [],
 			render(props) {
 				const data = () => reading(props.session)[0]();
+				const sortedAccounts = createMemo(() => new Map(
+					[...(data()?.accounts ?? [])].sort(compareAccounts).map((account) => [account.accountTarget ?? account.index, account]),
+				));
 				const accountCountLabel = () => {
 					const snapshot = data();
 					return snapshot ? t("accounts.count", { count: snapshot.accounts.length }) : t("accounts");
 				};
 				const [loading, setLoading] = createSignal(false);
 				const [pendingAccountRefresh, setPendingAccountRefresh] = createSignal<AccountSelection>();
+				const [pendingAccountToggle, setPendingAccountToggle] = createSignal<{ target: string; action: "enable" | "disable" }>();
 				const [refreshBlocked, setRefreshBlocked] = createSignal(false);
 				const [failed, setFailed] = createSignal(false);
 				const [accountNotice, setAccountNotice] = createSignal<Parameters<Translate>>();
@@ -350,6 +377,7 @@ export default Plugin.define({
 							}
 							submitted = true;
 							setLoading(true);
+							if (action === "enable" || action === "disable") setPendingAccountToggle({ target, action });
 							setAccountNotice(undefined);
 							const rpc = session.server.client.rpc(CodexQuotaRpc);
 							const options = { location, signal: controller.signal };
@@ -385,6 +413,7 @@ export default Plugin.define({
 							if (!controller.signal.aborted) {
 								setRefreshBlocked(false);
 								if (submitted) await load(false);
+								if (!controller.signal.aborted) setPendingAccountToggle(undefined);
 							}
 						}
 					};
@@ -406,6 +435,7 @@ export default Plugin.define({
 						refreshAccount = undefined;
 						mutate = undefined;
 						setPendingAccountRefresh(undefined);
+						setPendingAccountToggle(undefined);
 						setLoading(false);
 						setRefreshBlocked(false);
 					});
@@ -431,10 +461,19 @@ export default Plugin.define({
 							{accountCountLabel()}
 						</summary>
 					<ul style={{ display: "grid", gap: "8px", margin: 0, padding: 0, "list-style": "none" }}>
-						<Index each={data()?.accounts}>{(account) => {
+						<For each={[...sortedAccounts().keys()]}>{(key) => <Show when={sortedAccounts().get(key)}>{(account) => {
 							const refreshing = () => {
 								const pending = pendingAccountRefresh();
 								return pending?.index === account().index && pending.target === account().accountTarget;
+							};
+							const toggling = () => {
+								const pending = pendingAccountToggle();
+								return pending?.target === account().accountTarget ? pending.action : undefined;
+							};
+							const toggleLabel = () => {
+								const action = toggling();
+								return t(action === "enable" ? "account.enabling" : action === "disable" ? "account.disabling"
+									: account().enabled ? "account.disable" : "account.enable");
 							};
 							const updatedTitle = () => {
 								const updatedAt = account().updatedAt;
@@ -442,16 +481,16 @@ export default Plugin.define({
 							};
 							return <li style={{ display: "grid", gap: "5px", padding: "8px",
 								border: `1px solid ${divider}`, "border-radius": "8px" }}>
-								<div style={{ ...controls, "justify-content": "space-between" }}>
-									<div style={controls}>
-										<span style={{ color: text, "font-weight": 500 }} title={updatedTitle()}>
-											{t("account", { index: account().index })}
+								<div style={{ display: "grid", "grid-template-columns": "minmax(0, 1fr) auto", "align-items": "start", gap: "8px" }}>
+									<div style={{ ...controls, "min-width": 0 }}>
+										<span style={{ color: text, "font-weight": 500, "overflow-wrap": "anywhere" }} title={updatedTitle()}>
+											{account().displayName ?? t("account", { index: account().index })}
 										</span>
-										<Show when={!account().enabled || account().active}>
-											<span style={{ "font-size": "11px" }}>{t(account().enabled ? "account.active" : "account.disabled")}</span>
+										<Show when={!account().enabled}>
+											<span style={{ "font-size": "11px" }}>{t("account.disabled")}</span>
 										</Show>
 									</div>
-									<Show when={account().planType}>{(plan) => <span style={{ "font-size": "11px", "text-transform": "capitalize" }}>
+									<Show when={account().planType}>{(plan) => <span style={{ "grid-column": "2", "font-size": "11px", "text-transform": "capitalize" }}>
 										{plan()}
 									</span>}</Show>
 								</div>
@@ -468,14 +507,15 @@ export default Plugin.define({
 											onClick={() => refreshAccount?.(account())}>{t(refreshing() ? "account.refreshing" : "refresh")}</button>
 									</Show>
 									<button type="button" style={buttonStyle} disabled={loading() || !account().accountTarget}
+										aria-busy={toggling() !== undefined}
 										onClick={() => void mutate?.(account(), account().enabled ? "disable" : "enable")}>
-										{t(account().enabled ? "account.disable" : "account.enable")}
+										{toggleLabel()}
 									</button>
 									<button type="button" style={buttonStyle} disabled={loading() || !account().accountTarget}
 										onClick={() => void mutate?.(account(), "remove")}>{t("account.delete")}</button>
 								</div>
 							</li>;
-						}}</Index>
+						}}</Show>}</For>
 					</ul>
 					</details>
 					<footer aria-live="polite">
