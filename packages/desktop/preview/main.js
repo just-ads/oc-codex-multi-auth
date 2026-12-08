@@ -15,8 +15,9 @@ const weeklyReset = new Date(2026, 11, 6, 9, 0).getTime();
 const fixtures = [
 	[true, 72, 38], [true, 93, 61], [false, null, null], [true, 15, 8], [true, 100, 93],
 	[true, 0, 24], [true, 67, null], [true, 46, 32], [true, 81, 76], [true, 29, 54],
+	[true, 55, 70, "untaxed.surfers7l+1984@icloud.com"],
 ];
-const resetCards = [[28, 5, 16], [], null, [9], [], [20, 10], [], [12], [], [18]];
+const resetCards = [[28, 5, 16], [], null, [9], [], [20, 10], [], [12], [], [18], []];
 const REFRESH_DELAY_MS = 900;
 const refreshErrorsByAccount = new Map([[2, { quota: "timeout" }], [4, { subscription: "network" }]]);
 const resetAccounts = new Set();
@@ -28,7 +29,7 @@ function visibleAccounts() {
 	return fixtures.map((entry, i) => ({ id: i + 1, entry })).filter(({ id }) => !removedAccounts.has(id));
 }
 
-function account(index, id, enabled, fiveHour, weekly) {
+function account(index, id, enabled, fiveHour, weekly, displayName = id === 1 ? "工作账号" : `codex-${id}@example.com`) {
 	const cards = resetCards[id - 1];
 	const wasReset = resetAccounts.has(id);
 	enabled = enabledOverrides.get(id) ?? enabled;
@@ -36,6 +37,7 @@ function account(index, id, enabled, fiveHour, weekly) {
 	const quotaUpdates = refreshCounts.get(id) ?? 0;
 	return {
 		index, enabled, active: enabled && index === 1,
+		displayName,
 		fiveHour: { remainingPercent: wasReset ? 100 : fiveHour === null ? null : Math.max(0, fiveHour - quotaUpdates), resetAt: fiveHour === null ? null : fiveHourReset },
 		weekly: { remainingPercent: wasReset ? 100 : weekly, resetAt: weekly === null ? null : weeklyReset },
 		updatedAt: enabled ? new Date(2026, 11, 2, 14, 8 + quotaUpdates).getTime() : null,
@@ -43,7 +45,7 @@ function account(index, id, enabled, fiveHour, weekly) {
 		isDelinquent: enabled ? index === 2 : null,
 		subscriptionEndAt: enabled ? new Date(2026, 11, index === 2 ? 5 : 28, 16, 30).getTime() : null,
 		gracePeriodEndAt: index === 2 ? new Date(2026, 11, 12, 16, 30).getTime() : null,
-		planType: enabled ? index % 2 === 0 ? "pro" : "plus" : null,
+		planType: id % 2 === 0 ? "pro" : "plus",
 		resetCredits: cards === null ? null : cards.length,
 		resetTarget: enabled ? `preview-account-${id}` : null,
 		accountTarget: `preview-account-${id}`,
@@ -81,7 +83,10 @@ const session = {
 			const id = visibleAccounts()[index - 1]?.id;
 			if (!id || target !== `preview-account-${id}` || (action === "remove" && confirm !== true)) return { outcome: "stale" };
 			if (action === "remove") removedAccounts.add(id);
-			else enabledOverrides.set(id, action === "enable");
+			else {
+				await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MS));
+				enabledOverrides.set(id, action === "enable");
+			}
 			return { outcome: "updated" };
 		},
 	}) } },
