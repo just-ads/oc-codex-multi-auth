@@ -6,7 +6,7 @@ export default {
 	async setup(context: Plugin.Context) {
 		const core = await acquireCore(context);
 		try {
-			const stopQuota = await setupDesktopQuota(context);
+			const stopQuota = await setupDesktopQuota(context, core.toolContext);
 			return async () => {
 				try { await stopQuota(); }
 				finally { await core.release(); }

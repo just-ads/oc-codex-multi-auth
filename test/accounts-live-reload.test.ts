@@ -309,6 +309,45 @@ describe("accounts live reload", () => {
 		await advanceTimers(5000);
 		expect((await response).status).toBe(200);
 	});
+	it("resumes waiting and new requests after an in-place reset recovery", async () => {
+		const context = captured.context;
+		const manager = context?.cachedAccountManagerRef.current;
+		const account = manager?.getCurrentAccount();
+		const observe = context?.observeResetRecovery;
+		if (!manager || !account || !observe || !context.onResetRedeemed) throw new Error("Missing reset runtime");
+		manager.markQuotaExhausted(account, Date.now() + 86_400_000, "gpt-5.1");
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("data: [DONE]\n\n", {
+			status: 200, headers: { "content-type": "text/event-stream" },
+		}));
+		const { promise: waiting, resolve: enteredWait } = Promise.withResolvers<void>();
+		const minWait = manager.getMinWaitTimeForFamily.bind(manager);
+		vi.spyOn(manager, "getMinWaitTimeForFamily").mockImplementation((...args) => {
+			enteredWait();
+			return minWait(...args);
+		});
+		const controller = new AbortController();
+		const send = () => request("https://api.openai.com/v1/responses", {
+			method: "POST", body: JSON.stringify({ model: "gpt-5.1", stream: true, input: [] }),
+			signal: controller.signal,
+		});
+		const pending = send();
+		const statuses: number[] = [];
+		const settled = pending.then(response => { statuses.push(response.status); }, () => {});
+		try {
+			await waiting;
+			const recover = run(() => observe(storage(true).accounts[0]));
+			expect(await run(recover)).toBe(true);
+			context.onResetRedeemed();
+			expect(context.cachedAccountManagerRef.current).toBe(manager);
+			expect((await send()).status).toBe(200);
+			await advanceTimers(5000);
+			expect(statuses).toEqual([200]);
+			expect(context.cachedAccountManagerRef.current).toBe(manager);
+		} finally {
+			controller.abort();
+			await settled;
+		}
+	});
 	it("wakes a long wait when an upstream re-probe finds the block lifted", async () => {
 		const manager = captured.context?.cachedAccountManagerRef.current;
 		if (!manager) throw new Error("Missing manager");

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { AccountManager } from "../packages/core/lib/accounts.js";
 import { createRedeemRequestId } from "../packages/core/lib/codex-reset.js";
 import { createCodexResetTool } from "../packages/server/tools/codex-reset.js";
 import type { ToolContext } from "../packages/server/tools/index.js";
@@ -34,6 +35,7 @@ function buildCtx(): ToolContext {
 		resolveActiveIndex: () => 0,
 		formatCommandAccountLabel: (_account, index) => `Account ${index + 1}`,
 		buildJsonAccountIdentity: (index) => ({ account: index + 1 }),
+		cachedAccountManagerRef: { current: null },
 		invalidateAccountManagerCache: () => undefined,
 	} as unknown as ToolContext;
 }
@@ -170,7 +172,7 @@ describe("codex-reset tool", () => {
 		expect(output).toContain("redeemed RateLimitResetCredit_1");
 		expect(output).toContain("new usage:");
 	});
-	it("preserves new limits recorded during redemption and retires only the markers actually cleared", async () => {
+	it("preserves new limits recorded on disk during redemption", async () => {
 		const future = Date.now() + 3_600_000;
 		const account = { accountId: "acct-1", refreshToken: "refresh-token", accessToken: "access-token",
 			expiresAt: future, addedAt: 1, lastUsed: 1, quotaExhaustedUntil: future,
@@ -208,9 +210,7 @@ describe("codex-reset tool", () => {
 		expect(current.accounts[0].quotaExhaustedUntil).toBe(future);
 		expect(current.accounts[0].rateLimitResetTimes).toEqual({ codex: future + 60_000 });
 		expect(current.accounts[0].coolingDownUntil).toBeUndefined();
-		expect(invalidate.mock.calls[0]?.[0]?.[0]).toMatchObject({
-			rateLimitResetTimes: { "gpt-5.1": future }, quotaExhaustedUntil: undefined,
-		});
+		expect(invalidate).not.toHaveBeenCalled();
 	});
 
 	it.each(["json", "text"])("clears persisted local blocks after successful consume (%s)", async (format) => {
@@ -246,12 +246,108 @@ describe("codex-reset tool", () => {
 			expect(persisted.accounts[0].coolingDownUntil).toBeUndefined();
 			expect(persisted.accounts[0].cooldownReason).toBeUndefined();
 			expect(persisted.accounts[0].rateLimitResetTimes).toEqual({});
-			expect(invalidate).toHaveBeenCalledOnce();
+			expect(invalidate).not.toHaveBeenCalled();
 			if (format === "json") expect(JSON.parse(output)).toMatchObject({ redeemed: true, blocksCleared: true });
 			else expect(output).toContain("cleared local rate-limit/quota markers");
 		} finally {
 			actualStorage.setStoragePathDirect(null);
 			await rm(directory, { recursive: true, force: true });
+		}
+	});
+
+	it("reopens routing on the live manager without reviving a queued 429 or clearing a newer one", async () => {
+		const actualStorage = await vi.importActual<typeof import("../packages/core/lib/storage.js")>("../packages/core/lib/storage.js");
+		const directory = await mkdtemp(join(tmpdir(), "codex-reset-live-blocks-"));
+		const path = join(directory, "accounts.json");
+		const retryAfterMs = 3_600_000;
+		const storage = {
+			version: 3 as const,
+			activeIndex: 0,
+			accounts: [{
+				accountId: "acct-1", refreshToken: "refresh-token", accessToken: "access-token",
+				expiresAt: Date.now() + retryAfterMs, addedAt: 1, lastUsed: 1,
+			}],
+		};
+		const manager = new AccountManager(undefined, storage);
+		const ctx = buildCtx();
+		ctx.cachedAccountManagerRef.current = manager;
+		const oldFamily = "gpt-6.1-sol";
+		const oldModel = "gpt-6.1-sol-high";
+		// A model 429 writes both model and family keys. Use a different family
+		// so its new family-wide block cannot legitimately block the old model.
+		const newFamily = "gpt-6.1-terra";
+		const newModel = "gpt-6.1-terra-high";
+		const readRateLimits = async () => (await actualStorage.loadAccounts())?.accounts[0]?.rateLimitResetTimes;
+		actualStorage.setStoragePathDirect(path);
+		try {
+			await writeFile(path, JSON.stringify(storage));
+			vi.mocked(loadAccounts).mockImplementation(actualStorage.loadAccounts);
+			vi.mocked(withAccountStorageTransaction).mockImplementation(actualStorage.withAccountStorageTransaction);
+
+			const account = manager.getAccountAt(0);
+			if (!account) throw new Error("Missing test account");
+			manager.markRateLimited(account, retryAfterMs, oldFamily, oldModel);
+			for (let attempt = 0; attempt < 5; attempt++) manager.recordRateLimit(account, oldFamily, oldModel);
+			manager.markRateLimited(account, retryAfterMs, newFamily, newModel);
+			manager.saveToDiskDebounced(60_000);
+			expect(manager.getCurrentOrNextForFamilySticky(oldFamily, oldModel)).toBeNull();
+			expect(manager.getCurrentOrNextForFamilySticky(oldFamily)).toBeNull();
+			expect((await readRateLimits())?.[oldFamily]).toBeUndefined();
+
+			let limitsDuringConsume: Awaited<ReturnType<typeof readRateLimits>>;
+			let queuedSave: Promise<void> | undefined;
+			vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+				const url = String(input);
+				if (url === CREDITS_URL) return jsonResponse(creditsPayload);
+				if (url === USAGE_URL) return jsonResponse(usagePayload);
+				if (url === CONSUME_URL) {
+					await manager.flushPendingSave();
+					limitsDuringConsume = await readRateLimits();
+					// A shorter repeat 429 leaves the monotonic deadline unchanged.
+					manager.markRateLimited(account, 10_000, newFamily, newModel);
+					manager.saveToDiskDebounced(60_000);
+					// Force the timer's write to start while the reset owns the lock,
+					// before the in-memory clear, instead of depending on its timing.
+					vi.mocked(withAccountStorageTransaction).mockImplementationOnce(callback =>
+						actualStorage.withAccountStorageTransaction((pool, persist) => callback(pool, async next => {
+							queuedSave = manager.flushPendingSave();
+							await persist(next);
+						})));
+					return jsonResponse({ code: "ok", windows_reset: ["primary"] });
+				}
+				throw new Error(`unexpected fetch: ${url}`);
+			});
+			const execute = createCodexResetTool(ctx).execute as ToolExecute;
+			const output = JSON.parse(await execute({ action: "consume", confirm: true, format: "json" }));
+
+			expect(limitsDuringConsume).toEqual({
+				[oldFamily]: expect.any(Number),
+				[`${oldFamily}:${oldModel}`]: expect.any(Number),
+				[newFamily]: expect.any(Number),
+				[`${newFamily}:${newModel}`]: expect.any(Number),
+			});
+			expect(output).toMatchObject({ redeemed: true, blocksCleared: true });
+			expect(ctx.cachedAccountManagerRef.current).toBe(manager);
+			expect(manager.getCurrentOrNextForFamilySticky(oldFamily, oldModel)).toBe(account);
+			expect(manager.getCurrentOrNextForFamilySticky(oldFamily)).toBe(account);
+			expect(manager.getCurrentOrNextForFamilySticky(newFamily, newModel)).toBeNull();
+			expect(manager.getCurrentOrNextForFamilySticky(newFamily)).toBeNull();
+			expect((await readRateLimits())?.[oldFamily]).toBeUndefined();
+
+			expect(queuedSave).toBeDefined();
+			await queuedSave;
+			expect(await readRateLimits()).toEqual({
+				[newFamily]: expect.any(Number),
+				[`${newFamily}:${newModel}`]: expect.any(Number),
+			});
+		} finally {
+			try {
+				await manager.flushPendingSave();
+			} finally {
+				manager.disposeShutdownHandler();
+				actualStorage.setStoragePathDirect(null);
+				await rm(directory, { recursive: true, force: true });
+			}
 		}
 	});
 

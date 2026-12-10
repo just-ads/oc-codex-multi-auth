@@ -175,6 +175,7 @@ export interface ToolContext {
 	) => Promise<string>;
 	invalidateAccountManagerCache: (clearedSnapshots?: Readonly<AccountStorageV3["accounts"]>) => void;
 	onResetRedeemed?: () => void;
+	observeResetRecovery?: (target: AccountStorageV3["accounts"][number], retired?: AccountManager | null) => () => Promise<boolean>;
 	upsertFlaggedAccountRecord: (
 		accounts: FlaggedAccountMetadataV1[],
 		record: FlaggedAccountMetadataV1,

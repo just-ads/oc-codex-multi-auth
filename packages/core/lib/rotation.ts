@@ -44,6 +44,29 @@ export function remapIndexedKeys<V>(
   return next;
 }
 
+function observeIndexedEntries<V extends object>(
+  source: Map<string, V>,
+  accountIndex: number,
+): (current: Map<string, V>) => boolean {
+  const indexKey = `${accountIndex}`;
+  const prefix = `${indexKey}:`;
+  const observed: Array<[string, V]> = [];
+  for (const [key, entry] of source) {
+    if (key === indexKey || key.startsWith(prefix)) observed.push([key, entry]);
+  }
+
+  return (current) => {
+    let deleted = false;
+    for (const [key, entry] of observed) {
+      if (current.get(key) === entry) {
+        current.delete(key);
+        deleted = true;
+      }
+    }
+    return deleted;
+  };
+}
+
 // ============================================================================
 // Health Score Tracking
 // ============================================================================
@@ -220,6 +243,11 @@ export class HealthScoreTracker {
     const key = quotaKey ? `${accountIndex}:${quotaKey}` : `${accountIndex}`;
     this.entries.delete(key);
     this.keyCache.delete(accountIndex, quotaKey);
+  }
+
+  observeReset(accountIndex: number): () => boolean {
+    const reset = observeIndexedEntries(this.entries, accountIndex);
+    return () => reset(this.entries);
   }
 
   /**
@@ -408,6 +436,11 @@ export class TokenBucketTracker {
     const key = quotaKey ? `${accountIndex}:${quotaKey}` : `${accountIndex}`;
     this.buckets.delete(key);
     this.keyCache.delete(accountIndex, quotaKey);
+  }
+
+  observeReset(accountIndex: number): () => boolean {
+    const reset = observeIndexedEntries(this.buckets, accountIndex);
+    return () => reset(this.buckets);
   }
 
   /**
@@ -612,6 +645,21 @@ export function getTokenTracker(config?: Partial<TokenBucketConfig>): TokenBucke
     tokenTrackerInstance = new TokenBucketTracker(config);
   }
   return tokenTrackerInstance;
+}
+
+/**
+ * Capture an account's local rotation state before an async reset. Tracker
+ * writes replace entries, so identity checks preserve any intervening updates.
+ * The caller must verify that the index still belongs to the same account.
+ */
+export function observeResetRotationState(accountIndex: number): () => boolean {
+  const resetHealth = healthTrackerInstance?.observeReset(accountIndex);
+  const resetTokens = tokenTrackerInstance?.observeReset(accountIndex);
+  return () => {
+    const healthDeleted = resetHealth?.() ?? false;
+    const tokensDeleted = resetTokens?.() ?? false;
+    return healthDeleted || tokensDeleted;
+  };
 }
 
 export function resetTrackers(): void {

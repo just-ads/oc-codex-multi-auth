@@ -16,6 +16,7 @@ import {
 	type HybridSelectionOptions,
 } from "../rotation.js";
 import { matchesModelPoolAccountKey } from "./pool-identity.js";
+import { noteResetEvidence, QUOTA_EVIDENCE } from "./reset-evidence.js";
 import { MAX_QUOTA_RESET_HORIZON_MS } from "../quota-windows.js";
 import type { CooldownReason } from "../storage.js";
 import { nowMs } from "../utils.js";
@@ -476,6 +477,7 @@ export class AccountRotation {
 		} else if (retryMs !== null) {
 			const resetAt = nowMs() + retryMs;
 			for (const key of keys) {
+				noteResetEvidence(account, key);
 				this.extendRateLimitReset(account, key, resetAt);
 			}
 		}
@@ -511,6 +513,7 @@ export class AccountRotation {
 		if (resetAt <= now) return false;
 		if (resetAt - now > MAX_QUOTA_RESET_HORIZON_MS) return false;
 
+		noteResetEvidence(account, QUOTA_EVIDENCE);
 		const existing = account.quotaExhaustedUntil;
 		if (typeof existing === "number" && Number.isFinite(existing) && existing >= resetAt) {
 			return false;

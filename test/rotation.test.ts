@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
 	HealthScoreTracker,
 	TokenBucketTracker,
+	getHealthTracker,
+	getTokenTracker,
+	observeResetRotationState,
 	resetTrackers,
 	selectHybridAccount,
 	addJitter,
@@ -359,6 +362,69 @@ describe("TokenBucketTracker", () => {
 			tracker.reset(7, "codex");
 			expect(tracker.keyCacheSizeForTests()).toBe(0);
 		});
+	});
+});
+
+describe("observeResetRotationState", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-01-30T12:00:00Z"));
+		resetTrackers();
+	});
+
+	afterEach(() => {
+		resetTrackers();
+		vi.useRealTimers();
+	});
+
+	it("makes the account immediately eligible across quota keys without resetting another account", () => {
+		const health = getHealthTracker();
+		const tokens = getTokenTracker();
+		const quotaKeys = [undefined, "codex:model"];
+		for (const index of [1, 10]) {
+			for (const quotaKey of quotaKeys) {
+				health.recordRateLimit(index, quotaKey);
+				tokens.drain(index, quotaKey, DEFAULT_TOKEN_BUCKET_CONFIG.maxTokens);
+			}
+		}
+		const reset = observeResetRotationState(1);
+		for (const quotaKey of quotaKeys) {
+			expect(tokens.hasToken(1, quotaKey)).toBe(false);
+		}
+
+		expect(reset()).toBe(true);
+		for (const quotaKey of quotaKeys) {
+			expect(tokens.hasToken(1, quotaKey)).toBe(true);
+			expect(health.getScore(1, quotaKey)).toBe(DEFAULT_HEALTH_SCORE_CONFIG.maxScore);
+			expect(tokens.hasToken(10, quotaKey)).toBe(false);
+			expect(health.getConsecutiveFailures(10, quotaKey)).toBe(1);
+		}
+		expect(reset()).toBe(false);
+	});
+
+	it("preserves an intervening 429 re-drain and new quota entries while deleting unchanged entries", () => {
+		const health = getHealthTracker();
+		const tokens = getTokenTracker();
+		const rateLimit = (quotaKey: string): void => {
+			health.recordRateLimit(0, quotaKey);
+			tokens.drain(0, quotaKey, DEFAULT_TOKEN_BUCKET_CONFIG.maxTokens);
+		};
+		rateLimit("redrained");
+		rateLimit("unchanged");
+		const reset = observeResetRotationState(0);
+
+		// Same timestamp and token balance, but this 429 replaces the entry.
+		rateLimit("redrained");
+		rateLimit("new");
+
+		expect(reset()).toBe(true);
+		expect(tokens.hasToken(0, "unchanged")).toBe(true);
+		expect(health.getConsecutiveFailures(0, "unchanged")).toBe(0);
+		expect(tokens.hasToken(0, "redrained")).toBe(false);
+		expect(health.getConsecutiveFailures(0, "redrained")).toBe(2);
+		expect(tokens.hasToken(0, "new")).toBe(false);
+		expect(health.getConsecutiveFailures(0, "new")).toBe(1);
+		expect(reset()).toBe(false);
 	});
 });
 

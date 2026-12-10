@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setupDesktopQuota } from "../packages/core/desktop-quota.js";
+import { setupDesktopQuota, type DesktopResetRuntime } from "../packages/core/desktop-quota.js";
+import { AccountManager } from "../packages/core/lib/accounts.js";
+import { observeResetRecovery } from "../packages/core/lib/accounts/reset-recovery.js";
 import { AUTH_FAILURE_DISABLE_NOTE_MARKER } from "../packages/core/lib/accounts/state.js";
 import { createRedeemRequestId } from "../packages/core/lib/codex-reset.js";
 import { createUsageAccountFingerprint } from "../packages/core/lib/codex-usage.js";
@@ -51,7 +53,7 @@ function fetchedIndices() {
 	return fetchOverview.mock.calls.map(([, index]) => index);
 }
 
-async function connect(directory: string) {
+async function connect(directory: string, runtime?: DesktopResetRuntime) {
 	type Quota = (input: { refresh?: boolean; automatic?: boolean; subscriptions?: boolean; account?: AccountSelection }) =>
 		Promise<{ stale: boolean; refreshTargetStale?: boolean; accounts: Array<{
 			index: number; accountTarget: string | null; resetTarget: string | null; resetCredits: number | null; planType: string | null;
@@ -60,7 +62,7 @@ async function connect(directory: string) {
 	type Redeem = (input: { index: number; target: string; confirm: true }) => Promise<{ outcome: string }>;
 	type UpdateAccount = (input: UpdateAccountInput) => Promise<{ outcome: "updated" | "stale" | "failed" }>;
 	const register = vi.fn(async (_rpc: unknown, _handlers: { quota: Quota; redeemResetCredit: Redeem; updateAccount: UpdateAccount }) => ({ dispose: vi.fn() }));
-	await setupDesktopQuota({ location: { directory }, rpc: { register } } as unknown as Plugin.Context);
+	await setupDesktopQuota({ location: { directory }, rpc: { register } } as unknown as Plugin.Context, runtime);
 	const handlers = register.mock.calls[0]?.[1];
 	if (!handlers) throw new Error("Desktop quota RPC was not registered");
 	return handlers;
@@ -453,6 +455,37 @@ it("spends only the earliest nonexpired credit, deduplicates overlapping clicks,
 	expect(await redeemResetCredit(input)).toEqual({ outcome: "unavailable" });
 	expect(fetchSubscription).toHaveBeenCalledTimes(2);
 	expect(await readFile(poolPath, "utf8")).toBe(contents);
+});
+
+it("clears only the redeemed account's persisted rate-limit and quota markers", async () => {
+	const limited = {
+		...account,
+		rateLimitResetTimes: { codex: now + 180_000 },
+		quotaExhaustedUntil: now + 240_000,
+		quotaExhaustedStampAt: now - 1,
+	};
+	const otherLimited = { ...otherAccount,
+		rateLimitResetTimes: { codex: now + 300_000 },
+		quotaExhaustedUntil: now + 360_000,
+		quotaExhaustedStampAt: now - 2,
+	};
+	const { poolPath, contents, directory } = await fixture([limited, otherLimited], { resetCredits: 1 });
+	const manager = new AccountManager(undefined, { accounts: [limited, otherLimited], version: 3, activeIndex: 0 });
+	const { quota, redeemResetCredit } = await connect(directory, {
+		observeResetRecovery: target => observeResetRecovery(target, () => manager),
+	});
+	const input = await redemptionInput(quota);
+	expect(manager.getCurrentOrNextForFamilySticky("codex")).toBeNull();
+	expect(await readFile(poolPath, "utf8")).toBe(contents);
+	fetchSubscription.mockResolvedValueOnce(Response.json({ credits: [available("reset")] }));
+	fetchSubscription.mockResolvedValueOnce(Response.json({ credit: { id: "reset", status: "redeemed" } }));
+	expect(await redeemResetCredit(input)).toEqual({ outcome: "redeemed" });
+	const persisted: AccountStorageV3 = JSON.parse(await readFile(poolPath, "utf8"));
+	expect(persisted.accounts).toMatchObject([account, otherLimited]);
+	expect(persisted.accounts[0]?.rateLimitResetTimes ?? {}).toEqual({});
+	expect(persisted.accounts[0]).not.toHaveProperty("quotaExhaustedUntil");
+	expect(persisted.accounts[0]).not.toHaveProperty("quotaExhaustedStampAt");
+	expect(manager.getCurrentOrNextForFamilySticky("codex")).toBe(manager.getAccountAt(0));
 });
 
 it.each([

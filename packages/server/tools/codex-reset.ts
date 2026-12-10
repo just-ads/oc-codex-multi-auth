@@ -36,9 +36,8 @@ import {
 	loadPluginConfig,
 	type QuotaDisplayMode,
 	loadAccounts,
-	withAccountStorageTransaction,
-	clearUnchangedRecoveryState,
-	findAccountIndexByIdentity,
+	getWorkspaceIdentityKey,
+	observeResetRecovery,
 	formatUiHeader,
 	formatUiItem,
 	formatUiKeyValue,
@@ -304,6 +303,7 @@ export function createCodexResetTool(ctx: ToolContext): ToolDefinition {
 					storage,
 					account: target,
 				});
+				const retired = credentials.persisted ? ctx.cachedAccountManagerRef.current : undefined;
 				if (credentials.persisted) invalidateAccountManagerCache();
 
 				const accountId = resolveCodexUsageAccountId({
@@ -411,7 +411,13 @@ export function createCodexResetTool(ctx: ToolContext): ToolDefinition {
 					].join("\n");
 				}
 
-				const recoverySnapshot = { ...target, rateLimitResetTimes: { ...target.rateLimitResetTimes } };
+				// Listing credits and refreshing credentials can both outlast a
+				// debounced save. Observe the selected seat again just before POST.
+				const seat = getWorkspaceIdentityKey(target);
+				const current = (await loadAccounts())?.accounts.find(account => getWorkspaceIdentityKey(account) === seat);
+				if (!current || current.enabled === false) throw new Error("Reset account is no longer available");
+				const recover = ctx.observeResetRecovery?.(current, retired) ??
+					observeResetRecovery(current, () => ctx.cachedAccountManagerRef.current, retired);
 				let result: CodexResetConsumePayload;
 				try {
 					result = await consumeCodexResetCredit({
@@ -419,7 +425,6 @@ export function createCodexResetTool(ctx: ToolContext): ToolDefinition {
 						creditId: credit.id,
 						redeemRequestId: createRedeemRequestId(credit.id),
 					});
-					ctx.onResetRedeemed?.();
 				} catch (error) {
 					// The POST may have reached the backend before the failure
 					// (timeout, dropped response), so the redemption outcome is
@@ -467,29 +472,10 @@ export function createCodexResetTool(ctx: ToolContext): ToolDefinition {
 				// reach the outer catch: reporting `redeemed: false` for a credit the
 				// server already consumed would send the user to redeem another one.
 				let blocksCleared = false;
-				let clearedSnapshot: typeof recoverySnapshot | undefined;
 				let blocksClearError: string | undefined;
 				try {
-					blocksCleared = await withAccountStorageTransaction(async (current, persist) => {
-						if (!current) throw new Error("Account storage is unavailable");
-						const recordIndex = findAccountIndexByIdentity(current.accounts, {
-							organizationId: target.organizationId,
-							accountId: target.accountId,
-							accountUserId: target.accountUserId,
-							refreshToken: target.refreshToken,
-						});
-						const record = current.accounts[recordIndex];
-						if (!record || record.enabled === false) return false;
-						const cleared = clearUnchangedRecoveryState(record, recoverySnapshot);
-						if (!cleared) return false;
-						await persist(current);
-						clearedSnapshot = { ...recoverySnapshot, coolingDownUntil: undefined,
-							quotaExhaustedUntil: undefined, quotaExhaustedStampAt: undefined,
-							...cleared, cooldownReason: cleared.cooldownReason ? recoverySnapshot.cooldownReason : undefined,
-							rateLimitResetTimes: cleared.rateLimitResetTimes ?? {} };
-						return true;
-					});
-					invalidateAccountManagerCache(clearedSnapshot ? [clearedSnapshot] : undefined);
+					blocksCleared = await recover();
+					ctx.onResetRedeemed?.();
 				} catch {
 					blocksCleared = false;
 					blocksClearError = "could not clear local rate-limit/quota markers";

@@ -56,7 +56,7 @@ export class AccountPersistence {
 		);
 	}
 
-	async saveToDisk(repairScopes = false): Promise<void> {
+	private snapshotStorage(): AccountStorageV3 {
 		const activeIndexByFamily: Partial<Record<ModelFamily, number>> = {};
 		for (const family of MODEL_FAMILIES) {
 			const raw = this.state.currentAccountIndexByFamily[family];
@@ -65,7 +65,7 @@ export class AccountPersistence {
 
 		const activeIndex = clampNonNegativeInt(activeIndexByFamily.codex, 0);
 
-		const storage: AccountStorageV3 = {
+		return {
 			version: 3,
 			accounts: this.state.accounts.map((account) => ({
 				accountId: account.accountId,
@@ -102,7 +102,9 @@ export class AccountPersistence {
 			activeIndex,
 			activeIndexByFamily,
 		};
+	}
 
+	async saveToDisk(repairScopes = false): Promise<void> {
 		// Read-modify-write under the storage lock. A plain saveAccounts()
 		// would blind-overwrite the file from this process's snapshot: fine
 		// for the documented lost-write set (rotation/health/rate-limit
@@ -124,6 +126,9 @@ export class AccountPersistence {
 				if (current) await persist(this.mergeVolatileState(current));
 				return;
 			}
+			// Snapshot under the lock: a reset ahead of this queued save may have
+			// cleared the same live account while we were waiting for the lock.
+			const storage = this.snapshotStorage();
 			if (current) {
 				// Before adoptNewerDiskCredentials: for records without workspace
 				// ids the refresh token participates in the identity key, and

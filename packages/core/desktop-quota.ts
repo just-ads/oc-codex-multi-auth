@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
 import { adoptDesktopPoolChange } from "./activation.js";
+import { observeResetRecovery } from "./lib/accounts/reset-recovery.js";
+import type { ToolContext } from "./lib/tool-context.js";
 import { resolveDisplayEmail } from "./lib/account-display.js";
 import { stripAutoDisableNote } from "./lib/accounts/state.js";
 import {
@@ -88,7 +90,7 @@ async function refreshUsageRow(cachePath: string, usage: PoolUsage, pool: Accoun
 	return entry.pending;
 }
 
-type RedeemOutcome = "redeemed" | "unavailable" | "failed" | "uncertain";
+type RedeemOutcome = "redeemed" | "redeemedCleanupFailed" | "unavailable" | "failed" | "uncertain";
 
 function resetCredentials(account: AccountMetadataV3) {
 	const { accessToken, organizationId } = account;
@@ -142,7 +144,9 @@ async function readPool() {
 	}
 }
 
-export async function setupDesktopQuota(context: Plugin.Context) {
+export type DesktopResetRuntime = Pick<ToolContext, "observeResetRecovery" | "onResetRedeemed">;
+
+export async function setupDesktopQuota(context: Plugin.Context, tools?: DesktopResetRuntime) {
 	const run = createStorageScope();
 	run(() => setStoragePath(getPerProjectAccounts(loadPluginConfig()) ? context.location.directory : null));
 	const stateDir = run(() => dirname(getStoragePath()));
@@ -355,7 +359,7 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 					const fingerprint = createUsageAccountFingerprint(account);
 					if (target !== resetTarget(index, fingerprint)) return undefined;
 					const request = resetCredentials(account);
-					return request ? { fingerprint, request } : undefined;
+					return request ? { fingerprint, request, account } : undefined;
 				};
 				const selected = await readTarget();
 				if (!selected) return { outcome: "unavailable" };
@@ -379,12 +383,19 @@ export async function setupDesktopQuota(context: Plugin.Context) {
 						uncertainCredits.delete(fingerprint);
 						return { outcome: "unavailable" };
 					}
+					const recover = tools?.observeResetRecovery?.(current.account) ?? observeResetRecovery(current.account);
 					try {
 						const result = await consumeCodexResetCredit({ ...current.request, creditId: credit.id,
 							redeemRequestId: createRedeemRequestId(credit.id) });
 						if (confirmedRedemption(result, credit.id)) {
 							uncertainCredits.delete(fingerprint);
 							await invalidateResetReading(index, fingerprint, count - 1);
+							try {
+								await recover();
+								tools?.onResetRedeemed?.();
+							} catch {
+								return { outcome: "redeemedCleanupFailed" };
+							}
 							return { outcome: "redeemed" };
 						}
 					} catch {

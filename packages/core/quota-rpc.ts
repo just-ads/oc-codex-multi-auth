@@ -34,7 +34,7 @@ export const CodexQuotaRpc = Rpc.define({
 		},
 		redeemResetCredit: {
 			input: z.object({ index: z.number().int().positive(), target: z.string().min(1), confirm: z.literal(true) }),
-			output: z.object({ outcome: z.enum(["redeemed", "unavailable", "failed", "uncertain"]) }),
+			output: z.object({ outcome: z.enum(["redeemed", "redeemedCleanupFailed", "unavailable", "failed", "uncertain"]) }),
 		},
 	},
 	events: {},

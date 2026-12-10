@@ -33,6 +33,7 @@ import { formatWaitTime, type RateLimitReason } from "./accounts/rate-limits.js"
 import { nowMs } from "./utils.js";
 import { logWarn } from "./logger.js";
 import { formatSeatSuffix, resolveDisplayEmail } from "./account-display.js";
+import { getWorkspaceIdentityKey } from "./storage/identity.js";
 
 export type { AccountSelectionExplainability, ManagedAccount } from "./accounts/state.js";
 
@@ -140,6 +141,10 @@ export class AccountManager {
 	/** Live read-only view for selection-only callers; do not mutate. */
 	getAccountsReadonly(): readonly ManagedAccount[] {
 		return this.state.getAccountsReadonly();
+	}
+
+	getAccountByWorkspaceIdentity(identity: string): ManagedAccount | undefined {
+		return this.state.accounts.find(account => getWorkspaceIdentityKey(account) === identity);
 	}
 
 	/** The live account at this index, for a caller that chose it from the selection explainability. */

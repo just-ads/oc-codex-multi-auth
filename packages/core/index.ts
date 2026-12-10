@@ -7,6 +7,7 @@ import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 export { resolveDisplayEmail, resolveSeatSuffixes } from "./lib/account-display.js";
 export { AccountManager, formatCooldown, formatWaitTime } from "./lib/accounts.js";
 export { repairDoctorAccounts } from "./lib/accounts/doctor-repair.js";
+export { observeResetRecovery } from "./lib/accounts/reset-recovery.js";
 export { expandLegacyModelPoolKeys, getModelPoolAccountKey, isSeatPoolKey, matchesModelPoolAccountKey } from "./lib/accounts/pool-identity.js";
 export { type RefreshAccountIdentity, buildRefreshInputs, findAccountIndexByIdentity, refreshAndPersistAccount } from "./lib/accounts/refresh-account.js";
 export {
@@ -157,9 +158,9 @@ export async function OpenAIOAuthPlugin(input: PluginInput): Promise<Hooks & { d
 	}
 }
 
-export async function setupDesktopQuota(context: Plugin.Context) {
+export async function setupDesktopQuota(context: Plugin.Context, tools?: import("./desktop-quota.js").DesktopResetRuntime) {
 	const quota = await import("./desktop-quota.js");
-	return quota.setupDesktopQuota(context);
+	return quota.setupDesktopQuota(context, tools);
 }
 
 export default {

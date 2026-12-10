@@ -24,6 +24,7 @@
  */
 
 import { mkdir, readFile } from "node:fs/promises";
+import { observeResetRecovery } from "./lib/accounts/reset-recovery.js";
 import { watchFile, unwatchFile } from "node:fs";
 import { writeFileAtomic } from "./lib/storage/atomic-write.js";
 import { consumeLastWrittenAccountsDigest } from "./lib/storage/load-save.js";
@@ -525,6 +526,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 	let customBaseURLErrorShown = false;
 	let customFetchInstalled = false;
 	let cachedAccountManager: AccountManager | null = null;
+	let resetRedemptionGeneration = 0;
 	let accountManagerPromise: Promise<AccountManager> | null = null;
 	let loaderMutex: Promise<void> | null = null;
 	let startupPrewarmTriggered = false;
@@ -2384,6 +2386,9 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 		// Mutable refs proxy plugin-closure `let` bindings so tool writes to
 		// `.current` propagate to the outer closure without exposing the raw
 		// variables (RC-1 Phase 2; see lib/tools/index.ts).
+		// Desktop owns a separate storage scope. Never apply its reset to a
+		// manager that has switched to another pool since the card was shown.
+		const runtimeStoragePath = bindStorageCallback(getStoragePath);
 		const ctx: ToolContext = {
 			cachedAccountManagerRef: {
 				get current() {
@@ -2431,7 +2436,12 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			renderSetupChecklistOutput,
 			runSetupWizard,
 			invalidateAccountManagerCache,
-			onResetRedeemed: () => rotationMonitor.refresh(),
+			observeResetRecovery: (target, retired) => observeResetRecovery(target,
+				() => runtimeStoragePath() === getStoragePath() ? cachedAccountManager : null, retired),
+			onResetRedeemed: () => {
+				resetRedemptionGeneration++;
+				return rotationMonitor.refresh();
+			},
 			upsertFlaggedAccountRecord,
 		};
 
@@ -2965,6 +2975,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 						message: string,
 						intervalMs: number = 5000,
 						probeUpstream?: () => Promise<boolean>,
+						traversalResetGeneration = resetRedemptionGeneration,
 					): Promise<void> => {
 						// Monotonic deadline: `Date.now()` follows the wall clock, so an
 						// NTP rollback mid-wait extends a 10s countdown by the rollback
@@ -2980,14 +2991,14 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 								: Number.POSITIVE_INFINITY;
 
 						while (performance.now() < endTime) {
-							if (cachedAccountManager !== accountManager) return;
+							if (cachedAccountManager !== accountManager || resetRedemptionGeneration !== traversalResetGeneration) return;
 							if (abortSignal?.aborted) {
 								throw abortError();
 							}
 
 							if (probeUpstream && performance.now() >= nextProbeAt) {
 								if (await probeUpstream()) return;
-								if (cachedAccountManager !== accountManager) return;
+								if (cachedAccountManager !== accountManager || resetRedemptionGeneration !== traversalResetGeneration) return;
 								if (abortSignal?.aborted) {
 									throw abortError();
 								}
@@ -3163,6 +3174,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 							let quotaFallbackSwitches = 0;
 
 							accountTraversal: while (true) {
+						const traversalResetGeneration = resetRedemptionGeneration;
 						if (cachedAccountManager && cachedAccountManager !== accountManager) {
 							accountManager = cachedAccountManager;
 						} else if (!cachedAccountManager) {
@@ -5011,6 +5023,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 										countdownMessage,
 										undefined,
 										probeUpstreamBlockLifted,
+										traversalResetGeneration,
 									);
 									allRateLimitedRetries++;
 									continue;
