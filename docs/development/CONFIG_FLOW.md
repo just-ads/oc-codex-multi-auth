@@ -96,9 +96,9 @@ daemon:
 | --- | --- |
 | (none) | registers Core only on a fresh install; preserves `provider.openai`; no model catalog |
 | `--server` / `--tui` | opts into Agent tools / the terminal quota panel where supported |
-| `--modern` | compact catalog: 14 base model families + 77 variants |
-| `--full` | modern catalog **plus** 77 explicit selector entries (`gpt-5.5-medium`, …) |
-| `--legacy` | legacy explicit-only catalog (the 77 selector entries) |
+| `--modern` | compact catalog: 15 base model families + 84 variants |
+| `--full` | modern catalog **plus** 84 explicit selector entries (`gpt-5.5-medium`, …) |
+| `--legacy` | legacy explicit-only catalog (the 84 selector entries) |
 | `--dry-run`, `--no-cache-clear` | preview / skip package-cache cleanup |
 
 Templates live in `packages/cli/config/`: `minimal-opencode.json` (plugin-only skeleton),

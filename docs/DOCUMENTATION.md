@@ -44,8 +44,8 @@ docs/
 
 | File | Purpose |
 | --- | --- |
-| `packages/cli/config/opencode-modern.json` | variant-picker template (14 bases / 77 variants) |
-| `packages/cli/config/opencode-legacy.json` | explicit-only template (77 entries) |
+| `packages/cli/config/opencode-modern.json` | variant-picker template (15 bases / 84 variants) |
+| `packages/cli/config/opencode-legacy.json` | explicit-only template (84 entries) |
 | `packages/cli/config/minimal-opencode.json` | minimal debug template |
 | `packages/cli/config/README.md` | template selection + install modes |
 

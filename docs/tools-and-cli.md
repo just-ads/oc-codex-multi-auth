@@ -176,9 +176,9 @@ A `--config-path` naming a `.migrated-to-keychain.<ts>` file is refused for the 
 | `--server` | Also register Server for Agent tools where supported |
 | `--tui` | Also register TUI for the terminal quota panel where supported |
 | `--v2` | Select OpenCode V2 mode; see [V2 package requirements](../README.md#opencode-v2) |
-| `--modern` | Compact modern catalog: 14 base OAuth models + variant presets |
-| `--full` | Compact bases plus 77 explicit selector entries |
-| `--legacy` | Explicit-only catalog: 77 preset model entries |
+| `--modern` | Compact modern catalog: 15 base OAuth models + variant presets |
+| `--full` | Compact bases plus 84 explicit selector entries |
+| `--legacy` | Explicit-only catalog: 84 preset model entries |
 | `--dry-run` | Show changed paths without values or writes |
 | `--no-cache-clear` | Skip clearing the OpenCode plugin cache |
 | `--version` | Print the CLI version |

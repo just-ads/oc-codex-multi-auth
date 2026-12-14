@@ -51,6 +51,8 @@ function collectCurrentDocumentationFiles(): string[] {
 		"skills/oc-codex-setup/SKILL.md",
 		"test/AGENTS.md",
 		"test/README.md",
+		// Release notes are historical snapshots, not current docs: their
+		// catalog counts and package versions should not track the templates.
 		...collectRepoFiles("docs").filter((relativePath) =>
 			!relativePath.startsWith("docs/releases/") && /\.(?:md|yml)$/.test(relativePath),
 		),

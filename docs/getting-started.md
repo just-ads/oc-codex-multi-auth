@@ -18,7 +18,7 @@ Codex/GPT-5/GPT-6 models through `oc-codex-multi-auth`.
 npx -y @ads/oc-codex-multi-auth-cli@latest --modern
 ```
 
-This example runs the installer from the CLI package for OpenCode V1. `--modern` registers the Core backend and writes the compact model catalog: 14 base model families with 77 variants selectable through `--variant`. Alternatives:
+This example runs the installer from the CLI package for OpenCode V1. `--modern` registers the Core backend and writes the compact model catalog: 15 base model families with 84 variants selectable through `--variant`. Alternatives:
 
 | Flag | Use it when |
 | --- | --- |
