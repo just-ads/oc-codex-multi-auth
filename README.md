@@ -155,14 +155,16 @@ oc-codex-multi-auth status      # pool summary + storagePath
 oc-codex-multi-auth list        # accounts, --tag <name> to filter
 oc-codex-multi-auth limits      # 5h/weekly usage; --sort account|usage|reset --asc|--desc --refresh
 oc-codex-multi-auth warm        # open every enabled account's usage window
-oc-codex-multi-auth cleanup     # preview native logins outside visible pools (V2; not proof of removal)
+oc-codex-multi-auth cleanup     # preview native Codex logins by pool match (V2; no sign-outs)
 oc-codex-multi-auth doctor      # diagnostics; --deep, --fix
 oc-codex-multi-auth diag        # alias for doctor --deep
 oc-codex-multi-auth health      # local token/account health
 oc-codex-multi-auth dashboard   # dashboard guidance
 ```
 
-Except for `cleanup`, these accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. For the cleanup scan boundaries and interactive `--confirm` selection, see the [CLI guide](packages/cli/README.md#review-native-codex-logins-cleanup-opencode-v2). Without the binary on your `PATH`, use `npx -y @ads/oc-codex-multi-auth-cli@latest status --json`.
+Except for `cleanup`, these accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Without the binary on your `PATH`, use `npx -y @ads/oc-codex-multi-auth-cli@latest status --json`.
+
+`cleanup` groups recognized native Codex OAuth logins into in-pool (protected), unconfirmed (not selectable), and candidates. Duplicate out-of-pool seats are marked and can be selected individually. With `--confirm`, explicitly type `all` or candidate row numbers in a TTY; there is no `--yes` or `--all` flag. Selection applies only to that run's preview, and each selected credential is rechecked before sign-out. See the [CLI guide](packages/cli/README.md#review-native-codex-logins-cleanup-opencode-v2) for scan boundaries.
 
 ## Rotation, in one paragraph
 

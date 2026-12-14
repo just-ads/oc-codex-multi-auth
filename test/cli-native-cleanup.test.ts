@@ -83,6 +83,24 @@ function fixture(initialList: string, selection = "") {
 }
 
 describe("native Codex credential cleanup", () => {
+	it("previews all eight outside credentials alongside five fully corroborated organization seats", async () => {
+		const pooled = Array.from({ length: 5 }, (_, i) => oauthCredential(`cred_p${i}`, `POOL_${i}`));
+		const outside = Array.from({ length: 8 }, (_, i) => oauthCredential(`cred_x${i}`, `OUT_${Math.min(5, i)}`));
+		const { scanPools, run, output, deletions } = fixture(credentials(...[...pooled, ...outside].map((r) => ({
+			...r, value: { ...r.value, methodID: "codex-multi-0", refresh: `FAKE_REFRESH_${r.id}` },
+		}))));
+		scanPools.mockResolvedValue({ scope: "fixture", accounts: pooled.map((_, i) => ({ ...poolAccount,
+			organizationId: "FAKE_ORG", accountUserId: `POOL_${i}`, accessToken: accessToken(`POOL_${i}`, "POOL"),
+		})) });
+		await run();
+		expect(output().match(/^\d+\. (\w+)/gm)).toEqual(outside.map((r, i) => `${i + 1}. ${r.id}`));
+		expect(output()).toContain("In visible pools: 5; unconfirmed: 0; candidates: 8");
+		const repeated = output().split("\n").filter((line) => line.includes("duplicate seat"));
+		expect(repeated).toHaveLength(3);
+		expect(repeated[0]).toMatch(/seat reference [0-9a-f]{12}\b/);
+		expect(new Set(repeated.map((line) => line.match(/seat reference (\w+)/)?.[1])).size).toBe(1);
+		expect(deletions()).toEqual([]);
+	});
 	it.each([["--yes"], ["--all"], ["--confirm", "--yes"]])("rejects unsupported flags before reading pools or credentials (%s)", async (...flags) => {
 		const { api, scanPools, run } = fixture(credentials(first), "1");
 		expect((await run(...flags)).exitCode).toBe(1);
@@ -90,7 +108,7 @@ describe("native Codex credential cleanup", () => {
 		expect(api).not.toHaveBeenCalled();
 	});
 
-	it.each(["", "*", "1-2", "1 1"])("never signs out for an empty, wildcard, range or duplicate selection (%s)", async (selection) => {
+	it.each(["", "*", "1-2", "1 1", "ALL", "all 1"])("never signs out for an empty or invalid selection (%s)", async (selection) => {
 		const { run, deletions } = fixture(credentials(first, second), selection);
 		await run("--confirm");
 		expect(deletions()).toHaveLength(0);
@@ -103,12 +121,33 @@ describe("native Codex credential cleanup", () => {
 		expect(deletions()).toHaveLength(0);
 	});
 
-	it("omits duplicated identities and conflicting service routing metadata", async () => {
-		const { choose, deletions, run } = fixture(credentials(first, { ...first, id: "duplicate" },
-			{ ...second, value: { ...second.value, metadata: { accountID: "OTHER_WORKSPACE" } } }), "1");
+	it("protects duplicate pooled seats and seats with conflicting service routing metadata", async () => {
+		const { choose, deletions, run, output } = fixture(credentials(protectedCredential, { ...protectedCredential, id: "duplicate" }, second,
+			{ ...second, id: "conflict", value: { ...second.value, metadata: { accountID: "OTHER_WORKSPACE" } } }), "all");
 		await run("--confirm");
+		expect(output()).toContain("In visible pools: 2; unconfirmed: 2; candidates: 0");
 		expect(choose).not.toHaveBeenCalled();
 		expect(deletions()).toHaveLength(0);
+	});
+	it.each([
+		{ organizationId: "FAKE_ORG", accountUserId: undefined },
+		{ organizationId: "FAKE_ORG", accountId: "OTHER_WORKSPACE" },
+		{ organizationId: "FAKE_ORG", accountIdSource: "org" },
+		{ accountIdSource: "manual" },
+	])("does not offer logins when a pool override is uncertain (%o)", async (override) => {
+		const { run, output, scanPools } = fixture(credentials(first));
+		scanPools.mockResolvedValue({ accounts: [{ ...poolAccount, ...override }], scope: "fixture" });
+		await run();
+		expect(output()).toContain("In visible pools: 0; unconfirmed: 1; candidates: 0");
+	});
+	it("all selects the original per-credential IDs, not new logins or all members of a seat", async () => {
+		const duplicate = { ...first, id: "duplicate" };
+		const added = { ...first, id: "added" };
+		const { run, api, deletions, scanPools } = fixture(credentials(added, duplicate), "all");
+		api.mockResolvedValueOnce(credentials(first, duplicate)).mockResolvedValueOnce(credentials(duplicate, added, first));
+		expect((await run("--confirm")).exitCode).toBe(0);
+		expect(deletions()).toEqual([["DELETE", `${listPath}/${first.id}`], ["DELETE", `${listPath}/${duplicate.id}`]]);
+		expect(scanPools).toHaveBeenCalledTimes(3);
 	});
 
 	it.skipIf(process.platform === "win32")("uses the same CLI context for GET and bodyless DELETE (fake executable)", async () => {
@@ -139,6 +178,7 @@ describe("native Codex credential cleanup", () => {
 		expect(api.mock.calls).toEqual([["GET", listPath]]);
 		expect(choose).not.toHaveBeenCalled();
 		expect(output().match(/^\s*\d+\.\s+\S+/gm)).toEqual(["1. cred_A"]);
+		expect(output()).toContain("In visible pools: 1; unconfirmed: 1; candidates: 1");
 		for (const secret of [nativeLabel, "native@example.invalid", first.value.access, nativeRefresh,
 			poolEmail, poolAccount.accessToken, poolRefresh, apiKey]) {
 			expect(output()).not.toContain(secret);

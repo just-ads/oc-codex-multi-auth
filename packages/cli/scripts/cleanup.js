@@ -7,7 +7,12 @@ import { CleanupPoolScanError, scanCleanupPools } from "./cleanup-pools.js";
 
 const exec = promisify(execFile);
 const warning = "Outside visible pools does not mean previously removed: these may be independent, active logins. Other homes, machines, custom pools, keychain-only accounts and unvisited legacy projects are not covered.";
-const help = `Usage: oc-codex-multi-auth cleanup [--confirm]\nPreview only by default. --confirm requires a terminal and explicit row numbers from the current preview. No select-all, ranges or automatic confirmation.\nUses OpenCode V2 CLI service discovery (no server override). Checks local global and namespaced project JSON pools, flagged stores and ancestor legacy files. Known OpenAI Codex OAuth logins need both workspace and member IDs; incomplete or conflicting pool identities can suppress candidates. API keys and other integrations are never selected.\n${warning}\nKeychain mode, migration markers, pending writes and pool or service read errors stop cleanup. Before each logout the selected credential and visible pools are rechecked; there is no atomic cross-store transaction. Logging out a native credential can interrupt active use. No pool edits, rollback or automatic retry.`;
+const help = `Usage: oc-codex-multi-auth cleanup [--confirm]
+Preview only by default. With --confirm, enter row numbers in the terminal or type all to select every candidate in that preview. No ranges, --all or --yes.
+Counts cover known OpenAI Codex OAuth logins: in visible pools, unconfirmed, or candidates. Candidates sharing a seat are marked as duplicates and can be selected separately. API keys and other integrations are never selected.
+Uses OpenCode V2 CLI service discovery (no server override). Checks local global and namespaced project JSON pools, flagged stores and ancestor legacy files. Known OpenAI Codex OAuth logins need both workspace and member IDs; incomplete or conflicting pool identities can suppress candidates.
+${warning}
+Keychain mode, migration markers, pending writes and pool or service read errors stop cleanup. Before each logout the selected credential and visible pools are rechecked; there is no atomic cross-store transaction. Logging out a native credential can interrupt active use. No pool edits, rollback or automatic retry.`;
 
 // Keep the cwd and environment fixed for every request. Neither child stream
 // nor an execFile error (which contains both streams) may reach CLI output.
@@ -21,7 +26,7 @@ async function chooseRows() {
 	if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error();
 	const terminal = createInterface({ input: process.stdin, output: process.stdout });
 	try {
-		return await terminal.question("Enter individual row numbers to sign out, separated by spaces (Enter cancels): ");
+		return await terminal.question("Enter row numbers separated by spaces, or type all for every candidate shown (Enter cancels): ");
 	} finally { terminal.close(); }
 }
 
@@ -33,34 +38,53 @@ const sameGrant = (a, b) => a.workspace === b.workspace && a.member === b.member
 function candidates(rows, accounts, { isNativeCodexMethod, nativeCodexClaims }) {
 	const native = [];
 	const ids = new Set();
-	const identities = new Map();
+	let known = 0;
+	const uncertainSeats = new Set();
 	for (const row of rows) {
 		if (!row || typeof row.id !== "string" || ids.has(row.id) || typeof row.integrationID !== "string" || !row.value || typeof row.value.type !== "string") throw new Error();
 		ids.add(row.id);
 		const v = row.value;
 		if (row.integrationID !== "openai" || v.type !== "oauth" || !isNativeCodexMethod(v.methodID)) continue;
+		known++;
 		if (!safeID(row.id) || typeof row.active !== "boolean" || typeof v.access !== "string" || !v.access || typeof v.refresh !== "string" || !v.refresh.trim() || !Number.isSafeInteger(v.expires) || v.expires < 0) continue;
 		const { workspace, member } = nativeCodexClaims(v.access);
 		if (!safeID(workspace) || !safeID(member)) continue;
 		const key = JSON.stringify([workspace, member]);
-		identities.set(key, (identities.get(key) ?? 0) + 1);
 		// OpenCode's browser/headless methods may separately route by
 		// metadata.accountID. Do not trust a default JWT workspace over it,
 		// or infer the meaning of metadata from an unfamiliar host version.
 		if (v.metadata !== undefined && (!v.metadata || typeof v.metadata !== "object" || Array.isArray(v.metadata) ||
-			Object.keys(v.metadata).some((k) => k !== "accountID" || v.metadata.accountID !== workspace))) continue;
+			Object.keys(v.metadata).some((k) => k !== "accountID" || v.metadata.accountID !== workspace))) {
+			uncertainSeats.add(key);
+			continue;
+		}
 		native.push({ id: row.id, key, workspace, member, value: v, active: row.active });
 	}
 	const protectedRows = accounts.map((account) => {
 		const claims = nativeCodexClaims(account.accessToken);
-		const ambiguous = account.organizationId || account.accountIdSource === "org" || account.accountIdSource === "manual" ||
+		const corroborated = safeID(claims.workspace) && claims.workspace === account.accountId &&
+			safeID(claims.member) && claims.member === account.accountUserId;
+		const ambiguous = (account.organizationId && !corroborated) || account.accountIdSource === "org" || account.accountIdSource === "manual" ||
 			(account.accountId && claims.workspace && account.accountId !== claims.workspace) ||
 			(account.accountUserId && claims.member && account.accountUserId !== claims.member);
 		return { account, ambiguous, workspace: account.accountId ?? claims.workspace, member: account.accountUserId ?? claims.member };
 	});
-	return native.filter((n) => identities.get(n.key) === 1 && !protectedRows.some((p) =>
-		p.ambiguous || p.account.refreshToken === n.value.refresh || p.account.accessToken === n.value.access ||
-		((!safeID(p.workspace) || p.workspace === n.workspace) && (!safeID(p.member) || p.member === n.member))));
+	let inPool = 0;
+	const outside = [];
+	const counts = new Map();
+	for (const n of native) {
+		if (protectedRows.some((p) => p.account.refreshToken === n.value.refresh || p.account.accessToken === n.value.access ||
+			(!p.ambiguous && p.workspace === n.workspace && p.member === n.member))) {
+			inPool++;
+			uncertainSeats.add(n.key); // Never offer a sibling of a grant matched by token alone.
+		} else if (!protectedRows.some((p) => p.ambiguous ||
+			((!safeID(p.workspace) || p.workspace === n.workspace) && (!safeID(p.member) || p.member === n.member)))) {
+			outside.push(n);
+			counts.set(n.key, (counts.get(n.key) ?? 0) + 1);
+		}
+	}
+	const preview = outside.filter((n) => !uncertainSeats.has(n.key));
+	return { preview, counts, inPool, unconfirmed: known - inPool - preview.length };
 }
 
 export async function runCleanup(argv, options = {}) {
@@ -86,22 +110,21 @@ export async function runCleanup(argv, options = {}) {
 			return candidates(data, pool.accounts, identity);
 		}
 		write(warning);
-		const preview = await snapshot(true);
-		write(`Possible native logins outside visible pools: ${preview.length}`);
-		preview.forEach((n, index) => write(`${index + 1}. ${n.id}${n.active ? " (active)" : ""}  workspace ${masked(n.workspace)}  member ${masked(n.member)}  seat reference ${ref(n.key)}`));
+		const { preview, counts, inPool, unconfirmed } = await snapshot(true);
+		write(`Known Codex OAuth logins — In visible pools: ${inPool}; unconfirmed: ${unconfirmed}; candidates: ${preview.length}.`);
+		preview.forEach((n, index) => write(`${index + 1}. ${n.id}${n.active ? " (active)" : ""}  workspace ${masked(n.workspace)}  member ${masked(n.member)}  seat reference ${ref(n.key)}${counts.get(n.key) > 1 ? " (duplicate seat)" : ""}`));
 		if (!preview.length || !argv.length) {
-			write(preview.length ? "No changes made. Use cleanup --confirm to select individual logins in a fresh preview." : "No changes made.");
+			write(preview.length ? "No changes made. Use cleanup --confirm to select logins in a fresh preview." : "No changes made.");
 			return done(0);
 		}
 		failure = "Explicit selection in an interactive terminal is required.";
 		const answer = (await (options.choose ?? chooseRows)()).trim();
 		if (!answer) { write("Cancelled; no changes made."); return done(0); }
-		const words = answer.split(/\s+/);
-		const selected = words.map((s) => /^[1-9]\d*$/.test(s) && preview[Number(s) - 1]);
-		failure = "Invalid selection: enter distinct row numbers from this preview only.";
+		const selected = answer === "all" ? preview : answer.split(/\s+/).map((s) => /^[1-9]\d*$/.test(s) && preview[Number(s) - 1]);
+		failure = "Invalid selection: enter distinct row numbers from this preview or type all.";
 		if (selected.some((n) => !n) || new Set(selected).size !== selected.length) throw new Error();
 		for (const n of selected) {
-			const current = (await snapshot(false)).find((c) => c.id === n.id);
+			const current = (await snapshot(false)).preview.find((c) => c.id === n.id);
 			failure = "Selected login changed or is no longer a candidate. Run a fresh preview.";
 			if (!current || !sameGrant(n, current)) throw new Error();
 			failure = "OpenCode logout did not return a confirmed success. Check a fresh preview before retrying.";
