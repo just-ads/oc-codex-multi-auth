@@ -25,7 +25,8 @@ import { getSubscriptionCachePath, loadSubscriptionCache, readSubscriptionSnapsh
 import { invalidateTuiQuotaOverviewAccount, mergeTuiQuotaOverviewAccounts, readTuiQuotaOverviewSnapshot, TUI_QUOTA_OVERVIEW_CACHE_FILE, type TuiQuotaOverviewAccount, type TuiQuotaOverviewSnapshot } from "./lib/tui-quota-cache.js";
 import { fetchReadOnlyOverviewAccount } from "./lib/tui-quota-overview.js";
 import { sanitizeDisplayText } from "./lib/ui/display-text.js";
-import { CodexQuotaRpc } from "./quota-rpc.js";
+import { CodexQuotaRpc, type DesktopNativeLogin } from "./quota-rpc.js";
+import { findDesktopNativeLogin, mayShareDesktopLogin } from "./lib/desktop-native-signout.js";
 
 const REFRESH_INTERVAL_MS = 5 * 60_000;
 const redeemingAccounts = new Set<string>();
@@ -304,13 +305,21 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 			});
 			return { accounts, stale, ...(refreshTargetStale ? { refreshTargetStale: true as const } : {}) };
 		}),
-		updateAccount: (input) => run(async (): Promise<{ outcome: "updated" | "stale" | "failed" }> => {
+		updateAccount: (input) => run(async (): Promise<{ outcome: "updated" | "stale" | "failed"; native?: DesktopNativeLogin }> => {
 			const { index, target, action } = input;
 			if ((action === "remove" && input.confirm !== true) || !Number.isSafeInteger(index) || index < 1 || !["remove", "enable", "disable"].includes(action)) {
 				return { outcome: "failed" };
 			}
 			try {
 				// Resolve runtime locations without the transaction's path pin, but
+				let native: DesktopNativeLogin | undefined;
+				if (action === "remove") {
+					const selected = (await readPool())?.accounts[index - 1];
+					if (!selected || target !== accountTarget(index, selected)) return { outcome: "stale" };
+					// Host resolution can refresh credentials. Do it outside the pool lock,
+					// then recheck the confirmed selection under the lock before removing.
+					native = await findDesktopNativeLogin(context.integration, selected, context.location.directory);
+				}
 				// retire their old managers before the next writer acquires the lease.
 				const adopt = AsyncLocalStorage.bind(adoptDesktopPoolChange);
 				const updated = await withAccountStorageTransaction(async (pool, persist) => {
@@ -319,7 +328,12 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 					if (!pool || !account || target !== accountTarget(index, account)) return false;
 					if (action !== "remove" && (action === "disable") === (account.enabled === false)) return false;
 					const cleared = action === "enable" && account.cooldownReason === "auth-failure" ? [{ ...account }] : undefined;
-					if (action === "remove") pool.accounts.splice(slot, 1);
+					if (action === "remove") {
+						if (native?.status === "matched" && pool.accounts.some((row, i) => i !== slot && mayShareDesktopLogin(account, row))) {
+							native = { status: "ambiguous" };
+						}
+						pool.accounts.splice(slot, 1);
+					}
 					else if (action === "disable") account.enabled = false;
 					else {
 						delete account.enabled;
@@ -345,7 +359,7 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 					adopt(getStoragePath(), pool, cleared);
 					return true;
 				});
-				return { outcome: updated ? "updated" : "stale" };
+				return updated ? { outcome: "updated", ...(native && { native }) } : { outcome: "stale" };
 			} catch {
 				return { outcome: "failed" };
 			}

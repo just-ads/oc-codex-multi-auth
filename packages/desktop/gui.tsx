@@ -122,6 +122,17 @@ const accountActions = {
 
 type AccountAction = keyof typeof accountActions | "disable" | "enable";
 
+async function signOutNative(client: MountedSession["server"]["client"], credentialID: string): Promise<"success" | "unavailable" | "uncertain"> {
+	if (typeof client.credential?.remove !== "function") return "unavailable";
+	try {
+		await client.credential.remove({ credentialID });
+		return "success";
+	} catch {
+		// The server may have received the DELETE even if the response did not arrive.
+		return "uncertain";
+	}
+}
+
 function ResetCredits(props: { account: Account; busy: boolean; run: () => void; t: Translate }) {
 	const disabled = () => props.busy || !props.account.enabled || !props.account.resetCredits || !props.account.resetTarget;
 	return <div style={{ ...controls, "justify-content": "space-between" }}>
@@ -379,7 +390,8 @@ export default Plugin.define({
 							setLoading(true);
 							if (action === "enable" || action === "disable") setPendingAccountToggle({ target, action });
 							setAccountNotice(undefined);
-							const rpc = session.server.client.rpc(CodexQuotaRpc);
+							const client = session.server.client;
+							const rpc = client.rpc(CodexQuotaRpc);
 							const options = { location, signal: controller.signal };
 							const input = { index, target };
 							if (action === "reset") {
@@ -388,14 +400,18 @@ export default Plugin.define({
 								showNotice(`reset.${outcome}`, { index });
 								return;
 							}
-							const { outcome } = await rpc.updateAccount(action === "remove"
-								? { ...input, action, confirm: true }
-								: { ...input, action }, options);
-							if (controller.signal.aborted) return;
-							const updated = { remove: "account.removed", disable: "account.disabledNotice", enable: "account.enabledNotice" } as const;
-							if (outcome === "updated") {
-								showNotice(updated[action], { index });
-								if (action === "remove") {
+							if (action === "remove") {
+								// Once submitted, both legs must finish on this client even if the panel closes.
+								const { outcome, native } = await rpc.updateAccount({ ...input, action, confirm: true }, { location });
+								if (outcome !== "updated") {
+									if (!controller.signal.aborted) showNotice(`account.${outcome}`);
+									return;
+								}
+								const signOut = native?.status === "matched"
+									? signOutNative(client, native.credentialID)
+									: Promise.resolve(native?.status ?? "unavailable");
+								if (!controller.signal.aborted) {
+									showNotice("account.removed", { index });
 									// The pool has changed; do not wait for live quota requests to update its count.
 									++requestVersion;
 									try {
@@ -405,6 +421,14 @@ export default Plugin.define({
 										// The follow-up refresh below can still update the snapshot.
 									}
 								}
+								const status = await signOut;
+								if (!controller.signal.aborted) showNotice(`account.signOut.${status}`, { index });
+								return;
+							}
+							const { outcome } = await rpc.updateAccount({ ...input, action }, options);
+							if (controller.signal.aborted) return;
+							if (outcome === "updated") {
+								showNotice(action === "disable" ? "account.disabledNotice" : "account.enabledNotice", { index });
 							} else showNotice(`account.${outcome}`);
 						} catch {
 							if (!controller.signal.aborted) showNotice(submitted ? "operation.uncertain" : "operation.dialogFailed");

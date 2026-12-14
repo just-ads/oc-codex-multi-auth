@@ -664,7 +664,9 @@ it("persists removal and remaps the global and per-family active indexes to surv
 	const { quota, updateAccount, poolPath } = await fixture([account, otherAccount, third, fourth], {}, {
 		activeIndex: 3, activeIndexByFamily: { codex: 0, "gpt-6-sol": 2 },
 	});
-	expect(await updateAccount(await accountUpdateInput(quota, "remove", 2))).toEqual({ outcome: "updated" });
+	expect(await updateAccount(await accountUpdateInput(quota, "remove", 2))).toEqual({
+		outcome: "updated", native: { status: "unavailable" },
+	});
 	expect(JSON.parse(await readFile(poolPath, "utf8"))).toMatchObject({
 		version: 3,
 		accounts: [account, third, fourth],

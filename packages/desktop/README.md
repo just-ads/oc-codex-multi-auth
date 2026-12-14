@@ -26,7 +26,7 @@ Open **Codex quota** to see the remaining 5-hour and weekly quota and reset time
 
 The panel follows OpenCode's interface language. English and Simplified Chinese are supported, with English used for other languages.
 
-Use **Disable** to keep an account in the pool without routing new requests through it, or **Enable** to restore it. Neither prompts for confirmation. **Delete** removes the account from the pool. Deleting an account and redeeming a reset card both require confirmation in an OpenCode dialog.
+Use **Disable** to stop routing new requests through an account without signing it out, or **Enable** to restore it. Neither prompts for confirmation. **Delete** asks for confirmation, removes the pool entry and signs out its matching OpenCode login on the session’s server. Other projects using that login may need to sign in again. If the login cannot be uniquely identified, the pool entry is still removed and no native login is deleted. The panel reports the two outcomes separately.
 
 The account type appears in the top right of each card when known. Below weekly quota, **Reset cards** shows how many cards are available. **Reset** is disabled when there are none or the count is unknown. Confirming a reset spends the earliest-expiring available card and requests updated quota; it cannot be undone.
 

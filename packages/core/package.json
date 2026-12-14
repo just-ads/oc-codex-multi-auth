@@ -13,6 +13,10 @@
       "types": "./dist/quota-rpc.d.ts",
       "import": "./dist/quota-rpc.js"
     },
+    "./native-codex-identity": {
+      "types": "./dist/lib/native-codex-identity.d.ts",
+      "import": "./dist/lib/native-codex-identity.js"
+    },
     "./rotation": {
       "types": "./dist/rotation.d.ts",
       "import": "./dist/rotation.js"

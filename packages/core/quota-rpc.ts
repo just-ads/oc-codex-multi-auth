@@ -5,6 +5,11 @@ import { refreshErrorCodes } from "./lib/refresh-error.js";
 const quotaWindow = z.object({ remainingPercent: z.number().nullable(), resetAt: z.number().nullable() });
 const refreshError = z.enum(refreshErrorCodes);
 const accountSelection = z.object({ index: z.number().int().positive(), target: z.string().min(1) });
+const nativeLogin = z.union([
+	z.object({ status: z.literal("matched"), credentialID: z.string().min(1) }),
+	z.object({ status: z.enum(["none", "ambiguous", "unavailable"]) }),
+]);
+export type DesktopNativeLogin = z.infer<typeof nativeLogin>;
 
 export const CodexQuotaRpc = Rpc.define({
 	id: "oc-codex-multi-auth-desktop",
@@ -30,7 +35,7 @@ export const CodexQuotaRpc = Rpc.define({
 				accountSelection.extend({ action: z.literal("disable") }),
 				accountSelection.extend({ action: z.literal("enable") }),
 			]),
-			output: z.object({ outcome: z.enum(["updated", "stale", "failed"]) }),
+			output: z.object({ outcome: z.enum(["updated", "stale", "failed"]), native: nativeLogin.optional() }),
 		},
 		redeemResetCredit: {
 			input: z.object({ index: z.number().int().positive(), target: z.string().min(1), confirm: z.literal(true) }),
