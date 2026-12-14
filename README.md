@@ -155,13 +155,14 @@ oc-codex-multi-auth status      # pool summary + storagePath
 oc-codex-multi-auth list        # accounts, --tag <name> to filter
 oc-codex-multi-auth limits      # 5h/weekly usage; --sort account|usage|reset --asc|--desc --refresh
 oc-codex-multi-auth warm        # open every enabled account's usage window
+oc-codex-multi-auth cleanup     # preview native logins outside visible pools (V2; not proof of removal)
 oc-codex-multi-auth doctor      # diagnostics; --deep, --fix
 oc-codex-multi-auth diag        # alias for doctor --deep
 oc-codex-multi-auth health      # local token/account health
 oc-codex-multi-auth dashboard   # dashboard guidance
 ```
 
-These accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. Without the binary on your `PATH`, use `npx -y @ads/oc-codex-multi-auth-cli@latest status --json`.
+Except for `cleanup`, these accept `--json` and `--config-path <file>` (`install`/`update` reject `--config-path`); `status`/`list`/`limits` redact identifiers unless `--include-sensitive` is passed. For the cleanup scan boundaries and interactive `--confirm` selection, see the [CLI guide](packages/cli/README.md#review-native-codex-logins-cleanup-opencode-v2). Without the binary on your `PATH`, use `npx -y @ads/oc-codex-multi-auth-cli@latest status --json`.
 
 ## Rotation, in one paragraph
 

@@ -33,7 +33,7 @@ const STALE_MANAGED_MODEL_KEYS = new Set([
 	...["low", "medium", "high", "xhigh"].map((e) => `gpt-5.1-codex-max-${e}`),
 	...["medium", "high"].map((e) => `gpt-5.1-codex-mini-${e}`),
 ]);
-const STANDALONE_COMMANDS = new Set(["doctor", "status", "list", "limits", "dashboard", "health", "diag", "warm", "rotation"]);
+const STANDALONE_COMMANDS = new Set(["doctor", "status", "list", "limits", "dashboard", "health", "diag", "warm", "rotation", "cleanup"]);
 const INSTALLER_COMMANDS = new Set(["install"]);
 const UPDATE_COMMANDS = new Set(["update"]);
 
@@ -156,6 +156,7 @@ function printHelp(write = console.log) {
 		"  doctor              Run local account/config diagnostics\n" +
 		"  status              Show account/config status\n" +
 		"  list                List configured accounts\n" +
+		"  cleanup             Preview possible native Codex logins outside visible pools; see cleanup --help\n" +
 		"  limits              Show 5-hour and weekly usage for each account\n" +
 		"  dashboard           Print dashboard guidance\n" +
 		"  health              Check local token/account health\n" +
@@ -2599,6 +2600,10 @@ function printLimitsResult(payload, json, render) {
 }
 
 export async function runStandaloneCommand(command, argv = [], options = {}) {
+	if (command === "cleanup") {
+		const { runCleanup } = await import("./cleanup.js");
+		return runCleanup(argv, options);
+	}
 	if (command === "rotation") {
 		const { runRotationValidate } = await import("./rotation-validate.js");
 		return runRotationValidate(argv);
