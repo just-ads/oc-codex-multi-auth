@@ -197,7 +197,7 @@ describe("accounts live reload", () => {
 		const seeded = { ...storage(true), accounts: [storage(true).accounts[0],
 			{ ...storage(true).accounts[0], accountId: "other-account", refreshToken: "other-refresh" }] };
 		await run(() => saveAccounts(seeded));
-		const manager = new AccountManager(undefined, seeded);
+		const manager = run(() => new AccountManager(undefined, seeded));
 		const first = manager.setActiveIndex(0);
 		const other = manager.setActiveIndex(1);
 		if (!first || !other || !captured.context) throw new Error("Missing fixture accounts");

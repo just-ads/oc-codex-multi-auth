@@ -7,7 +7,6 @@ import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
 import {
 	loadAccounts,
 	withAccountStorageTransaction,
-	AccountManager,
 	logWarn,
 	getWorkspaceIdentityKey,
 	formatUiHeader,
@@ -30,8 +29,6 @@ export function createCodexTagTool(ctx: ToolContext): ToolDefinition {
 		resolveMaskEmail,
 		getStatusMarker,
 		normalizeAccountTags,
-		cachedAccountManagerRef,
-		accountManagerPromiseRef,
 	} = ctx;
 	const definition = tool({
 		description: "Set or clear account tags for filtering and grouping.",
@@ -150,11 +147,7 @@ export function createCodexTagTool(ctx: ToolContext): ToolDefinition {
 				return "Tag update failed to persist. Changes may be lost on restart.";
 			}
 
-			if (cachedAccountManagerRef.current) {
-				const reloadedManager = await AccountManager.loadFromDisk();
-				cachedAccountManagerRef.current = reloadedManager;
-				accountManagerPromiseRef.current = Promise.resolve(reloadedManager);
-			}
+			await ctx.reloadAccountManagerAfterWrite();
 
 			const accountLabel = formatCommandAccountLabel(persistedAccount, targetIndex, {
 				maskEmail,

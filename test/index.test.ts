@@ -526,6 +526,10 @@ vi.mock("../packages/core/lib/accounts.js", () => {
 			return new MockAccountManager();
 		}
 
+		getCurrentAccount() {
+			return mockStorage.accounts[mockStorage.activeIndex] ? { index: mockStorage.activeIndex } : null;
+		}
+
 		getAccountCount() {
 			return this.accounts.length;
 		}

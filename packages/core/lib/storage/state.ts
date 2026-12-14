@@ -101,7 +101,7 @@ export function bindStorageCallback<T>(callback: () => T): () => T {
  * inside the pin still applies — but to the real scope, where it takes effect
  * only after the pin is released.
  */
-export function withPinnedStorageScope<T>(operation: () => T): T {
+export function captureStorageScope() {
   const current = state();
   const snapshot: ReturnType<typeof newStorageState> = {
     currentStoragePath: current.currentStoragePath,
@@ -111,7 +111,14 @@ export function withPinnedStorageScope<T>(operation: () => T): T {
     // targets the real scope, so this set is never populated.
     storagePathListeners: new Set<() => void>(),
   };
-  return pinnedScope.run(snapshot, operation);
+  return {
+    path: getStoragePath(),
+    run: <T>(operation: () => T): T => pinnedScope.run(snapshot, operation),
+  };
+}
+
+export function withPinnedStorageScope<T>(operation: () => T): T {
+  return captureStorageScope().run(operation);
 }
 
 /** Listen only for path changes in the current storage scope. */

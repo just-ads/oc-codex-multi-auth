@@ -7,7 +7,6 @@ import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
 import {
 	loadAccounts,
 	withAccountStorageTransaction,
-	AccountManager,
 	logWarn,
 	MODEL_FAMILIES,
 	clearTuiQuotaSnapshot,
@@ -26,8 +25,7 @@ export function createCodexSwitchTool(ctx: ToolContext): ToolDefinition {
 		formatCommandAccountLabel,
 		resolveMaskEmail,
 		getStatusMarker,
-		cachedAccountManagerRef,
-		accountManagerPromiseRef,
+		prepareAccountSwitch,
 	} = ctx;
 	const definition = tool({
 		description:
@@ -40,7 +38,8 @@ export function createCodexSwitchTool(ctx: ToolContext): ToolDefinition {
 					"Account number to switch to (1-based, e.g., 1 for first account)",
 				),
 		},
-		async execute({ index }: { index?: number } = {}) {
+		async execute({ index }: { index?: number } = {}, context) {
+			const switchAccount = prepareAccountSwitch();
 			const ui = resolveUiRuntime();
 			const maskEmail = resolveMaskEmail();
 			// This read is only used to render the "no accounts" / interactive
@@ -103,8 +102,10 @@ export function createCodexSwitchTool(ctx: ToolContext): ToolDefinition {
 				| { kind: "save-failed"; label: string }
 				| { kind: "ok"; label: string };
 
-			const outcome = await withAccountStorageTransaction<SwitchOutcome>(
+			const persistSwitch = (check: () => void, committed: (index: number) => void) =>
+				withAccountStorageTransaction<SwitchOutcome>(
 				async (current, persist) => {
+					check();
 					const accounts = current?.accounts ?? [];
 					const targetIndex = (resolvedIndex ?? 0) - 1;
 					if (
@@ -145,9 +146,19 @@ export function createCodexSwitchTool(ctx: ToolContext): ToolDefinition {
 						});
 						return { kind: "save-failed", label };
 					}
+					committed(targetIndex);
 					return { kind: "ok", label };
 				},
 			);
+			const outcome = await switchAccount(async (check, committed) => {
+				const result = await persistSwitch(check, committed);
+				if (result.kind === "ok") {
+					try { await clearTuiQuotaSnapshot(); }
+					catch (error) { logWarn("Failed to clear TUI quota cache after account switch", { error: String(error) }); }
+				}
+				return result;
+			}, context?.abort);
+			if (!outcome) return "Account pool changed during switch; check the active account.";
 
 			if (outcome.kind === "invalid") {
 				if (ui.v2Enabled) {
@@ -187,20 +198,6 @@ export function createCodexSwitchTool(ctx: ToolContext): ToolDefinition {
 					].join("\n");
 				}
 				return `Failed to switch to ${outcome.label}: account storage could not be updated.`;
-			}
-
-			try {
-				await clearTuiQuotaSnapshot();
-			} catch (cacheError) {
-				logWarn("Failed to clear TUI quota cache after account switch", {
-					error: String(cacheError),
-				});
-			}
-
-			if (cachedAccountManagerRef.current) {
-				const reloadedManager = await AccountManager.loadFromDisk();
-				cachedAccountManagerRef.current = reloadedManager;
-				accountManagerPromiseRef.current = Promise.resolve(reloadedManager);
 			}
 
 			if (ui.v2Enabled) {

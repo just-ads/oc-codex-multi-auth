@@ -67,8 +67,7 @@ function buildCtx(maskEmail: boolean): ToolContext {
 		getStatusMarker: () => "[ok]",
 		promptAccountIndexSelection: vi.fn(async () => null),
 		supportsInteractiveMenus: () => false,
-		cachedAccountManagerRef: { current: null },
-		accountManagerPromiseRef: { current: null },
+		reloadAccountManagerAfterWrite: vi.fn().mockResolvedValue(undefined),
 	};
 	return ctx as unknown as ToolContext;
 }

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
 import { adoptDesktopPoolChange } from "./activation.js";
+import { AccountManager } from "./lib/accounts.js";
 import { observeResetRecovery } from "./lib/accounts/reset-recovery.js";
 import type { ToolContext } from "./lib/tool-context.js";
 import { resolveDisplayEmail } from "./lib/account-display.js";
@@ -311,7 +312,6 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 				return { outcome: "failed" };
 			}
 			try {
-				// Resolve runtime locations without the transaction's path pin, but
 				let native: DesktopNativeLogin | undefined;
 				if (action === "remove") {
 					const selected = (await readPool())?.accounts[index - 1];
@@ -320,13 +320,17 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 					// then recheck the confirmed selection under the lock before removing.
 					native = await findDesktopNativeLogin(context.integration, selected, context.location.directory);
 				}
+				// Resolve runtime locations without the transaction's path pin, but
 				// retire their old managers before the next writer acquires the lease.
 				const adopt = AsyncLocalStorage.bind(adoptDesktopPoolChange);
 				const updated = await withAccountStorageTransaction(async (pool, persist) => {
 					const slot = index - 1;
 					const account = pool?.accounts[slot];
 					if (!pool || !account || target !== accountTarget(index, account)) return false;
-					if (action !== "remove" && (action === "disable") === (account.enabled === false)) return false;
+					if (action !== "remove" && (action === "disable") === (account.enabled === false)) {
+						if (action === "enable") AccountManager.applyManualEnable(account);
+						return false;
+					}
 					const cleared = action === "enable" && account.cooldownReason === "auth-failure" ? [{ ...account }] : undefined;
 					if (action === "remove") {
 						if (native?.status === "matched" && pool.accounts.some((row, i) => i !== slot && mayShareDesktopLogin(account, row))) {
@@ -356,6 +360,7 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 						}
 					}
 					await persist(pool);
+					if (action === "enable") AccountManager.applyManualEnable(account, cleared?.[0]?.coolingDownUntil);
 					adopt(getStoragePath(), pool, cleared);
 					return true;
 				});

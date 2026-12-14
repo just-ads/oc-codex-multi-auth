@@ -47,6 +47,9 @@ export interface ToolContext {
 	cachedAccountManagerRef: MutableRef<AccountManager | null>;
 	accountManagerPromiseRef: MutableRef<Promise<AccountManager> | null>;
 	reloadCachedAccountManager: () => Promise<void>;
+	reloadAccountManagerAfterWrite: () => Promise<void>;
+	/** Capture the pool before the picker opens. Invoke committed under the write lease. */
+	prepareAccountSwitch: () => <T>(write: (check: () => void, committed: (index: number) => void) => Promise<T>, signal?: AbortSignal) => Promise<T | undefined>;
 
 	// --- Read-only plugin-closure state -------------------------------------
 	runtimeMetrics: RuntimeMetrics;

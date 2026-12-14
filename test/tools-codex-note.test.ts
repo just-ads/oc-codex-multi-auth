@@ -46,8 +46,7 @@ function buildCtx(): ToolContext {
 		promptAccountIndexSelection: () => Promise.resolve(null),
 		supportsInteractiveMenus: () => false,
 		formatCommandAccountLabel,
-		cachedAccountManagerRef: { current: null },
-		accountManagerPromiseRef: { current: null },
+		reloadAccountManagerAfterWrite: vi.fn().mockResolvedValue(undefined),
 	};
 	return ctx as unknown as ToolContext;
 }

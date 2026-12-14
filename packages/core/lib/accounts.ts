@@ -34,6 +34,7 @@ import { nowMs } from "./utils.js";
 import { logWarn } from "./logger.js";
 import { formatSeatSuffix, resolveDisplayEmail } from "./account-display.js";
 import { getWorkspaceIdentityKey } from "./storage/identity.js";
+import { withPinnedStorageScope } from "./storage/state.js";
 
 export type { AccountSelectionExplainability, ManagedAccount } from "./accounts/state.js";
 
@@ -92,7 +93,11 @@ export class AccountManager {
 		this.state.initializeFromStorage(authFallback, stored);
 	}
 
-	static async loadFromDisk(authFallback?: OAuthAuthDetails): Promise<AccountManager> {
+	static loadFromDisk(authFallback?: OAuthAuthDetails): Promise<AccountManager> {
+		return withPinnedStorageScope(() => AccountManager.loadPinned(authFallback));
+	}
+
+	private static async loadPinned(authFallback?: OAuthAuthDetails): Promise<AccountManager> {
 		const stored = await loadAccounts();
 		const manager = new AccountManager(authFallback, stored);
 		await manager.recovery.hydrateFromCodexCli();
@@ -421,6 +426,10 @@ export class AccountManager {
 	}
 
 	// ----- persistence delegations -----
+
+	static applyManualEnable(record: AccountStorageV3["accounts"][number], clearedCooldownUntil?: number): void {
+		AccountPersistence.applyManualEnable(record, clearedCooldownUntil);
+	}
 
 	async saveToDisk(): Promise<void> {
 		await this.persistence.saveToDisk();

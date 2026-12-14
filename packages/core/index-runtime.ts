@@ -28,7 +28,8 @@ import { observeResetRecovery } from "./lib/accounts/reset-recovery.js";
 import { watchFile, unwatchFile } from "node:fs";
 import { writeFileAtomic } from "./lib/storage/atomic-write.js";
 import { consumeLastWrittenAccountsDigest } from "./lib/storage/load-save.js";
-import { bindStorageCallback, subscribeToStoragePathChanges } from "./lib/storage/state.js";
+import { bindStorageCallback, subscribeToStoragePathChanges, withPinnedStorageScope } from "./lib/storage/state.js";
+import { createAccountCacheUpdates } from "./lib/account-cache-updates.js";
 import { isKeychainOptInEnabled } from "./lib/storage/keychain.js";
 import { AnyAccountStorageSchema } from "./lib/schemas.js";
 import { registerCleanup, unregisterCleanup } from "./lib/shutdown.js";
@@ -531,6 +532,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 	let customFetchInstalled = false;
 	let cachedAccountManager: AccountManager | null = null;
 	let resetRedemptionGeneration = 0;
+	let cacheGeneration = 0;
 	let accountManagerPromise: Promise<AccountManager> | null = null;
 	let loaderMutex: Promise<void> | null = null;
 	let startupPrewarmTriggered = false;
@@ -1899,7 +1901,34 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			}
 		};
 
+		const runtimeStoragePath = bindStorageCallback(getStoragePath);
+		let lastPoolPath = runtimeStoragePath();
+		const unsubscribePoolGeneration = subscribeToStoragePathChanges(() => {
+			const next = runtimeStoragePath();
+			if (next !== lastPoolPath) {
+				lastPoolPath = next;
+				invalidateAccountManagerCache();
+			}
+		});
+		const captureCache = () => {
+			const generation = cacheGeneration;
+			const path = getStoragePath();
+			return () => !runtimeDisposed && generation === cacheGeneration && path === runtimeStoragePath();
+		};
+		const updates = createAccountCacheUpdates(() => ctx, captureCache);
+		const guardLoad = (loading: Promise<AccountManager>) => {
+			const current = captureCache();
+			return (manager: AccountManager) => {
+				if (!current() || (!cachedAccountManager && loading !== accountManagerPromise)) {
+					if (manager !== cachedAccountManager) manager.disposeShutdownHandler();
+					if (!cachedAccountManager && loading === accountManagerPromise) accountManagerPromise = null;
+					throw new Error("Account pool changed during bootstrap; retry.");
+				}
+				return manager;
+			};
+		};
 		const invalidateAccountManagerCache = (clearedSnapshots?: Readonly<AccountStorageV3["accounts"]>): void => {
+			cacheGeneration++;
 			// Retire before flushing: keep disk membership authoritative while
 			// publishing queued rate-limit evidence through the volatile merge.
 			const previous = cachedAccountManager;
@@ -1948,6 +1977,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			emptyReloadRetries = 0;
 		};
 		const scheduleEmptyReloadRetry = (retry: () => Promise<void>): void => {
+			const current = captureCache();
 			if (emptyReloadRetries >= EMPTY_RELOAD_MAX_RETRIES) {
 				emptyReloadRetries = 0;
 				return;
@@ -1956,14 +1986,19 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			clearTimeout(emptyReloadRetryTimer);
 			emptyReloadRetryTimer = setTimeout(() => {
 				emptyReloadRetryTimer = undefined;
-				void retry();
+				if (current()) void retry();
 			}, EMPTY_RELOAD_RETRY_DELAY_MS);
 			emptyReloadRetryTimer.unref();
 		};
 
-		const reloadCachedAccountManager = async (): Promise<void> => {
-			if (!cachedAccountManager) return;
+		const reloadManager = (afterWrite: boolean): Promise<void> => {
+			const current = captureCache();
+			return updates.enqueue(() => reloadCurrentManager(afterWrite, current));
+		};
+		const reloadCurrentManager = async (afterWrite: boolean, current: () => boolean): Promise<void> => {
+			if (!current() || !cachedAccountManager) return;
 			const previous = cachedAccountManager;
+			if (afterWrite) previous.disposeShutdownHandler();
 			// Flush the outgoing manager's pending debounced save BEFORE reading
 			// fresh disk state. Otherwise a queued save from `previous` can fire
 			// after this reload and silently overwrite the single-use refresh
@@ -1973,13 +2008,19 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			try {
 				await previous.flushPendingSave();
 			} catch (error) {
+				previous.saveToDiskDebounced();
 				logWarn(
 					`Failed to flush pending save while reloading account manager: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 			try {
+				if (!current() || previous !== cachedAccountManager) return;
 				const reloadedManager = await AccountManager.loadFromDisk();
-				if (isUntrustworthyEmptyReload(previous, reloadedManager)) {
+				if (!current() || previous !== cachedAccountManager) {
+					reloadedManager.disposeShutdownHandler();
+					return;
+				}
+				if (!afterWrite && isUntrustworthyEmptyReload(previous, reloadedManager)) {
 					reloadedManager.disposeShutdownHandler();
 					logWarn(
 						`[${PLUGIN_NAME}] Account reload returned no accounts while ${previous.getAccountCount()} are held; keeping the loaded pool and retrying`,
@@ -1995,11 +2036,16 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 				// load failure leaves the working manager intact.
 				previous.disposeShutdownHandler();
 			} catch (error) {
+				if (afterWrite) {
+					if (current() && previous === cachedAccountManager) invalidateAccountManagerCache();
+					throw error;
+				}
 				logWarn(
 					`Failed to reload account manager: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		};
+		const reloadCachedAccountManager = () => reloadManager(false);
 
 		/**
 		 * Refills the cache after the fetch path refused an empty reload.
@@ -2008,9 +2054,11 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 		 * incumbent the refusing request kept serving is passed in instead.
 		 */
 		const repopulateAccountManagerCache = async (incumbent: AccountManager): Promise<void> => {
+			if (accountManagerPromise || cachedAccountManager) return;
+			const current = captureCache();
 			try {
 				const reloaded = await AccountManager.loadFromDisk();
-				if (cachedAccountManager) {
+				if (!current() || cachedAccountManager || accountManagerPromise) {
 					// Another actor repopulated first; the late load is stale and
 					// retires for the same reason the fetch path retires it.
 					if (cachedAccountManager !== reloaded) reloaded.disposeShutdownHandler();
@@ -2113,9 +2161,14 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 				return;
 			}
 		};
-		const reloadForExternalAccountsChange = async (path: string, generation: number, attempt = 0, retired?: AccountManager): Promise<void> => {
+		const reloadForExternalAccountsChange = (path: string, generation: number, attempt = 0, retired?: AccountManager): Promise<void> => {
+			const current = captureCache();
+			return updates.enqueue(() => reloadExternal(path, generation, attempt, retired, current));
+		};
+		const reloadExternal = async (path: string, generation: number, attempt: number, retired: AccountManager | undefined, current: () => boolean): Promise<void> => {
+			if (!current()) return;
 			const observed = await readAccountsFileState(path);
-			if (generation !== accountsWatchGeneration || !observed || path !== getStoragePath()) return;
+			if (!current() || generation !== accountsWatchGeneration || !observed || path !== getStoragePath()) return;
 			const digest = observed.digest;
 			if (digest === consumeLastWrittenAccountsDigest(path)) return;
 			const retryLater = (): void => {
@@ -2128,6 +2181,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 				}
 			};
 			const previous = cachedAccountManager;
+			const bootstrapping = !previous ? accountManagerPromise : null;
 			try {
 				// A null cache means an invalidation retired the incumbent; the
 				// reload still must adopt the external change. Bailing here would
@@ -2143,8 +2197,18 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 					await previous.flushPendingSave();
 				}
 				const reloaded = await AccountManager.loadFromDisk();
-				if (generation !== accountsWatchGeneration || accountsWatcherDisposed || path !== getStoragePath()) {
+				if (!current() || generation !== accountsWatchGeneration || accountsWatcherDisposed || path !== getStoragePath()) {
 					reloaded.disposeShutdownHandler();
+					return;
+				}
+				// A bootstrap that was already reading before we observed the file
+				// may install the pre-import snapshot while we read the new one.
+				// Its slot stays unchanged. Only that incumbent may be superseded;
+				// a different publisher installs its own slot and must win.
+				const staleBootstrap = bootstrapping !== null && accountManagerPromise === bootstrapping;
+				if (previous !== cachedAccountManager && !staleBootstrap) {
+					reloaded.disposeShutdownHandler();
+					retryLater();
 					return;
 				}
 				// The file this reload observed carried accounts but the load
@@ -2162,16 +2226,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 					retryLater();
 					return;
 				}
-				const outgoing = cachedAccountManager;
-				if (outgoing && outgoing !== retired) {
-					// Another actor replaced the cached manager while this reload
-					// was in flight (concurrent fetch reload or tool mutation).
-					// Retire the incumbent with the same external-reload
-					// semantics, or its queued membership save can clobber the
-					// external change this reload is about to adopt.
-					outgoing.disposeShutdownHandler(true);
-					retired = outgoing;
-				}
+				if (staleBootstrap) cachedAccountManager?.disposeShutdownHandler(true);
 				cachedAccountManager = reloaded;
 				accountManagerPromise = Promise.resolve(reloaded);
 				observedAccountsDigest = digest;
@@ -2316,6 +2371,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 		const disposeRuntime = async (): Promise<void> => {
 			if (runtimeDisposed) return;
 			runtimeDisposed = true;
+			unsubscribePoolGeneration();
 			quotaMonitor.dispose();
 			rotationMonitor.dispose();
 			disposeAccountsWatcher();
@@ -2392,7 +2448,6 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 		// variables (RC-1 Phase 2; see lib/tools/index.ts).
 		// Desktop owns a separate storage scope. Never apply its reset to a
 		// manager that has switched to another pool since the card was shown.
-		const runtimeStoragePath = bindStorageCallback(getStoragePath);
 		const ctx: ToolContext = {
 			cachedAccountManagerRef: {
 				get current() {
@@ -2411,6 +2466,8 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 				},
 			},
 			reloadCachedAccountManager,
+			reloadAccountManagerAfterWrite: () => reloadManager(true),
+			prepareAccountSwitch: updates.prepareAccountSwitch,
 			runtimeMetrics,
 			beginnerSafeModeRef: {
 				get current() {
@@ -2443,6 +2500,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 			observeResetRecovery: (target, retired) => observeResetRecovery(target,
 				() => runtimeStoragePath() === getStoragePath() ? cachedAccountManager : null, retired),
 			onResetRedeemed: () => {
+				cacheGeneration++;
 				resetRedemptionGeneration++;
 				return rotationMonitor.refresh();
 			},
@@ -2542,6 +2600,8 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 					resolveMutex = resolve;
 				});
 				try {
+					const joinedLoad = accountManagerPromise !== null;
+					const bootstrapCurrent = captureCache();
 					if (!accountManagerPromise) {
 						// Evict the cached promise if the load rejects. Without this a
 						// transient read failure — a momentary Windows file lock, a
@@ -2551,7 +2611,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 						// clears it. The guard keeps a concurrent reload's newer promise
 						// from being dropped. The current call still rejects; only the
 						// next one gets a fresh attempt.
-						const pending = AccountManager.loadFromDisk(authFallback);
+						const pending = withPinnedStorageScope(() => AccountManager.loadFromDisk(authFallback));
 						accountManagerPromise = pending;
 						void pending.catch(() => {
 							if (accountManagerPromise === pending) {
@@ -2559,7 +2619,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 							}
 						});
 					}
-					const loadedManager = await accountManagerPromise;
+					const loadedManager = guardLoad(accountManagerPromise)(await accountManagerPromise);
 					if (cachedAccountManager && cachedAccountManager !== loadedManager) {
 						// An external reload replaced the cache while this load was
 						// in flight. The loaded snapshot is stale; retiring it keeps
@@ -2569,7 +2629,17 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 					} else {
 						cachedAccountManager = loadedManager;
 					}
-					const accountManager = cachedAccountManager ?? loadedManager;
+					let accountManager = cachedAccountManager ?? loadedManager;
+					if (joinedLoad && authFallback?.refresh && !accountManager.hasRefreshToken(authFallback.refresh)) {
+						const adopted = await withPinnedStorageScope(() => AccountManager.loadFromDisk(authFallback));
+						if (!bootstrapCurrent() || cachedAccountManager !== accountManager) {
+							adopted.disposeShutdownHandler();
+							throw new Error("Account pool changed during OAuth bootstrap; retry.");
+						}
+						accountManager.disposeShutdownHandler();
+						cachedAccountManager = accountManager = adopted;
+						accountManagerPromise = Promise.resolve(adopted);
+					}
 					await ensureAccountsWatcher();
 					const refreshToken = authFallback?.refresh ?? "";
 					const needsPersist =
@@ -2728,7 +2798,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 								});
 							}
 						if (!cachedAccountManager) {
-							const loadedManager = await accountManagerPromise;
+							const loadedManager = guardLoad(accountManagerPromise)(await accountManagerPromise);
 							if (cachedAccountManager && cachedAccountManager !== loadedManager) {
 								// External reload won the race while this load was in
 								// flight: adopt the cache and retire the stale load.
@@ -3212,7 +3282,7 @@ export async function createPluginRuntime({ client, directory = process.cwd(), d
 								});
 							}
 						const loading: Promise<AccountManager> = accountManagerPromise;
-						const reloaded = await loading;
+						const reloaded = guardLoad(loading)(await loading);
 						if (cachedAccountManager) {
 							if (cachedAccountManager !== reloaded) {
 								// The cache was repopulated while this load was in

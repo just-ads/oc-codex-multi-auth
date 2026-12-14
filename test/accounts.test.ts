@@ -2071,8 +2071,6 @@ describe("AccountManager", () => {
         ],
       };
 
-      const manager = new AccountManager(undefined, stored);
-
       // First cycle: schedule a debounced save then drain the cleanup
       // queue externally (same pathway `beforeExit` uses). The handler
       // must flush the pending save and release the `shutdownHandler`
@@ -2080,9 +2078,11 @@ describe("AccountManager", () => {
       const { createStorageScope, getCurrentStoragePath, setStoragePathDirect } = await import("../packages/core/lib/storage/state.js");
       let flushedPath: string | null = null;
       mockSaveAccounts.mockImplementationOnce(async () => { flushedPath = getCurrentStoragePath(); });
-      createStorageScope()(() => {
+      const manager = createStorageScope()(() => {
         setStoragePathDirect("/fixture/project-accounts.json");
+        const manager = new AccountManager(undefined, stored);
         manager.saveToDiskDebounced(100);
+        return manager;
       });
       expect(getCleanupCount()).toBe(1);
       await runCleanup();
@@ -2092,11 +2092,15 @@ describe("AccountManager", () => {
 
       // Second cycle: a fresh debounced save on the same manager must
       // re-register, otherwise `runCleanup()` has nothing to drain and
-      // the save is silently lost under fake timers.
+      // the save is silently lost under fake timers. Rescheduling outside
+      // the manager's original scope must still flush to its original pool.
       mockSaveAccounts.mockClear();
+      flushedPath = null;
+      mockSaveAccounts.mockImplementationOnce(async () => { flushedPath = getCurrentStoragePath(); });
       manager.saveToDiskDebounced(100);
       expect(getCleanupCount()).toBe(1);
       await runCleanup();
+      expect(flushedPath).toBe("/fixture/project-accounts.json");
       expect(mockSaveAccounts).toHaveBeenCalledTimes(1);
       expect(getCleanupCount()).toBe(0);
     });

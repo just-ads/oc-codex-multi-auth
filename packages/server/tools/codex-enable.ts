@@ -66,7 +66,7 @@ export function createCodexEnableTool(ctx: ToolContext): ToolDefinition {
 			const disabledIndices = initialStorage.accounts
 				.map((account, accountIndex) => (account.enabled === false ? accountIndex : -1))
 				.filter((accountIndex) => accountIndex >= 0);
-			if (disabledIndices.length === 0) {
+			if (index === undefined && disabledIndices.length === 0) {
 				if (ui.v2Enabled) {
 					return [
 						...formatUiHeader(ui, "Enable account"),
@@ -155,6 +155,8 @@ export function createCodexEnableTool(ctx: ToolContext): ToolDefinition {
 						peerAccounts: accounts,
 					});
 					if (account.enabled !== false) {
+						// Even without a disk write, explicit enable supersedes queued disables.
+						AccountManager.applyManualEnable(account);
 						return { kind: "already-enabled", label };
 					}
 
@@ -164,7 +166,9 @@ export function createCodexEnableTool(ctx: ToolContext): ToolDefinition {
 					account.accountNote = stripAutoDisableNote(account.accountNote);
 					// A leftover auth-failure cooldown would keep the account out of
 					// rotation even with enabled restored — re-enable must mean usable.
+					let clearedCooldownUntil: number | undefined;
 					if (account.cooldownReason === "auth-failure") {
+						clearedCooldownUntil = account.coolingDownUntil;
 						delete account.coolingDownUntil;
 						delete account.cooldownReason;
 					}
@@ -180,6 +184,7 @@ export function createCodexEnableTool(ctx: ToolContext): ToolDefinition {
 						});
 						return { kind: "save-failed", label };
 					}
+					AccountManager.applyManualEnable(account, clearedCooldownUntil);
 					return { kind: "ok", label, wasAutoDisabled };
 				},
 			);
@@ -248,6 +253,8 @@ export function createCodexEnableTool(ctx: ToolContext): ToolDefinition {
 			// an older snapshot that still shows this account disabled.
 			const priorLoad: Promise<unknown> =
 				accountManagerPromiseRef.current ?? Promise.resolve();
+			// The matching cooldown was cleared under the lease. No other
+			// volatile state was reset or should be suppressed on retirement.
 			invalidateAccountManagerCache();
 			// A rejected in-flight load must not block this reload — ordering
 			// matters, not the prior outcome.

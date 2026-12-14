@@ -268,6 +268,7 @@ describe("codex-reset tool", () => {
 				expiresAt: Date.now() + retryAfterMs, addedAt: 1, lastUsed: 1,
 			}],
 		};
+		actualStorage.setStoragePathDirect(path);
 		const manager = new AccountManager(undefined, storage);
 		const ctx = buildCtx();
 		ctx.cachedAccountManagerRef.current = manager;
@@ -278,7 +279,6 @@ describe("codex-reset tool", () => {
 		const newFamily = "gpt-6.1-terra";
 		const newModel = "gpt-6.1-terra-high";
 		const readRateLimits = async () => (await actualStorage.loadAccounts())?.accounts[0]?.rateLimitResetTimes;
-		actualStorage.setStoragePathDirect(path);
 		try {
 			await writeFile(path, JSON.stringify(storage));
 			vi.mocked(loadAccounts).mockImplementation(actualStorage.loadAccounts);
