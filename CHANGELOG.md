@@ -5,6 +5,11 @@ Dates use ISO format (`YYYY-MM-DD`).
 
 This repository's current stable release line is `6.x`. Full release notes live in [`docs/releases/`](docs/releases/). Conventions: entry headings are `## [x.y.z] - YYYY-MM-DD`; section headings come from `Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Internal`, and `Notes`; issue and pull-request references link as `[#N](https://github.com/ndycode/oc-codex-multi-auth/pull/N)`.
 
+## [6.40.1] - 2026-12-18
+
+Desktop manual refresh retries failed subscription checks immediately. Quota and subscription requests already in flight are reused, and automatic refreshes stay throttled.
+[Full notes](docs/releases/v6.40.1.md).
+
 ## [6.40.0] - 2026-12-14
 
 Added GPT-6.3 Astra, Desktop sign-out for matching native OpenCode logins, and an interactive CLI cleanup command. Codex OAuth now defaults to `gpt-image-2` for model-less image requests on supported hosts. Fixed races that could overwrite account switches and enable/disable changes.
