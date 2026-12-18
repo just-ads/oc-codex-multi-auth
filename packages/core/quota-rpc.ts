@@ -1,4 +1,4 @@
-import { Rpc } from "@opencode/plugin/rpc";
+import type { Rpc } from "@opencode/plugin/rpc";
 import { z } from "zod";
 import { refreshErrorCodes } from "./lib/refresh-error.js";
 
@@ -11,7 +11,7 @@ const nativeLogin = z.union([
 ]);
 export type DesktopNativeLogin = z.infer<typeof nativeLogin>;
 
-export const CodexQuotaRpc = Rpc.define({
+export const CodexQuotaRpc = {
 	id: "oc-codex-multi-auth-desktop",
 	methods: {
 		quota: {
@@ -43,4 +43,4 @@ export const CodexQuotaRpc = Rpc.define({
 		},
 	},
 	events: {},
-});
+} as const satisfies Rpc.Definition;

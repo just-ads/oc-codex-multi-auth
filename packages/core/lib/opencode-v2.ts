@@ -11,7 +11,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { Integration, type Credential, type Model, type Plugin } from "@opencode/plugin";
+import type { Credential, Integration, Model, Plugin } from "@opencode/plugin";
 import type { Hooks } from "@opencode-ai/plugin";
 import { loadAccounts } from "./storage.js";
 import { coordinatePersistedRefresh } from "./storage/coordinated-refresh.js";
@@ -410,7 +410,8 @@ async function setupScopedV2(
 					? auth.methods.find((candidate) => candidate.label === AUTH_LABELS.OAUTH_MANUAL_BROWSER)
 					: method;
 				if (flowMethod?.type !== "oauth") continue;
-				const methodID = Integration.MethodID.make(`codex-multi-${index}`);
+				// MethodID is a branded string; this ID is generated locally, not read from the host.
+				const methodID = `codex-multi-${index}` as Integration.MethodID;
 				editor.method.update({
 					integrationID: "openai",
 					method: { id: methodID, type: "oauth", label: primary ? "Codex OAuth (Add account — ChatGPT Plus/Pro)" : method.label },

@@ -1,7 +1,7 @@
-import { Rpc } from "@opencode/plugin/rpc";
+import type { Rpc } from "@opencode/plugin/rpc";
 import { z } from "zod";
 
-export const CodexStatusRpc = Rpc.define({
+export const CodexStatusRpc = {
 	id: "oc-codex-multi-auth",
 	methods: {
 		status: {
@@ -26,4 +26,4 @@ export const CodexStatusRpc = Rpc.define({
 		},
 	},
 	events: {},
-});
+} as const satisfies Rpc.Definition;
