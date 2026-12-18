@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-desktop",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Optional OpenCode Desktop quota panel for an existing Codex account pool",
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "prepublishOnly": "npm --prefix ../.. run build:desktop"
   },
   "dependencies": {
-    "@ads/oc-codex-multi-auth-core": "1.6.1"
+    "@ads/oc-codex-multi-auth-core": "1.6.2"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.3"
