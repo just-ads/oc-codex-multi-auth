@@ -86,17 +86,76 @@ describe("install-oc-codex-multi-auth script", () => {
 		expect(errorSpy).not.toHaveBeenCalled();
 	});
 
-	it("installs Desktop without opting into Server or TUI and is idempotent", async () => {
+	it.each([["2.5.1", `${DESKTOP}@electron`], ["2.6.0", DESKTOP]])("installs the Desktop channel for %s without opting into Server or TUI", async (version, specifier) => {
 		tempHome = await createTempHome();
 		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
 		const configDir = join(tempHome, ".config", "opencode");
-		const options = { env: { HOME: tempHome, USERPROFILE: tempHome } };
+		const options = { env: { HOME: tempHome, USERPROFILE: tempHome, OPENCODE_DESKTOP_VERSION: version } };
 		const flags = ["install", "--v2", "--desktop"];
 		await expect(runInstaller(flags, options)).resolves.toMatchObject({ wrote: true });
 		await expect(runInstaller(flags, options)).resolves.toMatchObject({ wrote: false });
 		await expect(runInstaller(["--v2"], options)).resolves.toMatchObject({ wrote: false });
-		expect(JSON.parse(await readFile(join(configDir, "opencode.json"), "utf8")).plugins).toEqual([CORE, DESKTOP]);
+		expect(JSON.parse(await readFile(join(configDir, "opencode.json"), "utf8")).plugins).toEqual([CORE, specifier]);
 		expect(await readdir(configDir)).toEqual(["opencode.json"]);
+	});
+
+	it("requires a version for a fresh Desktop install when detection fails", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		await expect(runInstaller(["--v2", "--desktop"], {
+			env: { HOME: tempHome, USERPROFILE: tempHome }, detectDesktopVersion: () => undefined,
+		})).rejects.toThrow("OPENCODE_DESKTOP_VERSION");
+		expect(await readdir(tempHome)).toEqual([]);
+	});
+
+	it("switches an existing managed Desktop registration during V2 install without --desktop", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const configPath = join(configDir, "opencode.json");
+		const options = { env: { HOME: tempHome, USERPROFILE: tempHome, OPENCODE_DESKTOP_VERSION: "2.5.1" } };
+		await mkdir(configDir, { recursive: true });
+		await writeFile(configPath, JSON.stringify({ plugins: [DESKTOP] }));
+		await runInstaller(["--v2"], options);
+		expect(JSON.parse(await readFile(configPath, "utf8")).plugins).toEqual([`${DESKTOP}@electron`, CORE]);
+	});
+
+	it("updates the Desktop channel in JSONC without changing comments, other packages, options or CLI config", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const configPath = join(configDir, "opencode.jsonc");
+		const cliPath = join(configDir, "cli.json");
+		const cache = join(tempHome, ".cache", "opencode", "npm", `${DESKTOP}@latest`);
+		const pinnedCache = join(tempHome, ".cache", "opencode", "npm", `${DESKTOP}@1.4.1`);
+		const managed = `${DESKTOP}@electron`;
+		const original = `{
+  // ${managed}
+  "plugins": [
+    { "package": "${managed}", /* keep */ "options": { "value": "${managed}" } },
+    "${DESKTOP}@1.4.1",
+    "${DESKTOP}@preview",
+  ],
+  "tag": "${managed}",
+}\n`;
+		const changed = original.replace(`"package": "${managed}"`, `"package": "${DESKTOP}"`);
+		const cli = JSON.stringify({ plugins: [managed] });
+		const options = { env: { HOME: tempHome, USERPROFILE: tempHome, OPENCODE_DESKTOP_VERSION: "2.6.3" } };
+		await Promise.all([configDir, cache, pinnedCache].map((path) => mkdir(path, { recursive: true })));
+		await Promise.all([writeFile(configPath, original), writeFile(cliPath, cli)]);
+		await runInstaller(["update", "--dry-run"], options);
+		expect(await readFile(configPath, "utf8")).toBe(original);
+		await expect(readdir(cache)).resolves.toEqual([]);
+		await runInstaller(["update"], options);
+		expect(await readFile(configPath, "utf8")).toBe(changed);
+		expect(await readFile(cliPath, "utf8")).toBe(cli);
+		await expect(readdir(cache)).rejects.toMatchObject({ code: "ENOENT" });
+		await expect(readdir(pinnedCache)).resolves.toEqual([]);
+		const backups = (await readdir(configDir)).filter((file) => file.startsWith("opencode.jsonc.bak-"));
+		expect(backups).toHaveLength(1);
+		expect(await readFile(join(configDir, backups[0]), "utf8")).toBe(original);
+		await runInstaller(["update"], options);
+		expect((await readdir(configDir)).filter((file) => file.startsWith("opencode.jsonc.bak-"))).toEqual(backups);
 	});
 
 	it.each(["pinned", "checkout"])("retains an existing %s Desktop registration without appending another", async (kind) => {
@@ -179,7 +238,9 @@ describe("install-oc-codex-multi-auth script", () => {
 		vi.stubEnv("HOME", tempHome);
 		vi.stubEnv("USERPROFILE", tempHome);
 		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
-		await runInstaller(["--v2", "--server", "--tui", "--desktop", "--dry-run"], { env: { HOME: tempHome, USERPROFILE: tempHome } });
+		await runInstaller(["--v2", "--server", "--tui", "--desktop", "--dry-run"], {
+			env: { HOME: tempHome, USERPROFILE: tempHome, OPENCODE_DESKTOP_VERSION: "2.6.0" },
+		});
 		expect(await readdir(tempHome)).toEqual([]);
 	});
 
@@ -685,7 +746,7 @@ describe("install-oc-codex-multi-auth script", () => {
 		expect(diff).toContain("provider");
 	});
 
-	it("update clears bare and latest cache layouts without reading or writing config", async () => {
+	it("update clears bare and latest cache layouts without changing malformed configs", async () => {
 		vi.resetModules();
 		tempHome = await createTempHome();
 		vi.stubEnv("HOME", tempHome);

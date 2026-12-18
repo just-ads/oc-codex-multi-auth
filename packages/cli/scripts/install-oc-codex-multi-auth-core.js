@@ -4,12 +4,14 @@ import { chmod, copyFile, mkdir, open, readdir, readFile, rename, rm, writeFile 
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { DESKTOP_CHANNELS, DESKTOP_PACKAGE_NAME, desktopChannel, detectDesktopVersion } from "./desktop-channel.js";
+import { editDesktopConfig } from "./desktop-config.js";
 
 const CORE_PACKAGE_NAME = "@ads/oc-codex-multi-auth-core";
 const CLI_PACKAGE_NAME = "@ads/oc-codex-multi-auth-cli";
 const SERVER_PACKAGE_NAME = "@ads/oc-codex-multi-auth-server";
 const TUI_PACKAGE_NAME = "@ads/oc-codex-multi-auth-tui";
-const DESKTOP_PACKAGE_NAME = "@ads/oc-codex-multi-auth-desktop";
 const BINARY_NAME = "oc-codex-multi-auth";
 const LEGACY_PACKAGE_NAMES = ["@ads/oc-codex-multi-auth", "oc-codex-multi-auth", "oc-chatgpt-multi-auth"];
 const ORIGIN_HISTORY_FILE_NAME = "oc-codex-multi-auth-origin.json";
@@ -152,7 +154,7 @@ function printHelp(write = console.log) {
 	write(`Usage: ${BINARY_NAME} [command] [options]\n\n` +
 		"Commands:\n" +
 		"  install             Register plugin entries (default with no command)\n" +
-		"  update              Refresh the cached package without changing OpenCode config\n" +
+		"  update              Refresh the package cache and align an existing managed Desktop channel\n" +
 		"  doctor              Run local account/config diagnostics\n" +
 		"  status              Show account/config status\n" +
 		"  list                List configured accounts\n" +
@@ -181,6 +183,7 @@ function printHelp(write = console.log) {
 		"  --server           Also register the Server agent tools\n" +
 		"  --tui              Also register the prompt quota UI (V1 tui.json; V2 cli.json)\n" +
 		"  --desktop          Also register the Desktop quota panel (requires --v2; does not install the app)\n" +
+		"                     Set OPENCODE_DESKTOP_VERSION to override host detection (e.g. 2.5.1 or 2.6.0)\n" +
 		"  --modern           Force compact modern config (15 base OAuth models + --variant presets)\n" +
 		"  --full             Install compact base models plus 84 explicit selector entries\n" +
 		"  --legacy           Force explicit legacy config (84 preset model entries)\n" +
@@ -264,6 +267,7 @@ function buildPaths(homeDir) {
 	const configDir = join(homeDir, ".config", "opencode");
 	const cacheDir = join(homeDir, ".cache", "opencode");
 	return {
+		homeDir,
 		configDir,
 		configPath: join(configDir, "opencode.json"),
 		jsoncConfigPath: join(configDir, "opencode.jsonc"),
@@ -382,6 +386,12 @@ function pluginEntrySpecifier(entry) {
 	// `[specifier, options]` configures a plugin without changing where it loads from.
 	if (Array.isArray(entry) && typeof entry[0] === "string") return entry[0];
 	return null;
+}
+
+function withPluginSpecifier(entry, target) {
+	if (Array.isArray(entry)) return [target, ...entry.slice(1)];
+	if (isPlainObject(entry)) return { ...entry, package: target };
+	return target;
 }
 
 /**
@@ -628,8 +638,7 @@ function normalizePluginList(list, onNotice, options = {}) {
 	entries.forEach((entry, index) => {
 		const classification = classifications[index];
 
-		// Existing Desktop registrations may pin a host-compatible version or
-		// point at a checkout. The flag only fills in a missing registration.
+		// Desktop channel selection runs separately, before role migration.
 		if (classification.name === DESKTOP_PACKAGE_NAME) {
 			registered.add(DESKTOP_PACKAGE_NAME);
 			kept.push(entry);
@@ -661,8 +670,7 @@ function normalizePluginList(list, onNotice, options = {}) {
 			} else if (!replacements.has(target)) {
 				// Keep options on configured tuples / native V2 objects when
 				// replacing a pinned or retired package specifier.
-				replacements.set(target, Array.isArray(entry) ? [target, ...entry.slice(1)]
-					: isPlainObject(entry) ? { ...entry, package: target } : target);
+				replacements.set(target, withPluginSpecifier(entry, target));
 			}
 			return;
 		}
@@ -671,7 +679,9 @@ function normalizePluginList(list, onNotice, options = {}) {
 	});
 
 	for (const target of required) {
-		if (!registered.has(target)) kept.push(replacements.get(target) ?? target);
+		if (registered.has(target)) continue;
+		if (target === DESKTOP_PACKAGE_NAME) kept.push(options.desktopSpecifier ?? target);
+		else kept.push(replacements.get(target) ?? target);
 	}
 	return kept;
 }
@@ -3122,7 +3132,7 @@ function parseJsonc(content) {
 	return JSON.parse(stripJsonTrailingCommas(stripJsonComments(content)));
 }
 
-async function readJson(filePath) {
+async function readJsonDocument(filePath) {
 	// A named pipe/socket/device would block forever in readFile; refuse it
 	// before touching the fd. Dangling/absent paths stay on the caller's
 	// normal ENOENT handling.
@@ -3130,7 +3140,7 @@ async function readJson(filePath) {
 	if (special) throw special;
 	try {
 		const content = await readFile(filePath, "utf-8");
-		return parseJsonc(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content);
+		return { content, value: parseJsonc(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content) };
 	} catch (error) {
 		// Config files can hold apiKey material; a parse message that embeds a
 		// raw excerpt of the file must not reach the terminal. IO errors
@@ -3140,6 +3150,10 @@ async function readJson(filePath) {
 		}
 		throw error;
 	}
+}
+
+async function readJson(filePath) {
+	return (await readJsonDocument(filePath)).value;
 }
 
 /**
@@ -3299,7 +3313,7 @@ async function backupConfig(sourcePath, dryRun) {
 	return backupPath;
 }
 
-async function removePluginFromCachePackage(paths, dryRun) {
+async function removePluginFromCachePackage(paths, dryRun, desktopSpecifier) {
 	if (!existsSync(paths.cachePackageJson)) {
 		return;
 	}
@@ -3324,10 +3338,12 @@ async function removePluginFromCachePackage(paths, dryRun) {
 	];
 
 	let changed = false;
+	const managed = getManagedPackageNames();
+	if (desktopSpecifier) managed.push(DESKTOP_PACKAGE_NAME);
 	for (const section of sections) {
 		const deps = cacheData?.[section];
 		if (deps && typeof deps === "object") {
-			for (const name of getManagedPackageNames()) {
+			for (const name of managed) {
 				if (name in deps) {
 					delete deps[name];
 					changed = true;
@@ -3341,7 +3357,7 @@ async function removePluginFromCachePackage(paths, dryRun) {
 	}
 
 	if (dryRun) {
-		log(`[dry-run] Would update ${paths.cachePackageJson} to remove ${getManagedPackageNames().join(", ")}`);
+		log(`[dry-run] Would update ${paths.cachePackageJson} to remove ${managed.join(", ")}`);
 		return;
 	}
 
@@ -3404,50 +3420,138 @@ async function collectManagedVersionedCacheTargets(root) {
 	return targets;
 }
 
-async function clearCache(paths, dryRun, skipCacheClear) {
+function desktopCacheTargets(paths, specifier) {
+	if (!specifier) return [];
+	// Do not evict other Desktop tags or version pins from the versioned cache.
+	const specs = specifier === DESKTOP_PACKAGE_NAME ? [specifier, `${specifier}@latest`] : [specifier];
+	return [join(paths.cacheDir, "node_modules", DESKTOP_PACKAGE_NAME),
+		...specs.flatMap((spec) => [join(paths.cacheDir, "packages", spec), join(paths.cacheNpmDir, spec)])];
+}
+
+async function clearCacheTargets(paths, targets, dryRun) {
+	for (const target of new Set(targets)) {
+		if (dryRun) {
+			log(`[dry-run] Would remove ${target}`);
+			continue;
+		}
+		if (!existsSync(target)) continue;
+		if (!isEvictableCachePath(target, paths.cacheDir)) {
+			log(`Warning: refusing to remove ${target}: it does not resolve inside the OpenCode cache.`);
+			continue;
+		}
+		await removeWithWindowsRetry(target, { recursive: target !== paths.cacheBunLock, force: true });
+	}
+}
+
+async function clearCache(paths, dryRun, skipCacheClear, desktopSpecifier) {
 	if (skipCacheClear) {
 		log("Skipping cache clear (--no-cache-clear).");
 		await removePluginFromCachePackage(paths, dryRun);
 		return;
 	}
 
-	const cacheNpmTargets = await collectManagedVersionedCacheTargets(paths.cacheNpmDir);
-	const cachePackagePaths = new Set([...paths.cachePackagePaths,
-		...await collectManagedVersionedCacheTargets(join(paths.cacheDir, "packages")),
-	]);
-	const cacheTargets = [
+	await clearCacheTargets(paths, [
 		...paths.cacheNodeModulesPaths,
-		...cachePackagePaths,
-		...cacheNpmTargets,
+		...paths.cachePackagePaths,
+		...await collectManagedVersionedCacheTargets(join(paths.cacheDir, "packages")),
+		...await collectManagedVersionedCacheTargets(paths.cacheNpmDir),
+		...desktopCacheTargets(paths, desktopSpecifier),
 		paths.cacheBunLock,
-	];
+	], dryRun);
 
-	if (dryRun) {
-		for (const cacheNodeModulesPath of paths.cacheNodeModulesPaths) {
-			log(`[dry-run] Would remove ${cacheNodeModulesPath}`);
-		}
-		for (const cachePackagePath of cachePackagePaths) {
-			log(`[dry-run] Would remove ${cachePackagePath}`);
-		}
-		for (const cacheNpmTarget of cacheNpmTargets) {
-			log(`[dry-run] Would remove ${cacheNpmTarget}`);
-		}
-		log(`[dry-run] Would remove ${paths.cacheBunLock}`);
-	} else {
-		for (const cacheTarget of cacheTargets) {
-			if (!existsSync(cacheTarget)) continue;
-			if (!isEvictableCachePath(cacheTarget, paths.cacheDir)) {
-				log(`Warning: refusing to remove ${cacheTarget}: it does not resolve inside the OpenCode cache.`);
-				continue;
-			}
-			await removeWithWindowsRetry(cacheTarget, {
-				recursive: cacheTarget !== paths.cacheBunLock,
-				force: true,
-			});
+	await removePluginFromCachePackage(paths, dryRun, desktopSpecifier);
+}
+
+async function selectDesktopChannel(list, paths, options, { desktop, dryRun }) {
+	const entries = Array.isArray(list) ? list : [list];
+	const managed = entries.map((entry) => {
+		const spec = pluginEntrySpecifier(entry)?.trim();
+		return DESKTOP_CHANNELS.includes(spec) && !pluginEntryPath(spec, paths.configDir);
+	});
+	const registered = managed.some(Boolean);
+	const fresh = desktop && !registered && !entries.some((entry) => classifyPluginEntry(entry, {
+		baseDirectory: paths.configDir, cacheDirectory: paths.cacheDir, packageNames: [DESKTOP_PACKAGE_NAME],
+	}).name === DESKTOP_PACKAGE_NAME);
+	if (!fresh && !registered) return { list };
+
+	const { env = process.env, detectDesktopVersion: detect = detectDesktopVersion } = options;
+	let version = env.OPENCODE_DESKTOP_VERSION;
+	if (version === undefined) {
+		try {
+			version = await detect({ env, homeDir: paths.homeDir });
+		} catch {
+			// An inaccessible app is an unknown host, not permission to guess.
 		}
 	}
+	const channel = desktopChannel(version);
+	if (!channel) {
+		const message = "Could not determine a supported OpenCode Desktop V2 version. Set OPENCODE_DESKTOP_VERSION to the installed version (e.g. 2.5.1 or 2.6.0).";
+		if (fresh) throw new Error(message);
+		log(`Warning: ${message} Keeping the existing Desktop registration.`);
+		return { list, managed: true };
+	}
+	const specifier = channel === "electron" ? `${DESKTOP_PACKAGE_NAME}@electron` : DESKTOP_PACKAGE_NAME;
+	log(`${dryRun ? "[dry-run] " : ""}OpenCode Desktop ${version}: ${channel} channel (${specifier}).`);
+	const changes = new Map();
+	const next = entries.map((entry, index) => {
+		if (!managed[index] || pluginEntrySpecifier(entry) === specifier) return entry;
+		changes.set(index, specifier);
+		return withPluginSpecifier(entry, specifier);
+	});
+	return { list: changes.size ? next : list, managed: true, changes, specifier };
+}
 
-	await removePluginFromCachePackage(paths, dryRun);
+function formatDesktopDocument(document, desktop, next) {
+	const { content, value } = document;
+	const plugins = desktop.list ?? [];
+	// A role migration can also remove/reorder existing registrations. Keep the
+	// normal installer serializer for those broader, comment-free changes.
+	if (!Array.isArray(plugins) || !plugins.every((entry, index) => entry === next.plugins[index]) ||
+		Object.keys(value).some((key) => !Object.hasOwn(next, key))) {
+		if (jsoncContainsComments(content)) throw new Error("Cannot safely migrate this commented plugins list; edit it directly or run update for Desktop only.");
+		return formatJson(next);
+	}
+	const json = stripJsonTrailingCommas(stripJsonComments(content.replace(/^\uFEFF/, " ")));
+	const result = editDesktopConfig(content, json, desktop.changes ?? [], next.plugins.slice(plugins.length),
+		value.$schema === next.$schema ? undefined : next.$schema);
+	// Fail closed before backup or write if the focused edit doesn't represent
+	// exactly the planned config. Never include raw config in the error.
+	try {
+		if (isDeepStrictEqual(parseJsonc(result.replace(/^\uFEFF/, "")), next)) return result;
+	} catch {
+		// JSON.parse may include secrets in its message.
+	}
+	throw new Error("Cannot safely edit the Desktop channel; check the global plugins list.");
+}
+
+async function updateDesktopChannel(paths, options, parsed) {
+	const files = [paths.configPath, paths.jsoncConfigPath].filter(existsSync);
+	if (!files.length) return undefined;
+	if (files.length > 1) {
+		log("Warning: Both opencode.json and opencode.jsonc exist. Resolve the duplicate global configs before updating the Desktop channel.");
+		return undefined;
+	}
+	const [file] = files;
+	let document;
+	try {
+		document = await readJsonDocument(file);
+	} catch {
+		log(`Warning: Cannot read ${file}; skipping Desktop channel selection.`);
+		return undefined;
+	}
+	const existing = document.value;
+	if (!Array.isArray(existing?.plugins)) return undefined;
+	const desktop = await selectDesktopChannel(existing.plugins, paths, options, parsed);
+	if (desktop.changes?.size) {
+		const text = formatDesktopDocument(document, desktop, { ...existing, plugins: desktop.list });
+		if (parsed.dryRun) log(`[dry-run] Would update the Desktop channel in ${file}`);
+		else {
+			await backupConfig(file, false);
+			await writeFileAtomic(file, text);
+			log(`Updated the Desktop channel in ${file}`);
+		}
+	}
+	return desktop.specifier;
 }
 
 /** Route V2 installs without rewriting V1 entries or parallel JSONC config. */
@@ -3475,7 +3579,8 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 			printHelp();
 			return { exitCode: 0, action: "help" };
 		}
-		await clearCache(paths, parsedUpdate.dryRun, false);
+		const desktopSpecifier = await updateDesktopChannel(paths, options, parsedUpdate);
+		await clearCache(paths, parsedUpdate.dryRun, false, desktopSpecifier);
 		log(`\n${parsedUpdate.dryRun ? "Dry run complete." : "Cache cleared."} Restart OpenCode to install the latest plugin.`);
 		return {
 			exitCode: 0,
@@ -3508,10 +3613,12 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 		server: parsed.server, tui: parsed.tui, desktop: parsed.desktop, v2: parsed.v2,
 	};
 	if (parsed.v2) {
-		if (existsSync(paths.jsoncConfigPath)) {
-			throw new Error(`OpenCode config exists at ${paths.jsoncConfigPath}; edit its plugins list directly instead of writing a second config file.`);
-		}
-		const existing = existsSync(paths.configPath) ? await readJson(paths.configPath) : {};
+		const jsonc = existsSync(paths.jsoncConfigPath);
+		const configPath = jsonc ? paths.jsoncConfigPath : paths.configPath;
+		const jsoncError = `OpenCode config exists at ${paths.jsoncConfigPath}; edit its plugins list directly instead of writing a second config file.`;
+		if (jsonc && existsSync(paths.configPath)) throw new Error(jsoncError);
+		const document = existsSync(configPath) ? await readJsonDocument(configPath) : undefined;
+		const existing = document ? document.value : {};
 		if (!isPlainObject(existing)) throw new Error("OpenCode config root must be an object");
 		if (Array.isArray(existing.plugin) && existing.plugin.length > 0) {
 			throw new Error("OpenCode V1 plugin entries are present. Use a separate V2 config or migrate them manually; --v2 will not remove your V1 registration.");
@@ -3522,17 +3629,23 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 		const next = Object.fromEntries(
 			Object.entries(existing).filter(([key]) => !isUnsafeMergeKey(key)),
 		);
-		next.plugins = normalizePluginList(existing.plugins, log, normalizeOptions);
+		const desktop = await selectDesktopChannel(existing.plugins, paths, options, parsed);
+		if (jsonc && !desktop.managed && !parsed.desktop) throw new Error(jsoncError);
+		next.plugins = normalizePluginList(desktop.list, log, { ...normalizeOptions, desktopSpecifier: desktop.specifier });
 		next.$schema ??= "https://opencode.ai/config.json";
 		const cli = existsSync(paths.cliConfigPath) ? await readJson(paths.cliConfigPath) : undefined;
 		if (cli !== undefined && !isPlainObject(cli)) throw new Error("OpenCode CLI config root must be an object");
 		const nextCli = mergeTuiConfig(cli, log, normalizeOptions);
 		const configChanged = formatJson(existing) !== formatJson(next);
 		const cliChanged = nextCli !== undefined && formatJson(nextCli) !== formatJson(cli);
-		if (dryRun) log(`[dry-run] Would register V2 plugin in ${paths.configPath}`);
-		else if (configChanged) {
-			if (existsSync(paths.configPath)) await backupConfig(paths.configPath, false);
-			await writeFileAtomic(paths.configPath, formatJson(next));
+		if (configChanged) {
+			const text = document && (desktop.managed || parsed.desktop)
+				? formatDesktopDocument(document, desktop, next) : formatJson(next);
+			if (dryRun) log(`[dry-run] Would register V2 plugin in ${configPath}`);
+			else {
+				if (document) await backupConfig(configPath, false);
+				await writeFileAtomic(configPath, text);
+			}
 		}
 		if (cliChanged) {
 			if (dryRun) log(`[dry-run] Would register V2 TUI plugin in ${paths.cliConfigPath}`);
@@ -3541,6 +3654,7 @@ export async function runInstaller(argv = process.argv.slice(2), options = {}) {
 				await writeFileAtomic(paths.cliConfigPath, formatJson(nextCli));
 			}
 		}
+		if (!skipCacheClear) await clearCacheTargets(paths, desktopCacheTargets(paths, desktop.specifier), dryRun);
 		log(dryRun ? "V2 registration dry run complete." : "V2 plugin registered.");
 		return { exitCode: 0, action: "install", dryRun: Boolean(dryRun), configMode: "v2", pluginOnly, wrote: !dryRun && (configChanged || cliChanged) };
 	}
@@ -3819,6 +3933,8 @@ export const __test = {
 	buildPaths,
 	backupConfig,
 	classifyPluginEntry,
+	desktopChannel,
+	detectDesktopVersion,
 	copyFileWithWindowsRetry,
 	findKeychainMigratedSibling,
 	findNonFiniteNumberPaths,
