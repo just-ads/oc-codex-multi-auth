@@ -23,7 +23,7 @@ try {
 		...[...entryFiles, bundle].map((name) => copyFile(join(dist, name), join(staged, "dist", name))),
 		...["README.md", "LICENSE"].map((name) => copyFile(join(source, name), join(staged, name))),
 	]);
-	const { scripts: _scripts, ...manifest } = rune;
+	const { scripts: _scripts, devDependencies: _devDependencies, ...manifest } = rune;
 	await writeFile(join(staged, "package.json"), JSON.stringify({
 		...manifest,
 		version,
