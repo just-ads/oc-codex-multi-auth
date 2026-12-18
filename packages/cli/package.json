@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-cli",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Standalone Codex account CLI and OpenCode multi-auth plugin installer",
   "type": "module",
   "license": "MIT",
