@@ -7,6 +7,7 @@
   "scripts": {
     "build": "npm run build -w @ads/oc-codex-multi-auth-core && npm run build -w @ads/oc-codex-multi-auth-server && npm run build -w @ads/oc-codex-multi-auth-tui",
     "build:desktop": "npm run build -w @ads/oc-codex-multi-auth-core && npm run build -w @ads/oc-codex-multi-auth-desktop",
+    "pack:desktop:electron": "npm run build:desktop && npm run build:electron -w @ads/oc-codex-multi-auth-desktop && node scripts/pack-desktop-electron.mjs",
     "preview:desktop": "vite --config packages/desktop/preview/vite.config.mjs",
     "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p packages/desktop/tsconfig.gui.json",
     "lint": "npm run lint:ts && npm run lint:scripts",

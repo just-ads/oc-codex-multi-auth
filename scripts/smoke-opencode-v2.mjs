@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -165,7 +165,7 @@ export default {
     assert.deepEqual(entries.map(({ id, state }) => `${id}:${state.status}`).sort(),
       [...expected, probeId].map((id) => `${id}:active`).sort(), "Unexpected plugin IDs or activation states");
     assert.deepEqual(entries.filter(({ features }) => features.gui).map(({ id }) => id),
-      parts.includes("desktop") ? [ids.desktop] : [], "Only Desktop should export a GUI bundle");
+      parts.includes("desktop") ? [ids.desktop] : [], "Only Desktop should export a GUI entry");
 
     const { data: openai } = await ok("/api/integration/openai");
     assert.deepEqual(openai.connections, [], "OpenAI must have no connections in the isolated workspace");
@@ -182,8 +182,15 @@ export default {
       const quota = await ok(quotaPath, { input: { refresh: false } });
       assert.deepEqual(quota.output, { accounts: [], stale: false }, "Expected a read-only, empty Desktop quota result");
       const gui = await ok(`/api/plugin/gui?id=${ids.desktop}`);
-      assert.equal(typeof gui.data.code, "string", "Expected the built Desktop GUI bundle");
-      assert(gui.data.code.length > 0, "Desktop GUI bundle is empty");
+      if (Number(info.version.split(".")[1]) >= 6) {
+        const directory = await realpath(join(values.desktop, "gui"));
+        assert.equal(gui.data.directory, directory, "Expected the Rune GUI directory");
+        assert.equal(gui.data.manifest, join(directory, "plugin.toml"), "Expected the Rune GUI manifest");
+        assert.match(await readFile(join(directory, "init.js"), "utf8"), /\bdefineWindow\(/);
+      } else {
+        assert.equal(typeof gui.data.code, "string", "Expected the built Electron GUI bundle");
+        assert(gui.data.code.length > 0, "Desktop GUI bundle is empty");
+      }
     } else {
       const quota = await request(quotaPath, { input: { refresh: false } });
       assert.equal(quota.status, 400);
