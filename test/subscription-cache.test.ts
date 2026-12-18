@@ -158,6 +158,29 @@ describe("subscription cache", () => {
 		expect(peerFetch).not.toHaveBeenCalled();
 	});
 
+	it("does not retry a peer's in-flight manual retry of a cached failure", async () => {
+		const owner = cache;
+		await owner.refreshSubscriptionSnapshot(path, primary, async () => {
+			throw new Error("FAKE subscription failure");
+		}, NOW);
+		vi.resetModules();
+		const peer = await importCache();
+		await peer.loadSubscriptionCache(path);
+		const retry = { retryFailure: true };
+		const peerFetch = vi.fn(async () => dates);
+		const ownerFetch = vi.fn(async () => {
+			await peer.refreshSubscriptionSnapshot(path, primary, peerFetch, NOW, retry);
+			return dates;
+		});
+		const recovered = await owner.refreshSubscriptionSnapshot(path, primary, ownerFetch, NOW, retry);
+		expect(ownerFetch).toHaveBeenCalledTimes(1);
+		expect(peerFetch).not.toHaveBeenCalled();
+		expect(recovered).toMatchObject({ status: "fresh", dates });
+		expect(recovered.error).toBeUndefined();
+		await peer.loadSubscriptionCache(path);
+		expect(peer.readSubscriptionSnapshot(path, primary, NOW)).toEqual(recovered);
+	});
+
 	it("persists safe subscription fields but not account identity, secrets, or extra response data", async () => {
 		expect(dirname(path)).toBe(dir);
 		const extra = { rawResponse: { secret: "FAKE_RAW_PAYLOAD" }, email: "fake-response@example.invalid" };

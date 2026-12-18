@@ -97,6 +97,12 @@ function deadline(at: number, dates: CodexSubscriptionDates | null): number {
 	return Math.min(at + TTL, ...[dates?.activeUntilAt, dates?.gracePeriodEndAt].filter((t): t is number => typeof t === "number" && t > at));
 }
 
+function canRetry(entry: Entry, now: number, retryFailure: boolean): boolean {
+	// A saved error can outlive its attempt while another process is fetching.
+	return now >= deadline(entry.attemptedAt, entry.dates) ||
+		(retryFailure && entry.error !== undefined && entry.resultAt === entry.attemptedAt);
+}
+
 function snapshot(entry: Entry | undefined, now: number): SubscriptionSnapshot {
 	const outcome = { ...(entry?.error ? { error: entry.error } : {}), ...(entry?.resultAt !== undefined ? { resultAt: entry.resultAt } : {}) };
 	if (!entry?.dates || entry.observedAt === null) return { ...outcome, dates: null, observedAt: null, expiresAt: null, status: "unknown" };
@@ -126,14 +132,15 @@ function update(path: string, key: string, change: (old: Entry | undefined) => E
 }
 
 export function refreshSubscriptionSnapshot(cachePath: string, account: AccountMetadataV3,
-	fetchDates: () => Promise<CodexSubscriptionDates | null>, now = Date.now()): Promise<SubscriptionSnapshot> {
+	fetchDates: () => Promise<CodexSubscriptionDates | null>, now = Date.now(),
+	{ retryFailure = false }: { retryFailure?: boolean } = {}): Promise<SubscriptionSnapshot> {
 	const path = resolve(cachePath);
 	const key = createUsageAccountKey(account);
 	const requestKey = `${path}\0${key}`;
 	const inFlight = pending.get(requestKey);
 	if (inFlight) return inFlight;
 	const cached = memory.get(path)?.[key];
-	if (cached && now < deadline(cached.attemptedAt, cached.dates)) {
+	if (cached && !canRetry(cached, now, retryFailure)) {
 		if (cached.observedAt === cached.attemptedAt) return Promise.resolve(snapshot(cached, now));
 		// A peer may still have been fetching when we read its claim. Pick up the
 		// completed result without a lock or another network request.
@@ -141,8 +148,12 @@ export function refreshSubscriptionSnapshot(cachePath: string, account: AccountM
 	}
 	const request = (async () => {
 		try {
-			const claimed = await update(path, key, (old) => old && now < deadline(old.attemptedAt, old.dates) ? undefined : {
-				...old, attemptedAt: now, dates: old?.dates ?? null, observedAt: old?.observedAt ?? null,
+			let attemptedAt = now;
+			const claimed = await update(path, key, (old) => {
+				if (old && !canRetry(old, now, retryFailure)) return undefined;
+				// A manual retry may be claimed in the same millisecond as the failure.
+				if (old) attemptedAt = Math.max(now, old.attemptedAt + 1);
+				return { ...old, attemptedAt, dates: old?.dates ?? null, observedAt: old?.observedAt ?? null };
 			});
 			if (claimed) {
 				let dates: CodexSubscriptionDates | null = null;
@@ -153,8 +164,8 @@ export function refreshSubscriptionSnapshot(cachePath: string, account: AccountM
 					dates = normalizeDates(report); // Valid response without dates is not an error.
 				} catch (cause) { error = refreshErrorCode(cause); }
 				// A slow result must not overwrite a newer attempt made by a different process.
-				await update(path, key, (old) => old?.attemptedAt === now ? { ...old, resultAt: now, error,
-					...(dates ? { dates, observedAt: now } : {}) } : undefined);
+				await update(path, key, (old) => old?.attemptedAt === attemptedAt ? { ...old, resultAt: attemptedAt, error,
+					...(dates ? { dates, observedAt: attemptedAt } : {}) } : undefined);
 			}
 		} catch { /* Shared cache unavailable: retain last known state. */ }
 		return snapshot(memory.get(path)?.[key], now);

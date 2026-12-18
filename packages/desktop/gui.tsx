@@ -328,7 +328,7 @@ export default Plugin.define({
 					let mutating = false;
 					let requestVersion = 0;
 					const load = async (manual: boolean, onOpen = false, account?: AccountSelection) => {
-						if (mutating || manualPending || (automaticPending && (!manual || account))) return;
+						if (mutating || manualPending || (automaticPending && !manual)) return;
 						if (onOpen) {
 							const now = Date.now();
 							for (const [key, timestamp] of panelOpenChecks) {
@@ -524,7 +524,7 @@ export default Plugin.define({
 								<Subscription account={account()} t={t} formatDate={formatSubscriptionDate} />
 								<div style={{ ...controls, "justify-content": "flex-end" }}>
 									<Show when={account().enabled && (refreshing() || account().refreshErrors?.quota || account().refreshErrors?.subscription)}>
-										<button type="button" style={buttonStyle} disabled={loading() || refreshDisabled() || !account().accountTarget}
+										<button type="button" style={buttonStyle} disabled={refreshDisabled() || !account().accountTarget}
 											title={t("account.refreshTitle", { index: account().index })}
 											aria-label={refreshing() ? t("account.refreshing") : t("account.refreshTitle", { index: account().index })}
 											aria-busy={refreshing()}

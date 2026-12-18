@@ -172,6 +172,46 @@ it("joins a pending automatic refresh across registrations, then lets manual byp
 	expect(fetchedIndices()).toEqual([0, 0, 0]);
 });
 
+it("bypasses throttles after both queries fail and joins overlapping manual retries", async () => {
+	const { quota, directory } = await fixture();
+	const { quota: otherQuota } = await connect(directory);
+	fetchOverview.mockResolvedValueOnce({ error: "FAKE quota timeout", credential: false, reason: "timeout" });
+	fetchSubscription.mockRejectedValueOnce(new Error("FAKE subscription network error"));
+	const { accounts } = await quota(manual);
+	expect(accounts[0]?.refreshErrors).toEqual({ quota: "timeout", subscription: "network" });
+
+	vi.mocked(Date.now).mockReturnValue(now + 1);
+	const throttled = await otherQuota(automatic);
+	const target = throttled.accounts[0]?.accountTarget;
+	if (!target) throw new Error("Expected a refresh target");
+	expect(fetchedIndices()).toEqual([0]);
+	expect(fetchSubscription).toHaveBeenCalledTimes(1);
+
+	const usage = Promise.withResolvers<OverviewResult>();
+	const subscription = Promise.withResolvers<Response>();
+	fetchOverview.mockReturnValueOnce(usage.promise);
+	fetchSubscription.mockReturnValueOnce(subscription.promise);
+	const refreshSubscription = vi.spyOn(subscriptionCache, "refreshSubscriptionSnapshot");
+	const first = quota(manual);
+	const second = otherQuota({ ...manual, account: { index: 1, target } });
+	try {
+		await vi.waitFor(() => {
+			expect(refreshSubscription).toHaveBeenCalledTimes(2);
+			expect(fetchSubscription).toHaveBeenCalledTimes(2);
+		});
+		expect(fetchedIndices()).toEqual([0, 0]);
+	} finally {
+		usage.resolve({ reading: overviewRow(account, 0, 75) });
+		subscription.resolve(Response.json({ active_until: endAt }));
+	}
+	for (const result of await Promise.all([first, second])) {
+		expect(result.accounts[0]).toMatchObject({ fiveHour: { remainingPercent: 75 }, subscriptionEndAt: endAt });
+		expect(result.accounts[0]).not.toHaveProperty("refreshErrors");
+	}
+	expect(fetchedIndices()).toEqual([0, 0]);
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+});
+
 it("uses individual disk ages and updates only the polled account in the shared cache", async () => {
 	const { quota, directory, poolPath } = await fixture([account, otherAccount]);
 	const freshAt = now - interval + 1;
@@ -295,28 +335,29 @@ it("attributes independent quota and subscription failures to the affected rows 
 	expect(fetchSubscription).toHaveBeenCalledTimes(2);
 
 	vi.mocked(Date.now).mockReturnValue(endAt + 1);
+	await quota({ subscriptions: true, automatic: true });
+	expect(fetchSubscription).toHaveBeenCalledTimes(2);
+	fetchSubscription.mockImplementation(async () => Response.json({ active_until: endAt + 2 * subscriptionInterval }));
 	fetchOverview.mockImplementation(async (_storage, index) => index === 0 ? { reading: overviewRow(account, 0, 80) } : {
 		error: "FAKE_PRIVATE_OVERVIEW_ERROR", credential: false, reason: "unavailable",
 	});
 	const quotaRecovered = await quota(manual);
 	expect(quotaRecovered.accounts[0]).toMatchObject({ fiveHour: { remainingPercent: 80 } });
 	expect(quotaRecovered.accounts.map((row) => row.refreshErrors)).toEqual([
-		undefined, { quota: "unavailable", subscription: "network" }, undefined,
+		undefined, { quota: "unavailable" }, undefined,
 	]);
-
-	vi.mocked(Date.now).mockReturnValue(endAt + subscriptionInterval);
-	fetchSubscription.mockImplementation(async () => Response.json({ active_until: endAt + 2 * subscriptionInterval }));
-	const subscriptionRecovered = await quota({ subscriptions: true });
-	expect(subscriptionRecovered.accounts[1]).toMatchObject({
+	expect(quotaRecovered.accounts[1]).toMatchObject({
 		subscriptionEndAt: endAt + 2 * subscriptionInterval, fiveHour: { remainingPercent: 75 },
 	});
-	expect(subscriptionRecovered.accounts[1]?.refreshErrors).toEqual({ quota: "unavailable" });
+	expect(fetchSubscription).toHaveBeenCalledTimes(3);
+	expect(new URL(String(fetchSubscription.mock.lastCall?.[0])).searchParams.get("account_id")).toBe(otherAccount.accountId);
 	fetchOverview.mockImplementation(async (storage, index) => {
 		const member = storage.accounts[index];
 		return member ? { reading: overviewRow(member, index, 90) } : undefined;
 	});
 	const recovered = await quota(manual);
 	for (const row of recovered.accounts) expect(row).not.toHaveProperty("refreshErrors");
+	expect(fetchSubscription).toHaveBeenCalledTimes(3);
 });
 
 it("rechecks once at each subscription boundary, coalesces callers, and throttles failed attempts", async () => {
@@ -339,7 +380,7 @@ it("rechecks once at each subscription boundary, coalesces callers, and throttle
 		expect(result.accounts).toMatchObject([{ isDelinquent: true, subscriptionEndAt: endAt, refreshErrors: { subscription: "unavailable" } }]);
 	}
 	await quota(automaticSubscriptions);
-	await quota({ refresh: true });
+	await quota(automatic);
 	expect(fetchSubscription).toHaveBeenCalledTimes(2);
 
 	vi.mocked(Date.now).mockReturnValue(graceAt - 1);

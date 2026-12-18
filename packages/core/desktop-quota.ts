@@ -200,7 +200,7 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 		creditCounts.set(fingerprint, entry);
 		return entry.pending;
 	}
-	async function refreshSubscriptions(accounts: FingerprintedAccount[]) {
+	async function refreshSubscriptions(accounts: FingerprintedAccount[], retryFailure: boolean) {
 		// Match quota polling's limit of two accounts per pass at a time.
 		for (let offset = 0; offset < accounts.length; offset += 2) {
 			await Promise.all(accounts.slice(offset, offset + 2).map(async ({ account, fingerprint }) => {
@@ -211,7 +211,8 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 					if (readSubscriptionSnapshot(subscriptionCachePath, account).status !== "fresh") skippedSubscriptionAt.set(fingerprint, Date.now());
 					return;
 				}
-				await refreshSubscriptionSnapshot(subscriptionCachePath, account, () => fetchAccountSubscriptionDates(account, accessToken));
+				await refreshSubscriptionSnapshot(subscriptionCachePath, account,
+					() => fetchAccountSubscriptionDates(account, accessToken), undefined, { retryFailure });
 			}));
 		}
 	}
@@ -245,7 +246,7 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 			if (!refreshTargetStale && selected?.account.enabled !== false) {
 				await Promise.all([
 					input.refresh ? refreshUsage() : undefined,
-					input.refresh || input.subscriptions ? refreshSubscriptions(selected ? [selected] : poolAccounts) : undefined,
+					input.refresh || input.subscriptions ? refreshSubscriptions(selected ? [selected] : poolAccounts, input.refresh === true && !input.automatic) : undefined,
 				]);
 			}
 			if (!selection && (input.refresh || input.subscriptions)) {
