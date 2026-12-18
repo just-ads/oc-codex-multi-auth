@@ -2,7 +2,7 @@
 
 Run `npx -y @ads/oc-codex-multi-auth-cli@latest --help` for installer options and standalone account commands. For a persistent `oc-codex-multi-auth` command, install this package with `npm install --global @ads/oc-codex-multi-auth-cli`.
 
-On a fresh install the CLI registers **Core only**. Pass `--server` for agent tools, `--tui` for terminal quota status, or `--v2 --desktop` for Desktop quota status. Use `--dry-run` to preview configuration changes. `update` clears the managed plugin cache and changes the global `plugins` list only if an existing managed Desktop entry needs to switch between the Electron and Rune channels.
+On a fresh install the CLI registers **Core only**. Pass `--server` for agent tools, `--tui` for terminal quota status, or `--v2 --desktop` for Desktop quota status. Use `--dry-run` to preview configuration changes. `update` clears the managed plugin cache and changes only existing managed Desktop entries in the global `plugins` or legacy `plugin` list when they need to switch between the Electron and Rune channels.
 
 The CLI depends on Codex Core; it is not itself an OpenCode plugin.
 

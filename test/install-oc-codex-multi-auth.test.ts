@@ -158,6 +158,25 @@ describe("install-oc-codex-multi-auth script", () => {
 		expect((await readdir(configDir)).filter((file) => file.startsWith("opencode.jsonc.bak-"))).toEqual(backups);
 	});
 
+	it("switches a legacy Desktop entry in a mixed global config without rewriting either list", async () => {
+		tempHome = await createTempHome();
+		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");
+		const configDir = join(tempHome, ".config", "opencode");
+		const configPath = join(configDir, "opencode.jsonc");
+		const original = `{
+  "plugins": [{ "package": "unrelated-plugin", "options": { "keep": "${DESKTOP}" } }],
+  "plugin": ["${SERVER}", /* keep */ "${DESKTOP}", "${DESKTOP}@1.4.1"],
+}\n`;
+		const expected = original.replace(`/* keep */ "${DESKTOP}"`, `/* keep */ "${DESKTOP}@electron"`);
+		const options = { env: { HOME: tempHome, USERPROFILE: tempHome, OPENCODE_DESKTOP_VERSION: "2.5.1" } };
+		await mkdir(configDir, { recursive: true });
+		await writeFile(configPath, original);
+
+		await runInstaller(["update"], options);
+
+		expect(await readFile(configPath, "utf8")).toBe(expected);
+	});
+
 	it.each(["pinned", "checkout"])("retains an existing %s Desktop registration without appending another", async (kind) => {
 		tempHome = await createTempHome();
 		const { runInstaller } = await import("../packages/cli/scripts/install-oc-codex-multi-auth-core.js");

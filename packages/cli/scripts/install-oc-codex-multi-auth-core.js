@@ -3511,9 +3511,14 @@ function formatDesktopDocument(document, desktop, next) {
 		if (jsoncContainsComments(content)) throw new Error("Cannot safely migrate this commented plugins list; edit it directly or run update for Desktop only.");
 		return formatJson(next);
 	}
+	return editVerifiedDesktopConfig(content, next, [{
+		key: "plugins", changes: desktop.changes ?? [], additions: next.plugins.slice(plugins.length),
+	}], value.$schema === next.$schema ? undefined : next.$schema);
+}
+
+function editVerifiedDesktopConfig(content, next, lists, schema) {
 	const json = stripJsonTrailingCommas(stripJsonComments(content.replace(/^\uFEFF/, " ")));
-	const result = editDesktopConfig(content, json, desktop.changes ?? [], next.plugins.slice(plugins.length),
-		value.$schema === next.$schema ? undefined : next.$schema);
+	const result = editDesktopConfig(content, json, lists, schema);
 	// Fail closed before backup or write if the focused edit doesn't represent
 	// exactly the planned config. Never include raw config in the error.
 	try {
@@ -3540,10 +3545,24 @@ async function updateDesktopChannel(paths, options, parsed) {
 		return undefined;
 	}
 	const existing = document.value;
-	if (!Array.isArray(existing?.plugins)) return undefined;
-	const desktop = await selectDesktopChannel(existing.plugins, paths, options, parsed);
+	// OpenCode V2 normalizes legacy `plugin` entries alongside native `plugins`.
+	const entries = ["plugin", "plugins"].flatMap((key) => Array.isArray(existing?.[key])
+		? existing[key].map((entry, index) => ({ key, index, entry })) : []);
+	const desktop = await selectDesktopChannel(entries.map(({ entry }) => entry), paths, options, parsed);
 	if (desktop.changes?.size) {
-		const text = formatDesktopDocument(document, desktop, { ...existing, plugins: desktop.list });
+		const next = { ...existing };
+		const edits = new Map();
+		for (const [position, target] of desktop.changes) {
+			const { key, index } = entries[position];
+			if (!edits.has(key)) {
+				edits.set(key, new Map());
+				next[key] = [...existing[key]];
+			}
+			edits.get(key).set(index, target);
+			next[key][index] = desktop.list[position];
+		}
+		const lists = Array.from(edits, ([key, changes]) => ({ key, changes, additions: [] }));
+		const text = editVerifiedDesktopConfig(document.content, next, lists);
 		if (parsed.dryRun) log(`[dry-run] Would update the Desktop channel in ${file}`);
 		else {
 			await backupConfig(file, false);

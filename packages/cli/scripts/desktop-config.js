@@ -33,15 +33,19 @@ function childSpans(json, start) {
 
 /** Update changes only specifier strings. V2 install can also append missing
  * registrations and a schema without reserializing the surrounding JSONC. */
-export function editDesktopConfig(content, json, changes, additions, schema) {
+export function editDesktopConfig(content, json, lists, schema) {
 	const start = json.search(/\S/);
 	const root = childSpans(json, start);
-	const plugins = root.get("plugins");
 	const edits = [];
 	const fields = [];
-	if (plugins) {
-		if (json[plugins.start] !== "[") throw new Error("Expected a plugins array for Desktop registration.");
-		const entries = childSpans(json, plugins.start);
+	for (const { key, changes, additions } of lists) {
+		const list = root.get(key);
+		if (!list) {
+			fields.push(`${JSON.stringify(key)}: ${JSON.stringify(additions)}`);
+			continue;
+		}
+		if (json[list.start] !== "[") throw new Error(`Expected a ${key} array for Desktop registration.`);
+		const entries = childSpans(json, list.start);
 		for (const [index, target] of changes) {
 			const entry = entries.get(index);
 			const type = json[entry.start];
@@ -49,12 +53,10 @@ export function editDesktopConfig(content, json, changes, additions, schema) {
 			edits.push({ ...span, text: JSON.stringify(target) });
 		}
 		if (additions.length) {
-			const at = entries.get(entries.size - 1)?.end ?? plugins.start + 1;
+			const at = entries.get(entries.size - 1)?.end ?? list.start + 1;
 			const text = additions.map((entry) => JSON.stringify(entry)).join(", ");
 			edits.push({ start: at, end: at, text: (entries.size ? ", " : "") + text });
 		}
-	} else {
-		fields.push(`"plugins": ${JSON.stringify(additions)}`);
 	}
 	if (schema) {
 		if (root.has("$schema")) edits.push({ ...root.get("$schema"), text: JSON.stringify(schema) });
