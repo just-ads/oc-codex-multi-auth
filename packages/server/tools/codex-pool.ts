@@ -1,6 +1,6 @@
 /** `codex-pool` tool - manage model-specific account pools by account number. */
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 import {
 	getModelAccountPoolMode,
 	loadPluginConfig,

@@ -24,7 +24,7 @@
  */
 import { promises as fs } from "node:fs";
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 
 import { CodexValidationError, maskString } from "@ads/oc-codex-multi-auth-core";
 import { redactHomePaths, withToolErrorEnvelope } from "./output.js";

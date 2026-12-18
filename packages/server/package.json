@@ -59,13 +59,19 @@
     "prepublishOnly": "npm --prefix ../.. run build"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "@opencode-ai/plugin": "^1.19.6",
+    "@opencode/plugin": "^2.4.3"
+  },
+  "peerDependenciesMeta": {
+    "@opencode-ai/plugin": { "optional": true },
+    "@opencode/plugin": { "optional": true }
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "1.19.6",
+    "@opencode/plugin": "2.4.3"
   },
   "dependencies": {
     "@ads/oc-codex-multi-auth-core": "1.6.1",
-    "@opencode-ai/plugin": "1.19.6",
-    "@opencode-ai/sdk": "1.19.6",
-    "@opencode/plugin": "2.4.3",
     "zod": "4.6.7"
   }
 }

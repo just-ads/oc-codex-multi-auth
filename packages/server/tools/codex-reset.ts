@@ -11,7 +11,7 @@
  * consume renders the same preview a dry run does and changes nothing.
  */
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 
 import {
 	consumeCodexResetCredit,

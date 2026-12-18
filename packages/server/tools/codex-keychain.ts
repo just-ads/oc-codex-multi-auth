@@ -30,7 +30,7 @@
 import { promises as fs } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 import {
 	withAccountStorageTransaction,
 	getFlaggedAccountsPath,

@@ -19,7 +19,7 @@ codex-<name>.ts     # one file per tool: list, accounts, switch, warm, status, l
 
 Each tool file exports `createCodex<Name>Tool(ctx: ToolContext): ToolDefinition`
 built with `tool({ description, args, execute })` from
-`@opencode-ai/plugin/tool`. `ToolContext` (declared in `index.ts`) carries three
+`./tool.js` (SDK types only, local Zod runtime). `ToolContext` (declared in `index.ts`) carries three
 groups:
 
 - **Mutable plugin-closure refs** (`cachedAccountManagerRef`,
@@ -35,10 +35,8 @@ No module-level mutable singletons — all shared state arrives through `ctx`.
 
 `args.ts` owns `TOOL_OUTPUT_FORMAT_VALUES` (`"text" | "json"`),
 `TOOL_OUTPUT_FORMAT_DESCRIPTION`, and `TOOL_INCLUDE_SENSITIVE_DESCRIPTION`.
-Only plain constants may cross the boundary: a shared schema *factory*'s
-inferred Zod return type is not nameable from this package without leaking the
-plugin's bundled `zod` copy (TS2742), so each tool inlines its own
-`tool.schema` calls. `format` fields use
+Share plain constants and keep `tool.schema` calls inline to avoid exposing
+inferred SDK schema types across modules. `format` fields use
 `tool.schema.enum(TOOL_OUTPUT_FORMAT_VALUES).optional()` — never `.string()` —
 so the emitted JSON Schema constrains the value. `codex-pool` scopes its
 `includeSensitive` wording to account IDs and passes its own string.

@@ -7,7 +7,7 @@
  * so rotation sees the change.
  */
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 import {
 	loadAccounts,
 	withAccountStorageTransaction,

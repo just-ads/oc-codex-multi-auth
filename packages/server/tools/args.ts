@@ -11,11 +11,8 @@
  * validation before `execute` runs instead of being rejected (or silently
  * ignored) inside the handler.
  *
- * The schema calls themselves stay inline per tool rather than behind an
- * exported factory: the plugin's bundled `tool.schema` zod copy is not
- * nameable from this package, so a factory's inferred return type cannot
- * cross the module boundary (TS2742 — see `lib/tools/AGENTS.md`). Plain
- * string constants have no such constraint.
+ * Keep schema calls inline per tool so this module exports only constants,
+ * not inferred SDK schema types.
  */
 
 /** Accepted `format` argument values: `"text"` (default) or `"json"`. */

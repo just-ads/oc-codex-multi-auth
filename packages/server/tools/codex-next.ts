@@ -3,7 +3,7 @@
  * Extracted from `index.ts` per RC-1 Phase 2.
  */
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool";
+import { tool, type ToolDefinition } from "./tool.js";
 import {
 	loadAccounts,
 	recommendBeginnerNextAction,
