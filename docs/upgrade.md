@@ -8,7 +8,7 @@ Current installation and maintenance instructions for `oc-codex-multi-auth`.
 npx -y @ads/oc-codex-multi-auth-cli@latest update
 ```
 
-`update` refreshes OpenCode's managed plugin cache without reading or rewriting your OpenCode configuration. If you previously ran the installer or maintenance commands through the Core npm package, use the CLI package instead. The binary is still `oc-codex-multi-auth`; an existing Core plugin entry does not need to change.
+`update` refreshes OpenCode's managed plugin cache. If an existing managed Desktop entry needs to switch between Electron and Rune, it backs up the global OpenCode config and replaces that package specifier only. It does not change other registrations or `cli.json`. Use `update --dry-run` to preview. If you previously ran the installer or maintenance commands through the Core npm package, use the CLI package instead. The binary is still `oc-codex-multi-auth`; an existing Core plugin entry does not need to change.
 
 To refresh plugin registration as well, run the installer again:
 
@@ -20,7 +20,7 @@ The installer is idempotent. It preserves existing account credentials, plugin s
 
 ## Migrate from the combined package
 
-If you used `@ads/oc-codex-multi-auth`, run the installer from `@ads/oc-codex-multi-auth-cli` to migrate existing managed registrations. It registers Core, moves the old managed host entry to Server to retain Agent tools, and replaces any old managed terminal entry with TUI. The cache-only `update` command does not migrate configuration. Entries pointing at local checkouts are preserved; update those paths yourself if your checkout layout has changed. Use `--dry-run` to preview the migration.
+If you used `@ads/oc-codex-multi-auth`, run the installer from `@ads/oc-codex-multi-auth-cli` to migrate existing managed registrations. It registers Core, moves the old managed host entry to Server to retain Agent tools, and replaces any old managed terminal entry with TUI. The `update` command does not migrate these old registrations. Entries pointing at local checkouts are preserved; update those paths yourself if your checkout layout has changed. Use `--dry-run` to preview the migration.
 
 Run the command for your OpenCode version, then repeat it without `--dry-run` to apply:
 
@@ -58,11 +58,11 @@ On OpenCode V2, add the Desktop quota card to an existing installation with:
 npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
 ```
 
-This registers the Desktop plugin in the `plugins` array of your global
-`opencode.json`; it does not install the Desktop app or enable Server or TUI.
-Existing managed and custom Desktop entries are retained, even if you rerun
-the V2 installer without `--desktop`. To disable the card, remove its entry
-manually. See [OpenCode V2](../README.md#opencode-v2) for package roles.
+This registers the Desktop plugin in the `plugins` array of your global config;
+it does not install the app or enable Server or TUI. After upgrading Desktop to
+2.6.x, run `update` to switch an existing managed entry to Rune. Custom paths,
+tags, and explicit version pins are preserved. To disable the card, remove its
+entry manually. See the [Desktop guide](../packages/desktop/README.md) for channel selection.
 
 ## Move between global and per-project pools
 

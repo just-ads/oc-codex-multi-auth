@@ -20,8 +20,8 @@ Use `--v2 --desktop` to add the Desktop quota plugin to `opencode.json`'s
 `plugins` array without enabling Server or TUI or installing the Desktop app.
 Other installer flags: `--plugin-only` (explicit form of the default),
 `--dry-run` (preview without writing), `--no-cache-clear` (skip the OpenCode
-plugin-cache cleanup), `update` (refresh the package cache without touching
-config).
+plugin-cache cleanup), `update` (refresh the package cache and switch an existing
+managed Desktop registration if the installed host requires it).
 
 ## Which file to pick
 

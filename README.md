@@ -50,7 +50,7 @@ The CLI package supplies the installer; it is not an OpenCode plugin. On a fresh
 
 For V1, both `opencode.json` and `opencode.jsonc` are supported, comments and trailing commas included. Changed files are backed up first, and the installer refuses to overwrite a config it cannot parse. Rerunning the installer [migrates existing managed registrations](docs/upgrade.md#migrate-from-the-combined-package) without replacing local checkout paths.
 
-To update later without touching either config file:
+To refresh the managed plugin cache and switch an existing managed Desktop registration if its host changed:
 
 ```bash
 npx -y @ads/oc-codex-multi-auth-cli@latest update
@@ -86,7 +86,7 @@ npx -y @ads/oc-codex-multi-auth-cli@latest --v2           # Core only on a fresh
 npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop  # Also register the Desktop plugin
 ```
 
-`--desktop` requires `--v2`. It registers `@ads/oc-codex-multi-auth-desktop` in the `plugins` array of your global `opencode.json`. It does not install the OpenCode Desktop app or enable Server or TUI. Rerunning the V2 installer without `--desktop` keeps existing Desktop entries, including managed packages and custom paths.
+`--desktop` requires `--v2`. It registers the Desktop plugin in your global `plugins` array without installing the app or enabling Server or TUI. The installer and `update` choose the Rune channel for OpenCode Desktop 2.6.x and the `@electron` channel for older V2 Desktop. Explicit version pins, custom tags, and checkout paths are unchanged. See the [desktop package guide](packages/desktop/README.md) if detection needs an override.
 
 Choose the packages for the surfaces you use:
 
@@ -107,7 +107,7 @@ opencode auth login   # OpenAI -> Codex OAuth (Add account — ChatGPT Plus/Pro)
 
 In V2, Server tool names normalize to `codex_list`, `codex_switch`, and so on. With TUI installed, `/codex-accounts` and the **Codex accounts** palette command list the pool, and **Codex quota details** shows quota. See [Troubleshooting](docs/troubleshooting.md) for V2-specific issues.
 
-In OpenCode Desktop 2.4.3 with the Desktop plugin registered, open **Codex quota** on the right side of the session header to see remaining 5-hour and weekly quota, reset times, and other accounts. The card shows cached readings first and checks for updates while visible. Credentials stay on the server. See the [desktop package guide](packages/desktop/README.md) for manual registration, including `opencode.jsonc`.
+With the Desktop plugin registered, open **Codex quota** from the session header to see remaining 5-hour and weekly quota, reset times, and other accounts. The card shows cached readings first and checks for updates while visible. Credentials stay on the server.
 
 The repository is a private npm workspace with [`packages/core`](packages/core), [`packages/server`](packages/server), [`packages/tui`](packages/tui), [`packages/desktop`](packages/desktop), and the standalone [`packages/cli`](packages/cli). If you load a plugin directly from a checkout, point OpenCode at its plugin package directory, not the repository root.
 

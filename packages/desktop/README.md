@@ -1,6 +1,6 @@
 # Codex quota for OpenCode Desktop
 
-This plugin adds a quota panel to the right side of the OpenCode Desktop 2.4.3 session header. It automatically activates Core for Codex login, the account pool, and model routing. The Server plugin is not required.
+This plugin adds a session-header quota panel for OpenCode Desktop 2.6.x (Rune) and older V2 Desktop (Electron). It automatically activates Core for Codex login, the account pool, and model routing. The Server plugin is not required.
 
 If you already have the OpenCode Desktop app, register the quota plugin with:
 
@@ -8,9 +8,11 @@ If you already have the OpenCode Desktop app, register the quota plugin with:
 npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
 ```
 
-`--desktop` requires `--v2`. It adds the Desktop package to the `plugins` array in your global `opencode.json`. It does not install the Desktop app or enable Server or TUI. The V2 installer retains existing managed and custom Desktop entries, even when run without `--desktop`.
+`--desktop` requires `--v2`. It adds the Desktop package to your global `plugins` array. It does not install the app or enable Server or TUI. The V2 installer and `update` automatically switch an existing managed Desktop registration without another `--desktop` flag. `update` will not add Desktop if it was never enabled. Custom paths, explicit version pins, and custom npm tags are left alone.
 
-For manual registration, or if you already use `opencode.jsonc`, add the Desktop package to the `plugins` array in your existing global config:
+The CLI checks standard Desktop install locations before falling back to `opencode --version` from `PATH`. If the result does not match the app you use, set `OPENCODE_DESKTOP_VERSION` to its version, for example `2.5.1` or `2.6.3`, and rerun the command. If no V2 version can be determined, the CLI keeps existing entries and does not guess for a fresh Desktop registration.
+
+For manual registration in your global `opencode.json` or `opencode.jsonc`, use the following entry for Rune (2.6.x). For Electron (earlier V2), append `@electron` to the package specifier:
 
 ```json
 {
@@ -36,7 +38,19 @@ The card reads the session server's account pool. If it is empty, choose **Codex
 
 Add `@ads/oc-codex-multi-auth-server` separately if you also want Agent tools. No separate Core entry is required; when present, it shares the same runtime.
 
-## Develop in the browser
+## Release channels
+
+Both hosts look up the same npm export, so the two GUI implementations ship as separate versions of the same package. Publish the Rune workspace to `latest`, and publish the Electron tarball to `electron`. Before releasing the CLI that selects these channels, ensure `electron` points to a published Electron build. You can tag an already published Electron version or build a new one:
+
+```bash
+npm run pack:desktop:electron -- 1.4.2
+npm publish ./ads-oc-codex-multi-auth-desktop-1.4.2.tgz --tag electron --access public
+npm publish -w @ads/oc-codex-multi-auth-desktop --tag latest --access public
+```
+
+Use an unused version for the Electron tarball. `pack:desktop:electron` never publishes or changes the workspace manifest.
+
+## Develop the Electron GUI in the browser
 
 After `npm ci`, run `npm run preview:desktop` from the repository root and open the local URL printed by Vite. No build, Desktop installation, or login is required.
 

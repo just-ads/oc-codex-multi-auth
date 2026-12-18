@@ -35,15 +35,15 @@ The CLI package supplies the installer and the `oc-codex-multi-auth` binary. Do 
 npx -y @ads/oc-codex-multi-auth-cli@latest --v2 --desktop
 ```
 
-Use this only when the user wants the Desktop quota card. `--desktop` requires `--v2` and registers `@ads/oc-codex-multi-auth-desktop` in the `plugins` array of the global `opencode.json`. It does not install the Desktop app or enable Server or TUI. A fresh `--v2` install without opt-ins registers only Core; rerunning it preserves existing managed and custom Desktop entries. For `opencode.jsonc`, use the manual instructions in `packages/desktop/README.md`.
+Use this only when the user wants the Desktop quota card. `--desktop` requires `--v2` and registers the appropriate Desktop channel in the global `plugins` array: Rune for OpenCode Desktop 2.6.x, `@electron` for earlier V2. It does not install the app or enable Server or TUI. A fresh `--v2` install without opt-ins registers only Core; rerunning it switches an existing managed Desktop entry if needed but preserves custom entries. If detection is ambiguous, use the app version with `OPENCODE_DESKTOP_VERSION`.
 
-## Refresh without touching config
+## Refresh packages and align the Desktop channel
 
 ```bash
-npx -y @ads/oc-codex-multi-auth-cli@latest update   # clears the managed package cache only; restart OpenCode after
+npx -y @ads/oc-codex-multi-auth-cli@latest update   # clears the managed cache and switches an existing managed Desktop channel if needed
 ```
 
-`update` never reads or writes OpenCode configuration. Prefer it over re-running the installer when the goal is just a fresh package cache.
+`update` leaves other OpenCode settings intact. Prefer it over re-running the installer when the goal is just a fresh package cache or a Desktop channel switch.
 
 ## Verify
 

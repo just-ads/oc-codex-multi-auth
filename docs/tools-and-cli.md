@@ -119,7 +119,7 @@ Bin: `oc-codex-multi-auth` (or `npx -y @ads/oc-codex-multi-auth-cli@latest …`)
 | Command | Role |
 | --- | --- |
 | `install` (default) | Register Core; optionally register Server or TUI or install a model catalog |
-| `update` | Refresh the managed package cache; never touches config |
+| `update` | Refresh the managed package cache; switch an existing managed Desktop entry when needed |
 | `doctor` | Local account/config diagnostics |
 | `status` | Account/config status |
 | `list` | List configured accounts |
@@ -184,7 +184,7 @@ A `--config-path` naming a `.migrated-to-keychain.<ts>` file is refused for the 
 | `--version` | Print the CLI version |
 | `--help`, `-h` | Print usage |
 
-`--plugin-only`, `--modern`, `--full`, and `--legacy` are mutually exclusive. `update [--dry-run]` clears the managed cache without reading or writing OpenCode configuration.
+`--plugin-only`, `--modern`, `--full`, and `--legacy` are mutually exclusive. `update [--dry-run]` clears the managed cache and changes global OpenCode configuration only if an existing managed Desktop registration needs to switch channels.
 
 ### What `limits` reports
 

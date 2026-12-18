@@ -81,7 +81,7 @@ storage scope across plugin unloads and registration handoffs.
 - No hardcoded ports. The only permitted one is the registered OAuth callback port `1455`, via `lib/oauth-constants.ts`.
 - Do not remove `store: false` or `reasoning.encrypted_content` from the request path or shipped config templates.
 - Do not expose account emails, access/refresh tokens, or raw prompt/response bodies in diagnostics, tool output, or logs.
-- Do not run the installer to repair a developer machine's config — it writes that machine's real `opencode.json`/`tui.json`. `update` refreshes the package cache without touching config.
+- Do not run the installer to repair a developer machine's config — it writes that machine's real OpenCode config. `update` can also change an existing managed Desktop specifier; test both against isolated config and cache directories.
 - Do not identify a plugin entry by the spelling of its last path segment — resolve what it points at. A path outside package-manager output (`node_modules`, the versioned OpenCode package cache) belongs to whoever wrote it and is never rewritten or removed.
 - `oc-chatgpt-multi-auth` is the retired name — reference it only in migration/cleanup logic.
 
@@ -103,13 +103,15 @@ The installer writes real OpenCode configuration for whoever runs it:
 ```bash
 npx -y @ads/oc-codex-multi-auth-cli@latest          # Core only on a fresh install
 npx -y @ads/oc-codex-multi-auth-cli@latest --full   # also install the explicit model catalog
-npx -y @ads/oc-codex-multi-auth-cli@latest update   # refresh package cache; never reads/writes config
+npx -y @ads/oc-codex-multi-auth-cli@latest update   # refresh cache and switch a managed Desktop channel if needed
 ```
 
 `--server` and `--tui` opt in to the additional packages where supported.
 `--desktop` requires `--v2` and opts into the Desktop plugin in `opencode.json`'s
 `plugins` array. It does not install the app or enable Server or TUI. Existing
-managed and custom Desktop entries are retained.
+managed Desktop entries follow the host: `latest` for Rune V2.6+, `electron`
+for older V2. Preserve custom registrations. Both release tracks use the same
+server/RPC code; the GUI npm exports differ. See `packages/desktop/README.md`.
 Other modes include `--modern` (compact config), `--legacy` (explicit-only),
 `--plugin-only`, `--dry-run`, and `--no-cache-clear`. The installer migrates
 existing managed registrations and leaves local checkout paths alone.

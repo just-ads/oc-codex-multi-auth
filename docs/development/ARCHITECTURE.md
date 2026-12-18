@@ -11,7 +11,7 @@ Maintainer-facing module map and invariants for `oc-codex-multi-auth`. `docs/arc
 | `packages/core/index.ts` | V1 provider and V2 backend plugin | Registers OAuth and routing on V1; adds status via a shared runtime per location on V2. |
 | `packages/core/index-runtime.ts` | shared runtime implementation | OAuth loader, account manager, custom fetch pipeline, tool context, metrics, and recovery toasts. |
 | `packages/server/index.ts` | V1 and V2 Agent tools | V1 registers only the tool surface. V2 acquires the existing Core runtime or starts it, then registers Agent tools. |
-| `packages/desktop/index.ts` | V2 Desktop quota backend | Acquires Core and exposes the read-only quota RPC for `packages/desktop/gui.tsx`. |
+| `packages/desktop/index.ts` | V2 Desktop quota backend | Acquires Core and registers the shared quota RPC for Rune (`packages/desktop/gui/`) and Electron (`packages/desktop/gui.tsx`). |
 | `packages/tui/tui.ts` | thin TUI entrypoint | Lazy-loads `packages/tui/tui-runtime.ts` for the V1 `tui` hook; V2 `setup` delegates to `setupV2Tui`. |
 | `packages/tui/tui-runtime.ts` | TUI implementation | Registers the `session_prompt_right` slot and `codex.quota.details` command; `dispose`/`onDispose` stops polling. |
 | `packages/cli/scripts/install-oc-codex-multi-auth.js` | `oc-codex-multi-auth` npm bin | Core registration, optional Server/TUI and model catalog, cache cleanup, and standalone maintenance commands. |
