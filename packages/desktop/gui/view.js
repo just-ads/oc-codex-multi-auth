@@ -1,6 +1,9 @@
 const ui = require("@opencode/ui");
 
-const muted = Object.freeze({ size: 11, color: "text-weak" });
+// Rune's chrome tokens match Electron's --v2-text-text-base and --v2-text-text-muted.
+const textColor = "text-chrome";
+const mutedColor = "text-muted";
+const muted = Object.freeze({ size: 11, color: mutedColor });
 const card = Object.freeze({ w: "full", gap: 6, pad: 10, radius: 8, border: "border-weak" });
 const line = Object.freeze({ w: "full", align: "center", justify: "between", gap: 6, wrap: true });
 
@@ -40,7 +43,7 @@ function header(view, state, I18n, compact, open) {
 	function ring(key, value) {
 		return ui.row({ align: "center", gap: 4 }, [
 			ui.progressCircle({ size: 12, percentage: value ?? 0 }),
-			ui.text(`${I18n.T(key)} ${percent(value)}`, { size: 11, tabular: true }),
+			ui.text(`${I18n.T(key)} ${percent(value)}`, { ...muted, tabular: true }),
 		]);
 	}
 	return ui.row({
@@ -70,10 +73,10 @@ function panel(view, state, I18n, quota, accountsOpen) {
 		const value = row ? row[key].remainingPercent : total(data, key);
 		const resetAt = row?.[key].resetAt;
 		const cells = [
-			ui.text(t(`window.${key}`), { w: 50, size: 12, color: "text-weak" }),
-			ui.text(percent(value), { w: 38, size: 12, textAlign: "end", tabular: true }),
+			ui.text(t(`window.${key}`), { w: 50, size: 12, color: mutedColor }),
+			ui.text(percent(value), { w: 38, size: 12, color: textColor, textAlign: "end", tabular: true }),
 			ui.box({ grow: 1, h: 3, radius: 2, fill: "surface-4" }, value === null ? [] : [
-				ui.box({ w: `${value}%`, h: 3, radius: 2, fill: "text-weak" }),
+				ui.box({ w: `${value}%`, h: 3, radius: 2, fill: mutedColor }),
 			]),
 		];
 		if (row) cells.push(ui.text(resetAt === null ? "–" : date(resetAt), muted));
@@ -96,12 +99,13 @@ function panel(view, state, I18n, quota, accountsOpen) {
 			}),
 		}, [
 			ui.text(expanded ? "▾" : "▸", muted),
-			ui.text(summary.join(" · "), { size: 11, grow: 1, wrap: true, color: row.isDelinquent ? "status-warning" : "text-weak" }),
+			ui.text(summary.join(" · "), { size: 11, grow: 1, wrap: true, color: row.isDelinquent ? textColor : mutedColor }),
 		])];
 		if (expanded) {
-			const field = (name, value) => ui.row(line, [ui.text(t(name), muted), ui.text(value, { size: 11 })]);
+			const field = (name, value, style = muted) => ui.row(line, [ui.text(t(name), muted), ui.text(value, style)]);
 			nodes.push(
-				field("subscription.overdue", t(row.isDelinquent === null ? "unknown" : row.isDelinquent ? "yes" : "no")),
+				field("subscription.overdue", t(row.isDelinquent === null ? "unknown" : row.isDelinquent ? "yes" : "no"),
+					row.isDelinquent ? { size: 11, color: textColor, weight: "semibold" } : muted),
 				field("subscription.ends", subscriptionDate(row.subscriptionEndAt)),
 				field("subscription.graceEnds", subscriptionDate(row.gracePeriodEndAt)),
 			);
@@ -117,7 +121,7 @@ function panel(view, state, I18n, quota, accountsOpen) {
 		const actionLabel = toggle === "enable" ? "account.enabling" : toggle === "disable" ? "account.disabling" : `account.${action}`;
 		const mutate = (name) => quota.mutate(state, row, name);
 		const heading = [ui.text(row.displayName ?? t("account", { index }), {
-			size: 12, weight: "medium", grow: 1, wrap: true,
+			size: 12, color: textColor, weight: "medium", grow: 1, wrap: true,
 			help: row.updatedAt === null ? undefined : t("account.updatedAt", { date: date(row.updatedAt) }),
 		})];
 		if (!enabled) heading.push(ui.text(t("account.disabled"), muted));
@@ -126,11 +130,11 @@ function panel(view, state, I18n, quota, accountsOpen) {
 		const actions = [];
 		const errors = row.refreshErrors;
 		if (!refreshing && (errors?.quota || errors?.subscription)) {
-			content.push(ui.text(t("account.refreshFailed"), { role: "status", size: 11, color: "status-warning" }));
+			content.push(ui.text(t("account.refreshFailed"), { role: "status", size: 11, color: textColor, weight: "semibold" }));
 			for (const key of ["quota", "subscription"]) {
 				if (errors[key]) content.push(ui.text(t(`account.${key}RefreshError`, {
 					reason: t(`refreshError.${errors[key]}`),
-				}), muted));
+				}), { size: 11, color: textColor }));
 			}
 		}
 		if (enabled && (refreshing || errors?.quota || errors?.subscription)) {
@@ -141,7 +145,10 @@ function panel(view, state, I18n, quota, accountsOpen) {
 			button(t("account.delete"), busy || !accountTarget, () => mutate("remove")));
 		content.push(windowRow("fiveHour", row), windowRow("weekly", row),
 			ui.row(line, [
-				ui.text(`${t("reset.cards")}  ${row.resetCredits ?? "–"}`, { size: 12, tabular: true }),
+				ui.row({ align: "center", gap: 4 }, [
+					ui.text(t("reset.cards"), { size: 12, color: mutedColor }),
+					ui.text(row.resetCredits ?? "–", { size: 12, color: textColor, weight: "medium", tabular: true }),
+				]),
 				button(t("reset"), busy || !enabled || !row.resetCredits || !row.resetTarget, () => mutate("reset"), t("reset.buttonTitle")),
 			]),
 			ui.divider(), subscription(row), ui.row({ justify: "end", gap: 6, wrap: true }, actions));
@@ -150,14 +157,14 @@ function panel(view, state, I18n, quota, accountsOpen) {
 
 	const nodes = [ui.col(card, [
 		ui.row(line, [
-			ui.text(t("total"), { role: "heading", size: 13, weight: "medium" }),
+			ui.text(t("total"), { role: "heading", size: 13, color: textColor, weight: "medium" }),
 			button(t("refresh"), blocked, () => quota.refresh(state, true), t("refresh.title")),
 		]),
 		windowRow("fiveHour"), windowRow("weekly"),
 	])];
-	if (state.notice) nodes.push(ui.text(t(state.notice.key, { index: state.notice.index }), { role: "status", size: 12 }));
-	if (busy) nodes.push(ui.text(t("updating"), { role: "status", size: 11, color: "text-weak" }));
-	if (state.failed) nodes.push(ui.text(t("quota.failed"), { role: "alert", size: 12, color: "status-danger" }));
+	if (state.notice) nodes.push(ui.text(t(state.notice.key, { index: state.notice.index }), { role: "status", size: 12, color: mutedColor }));
+	if (busy) nodes.push(ui.text(t("updating"), { ...muted, role: "status" }));
+	if (state.failed) nodes.push(ui.text(t("quota.failed"), { role: "alert", size: 12, color: mutedColor }));
 	if (data?.stale) nodes.push(ui.text(t("quota.stale"), muted));
 	const open = accountsOpen.Get();
 	const label = data ? t("accounts.count", { count: data.accounts.length }) : t("accounts");
