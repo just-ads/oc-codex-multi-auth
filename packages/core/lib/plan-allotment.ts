@@ -8,11 +8,8 @@
  * {@link PlanAllotment.weight} - its allotment relative to a 1x seat - and the
  * pool total is the weighted mean.
  *
- * The weights are OpenAI's own published per-seat ratios, taken from the
- * plan's monthly price against the 1x Plus/Business Standard seat: Pro is
- * $200 against $20, and is marketed as 20x. They describe the *subscription*,
- * not a measured token allowance, which is the only ratio OpenAI states and
- * the same one the seat is sold on.
+ * Pro weights reflect included usage relative to Plus, not price ratios or
+ * measured token counts. See @thsottiaux, status 2119296267545419987.
  *
  * `plan_type` is what the `/wham/usage` endpoint and the `chatgpt_plan_type`
  * access-token claim report. Two of its slugs are not derivable from their
@@ -100,24 +97,19 @@ function describeBusinessSeat(plan: string): PlanAllotment | undefined {
 	return UNKNOWN_ALLOTMENT;
 }
 
-/**
- * The $100 Pro that predates the $200 one. Both report a `pro` family slug,
- * and they are 4x apart, so the legacy spellings are matched before the
- * current tier claims the bare word.
- */
-function isLegacyProPlan(plan: string): boolean {
+/** Historical 5x slugs still identify the $100 tier, now worth 10x Plus. */
+function isPro100(plan: string): boolean {
 	return (
-		plan === "pro 5x" ||
+		plan === "prolite" ||
+		plan === "pro lite" ||
 		plan === "pro 100" ||
+		plan === "pro 10x" ||
+		plan === "pro 5x" ||
 		plan === "pro legacy" ||
 		plan === "legacy pro" ||
 		plan === "legacy pro 5x" ||
 		plan === "pro legacy 5x"
 	);
-}
-
-function isCurrentProPlan(plan: string): boolean {
-	return plan === "pro" || plan === "pro 20x" || plan === "pro 200";
 }
 
 /**
@@ -136,18 +128,12 @@ export function describePlanAllotment(
 	if (plan === "team") return { weight: 1, multiplier: "1x", monthlyUsd: 25 };
 	const business = describeBusinessSeat(plan);
 	if (business) return business;
-	if (isLegacyProPlan(plan)) return { weight: 5, multiplier: "5x", monthlyUsd: 100 };
-	if (isCurrentProPlan(plan)) return { weight: 20, multiplier: "20x", monthlyUsd: 200 };
-	if (plan === "prolite" || plan === "pro lite") {
-		return { weight: 5, multiplier: "5x", monthlyUsd: 100 };
+	if (isPro100(plan)) return { weight: 10, multiplier: "10x", monthlyUsd: 100 };
+	if (plan === "pro" || plan === "pro 20x" || plan === "pro 200") {
+		return { weight: 20, multiplier: "20x", monthlyUsd: 200 };
 	}
-	// `promax` is the "Pro (Max)" tier added to upstream PlanType on
-	// 2026-09-25 (openai/codex #47971) and already present in model-catalog
-	// `available_in_plans` lists. Reported at ~$500/mo; OpenAI has not
-	// published a seat ratio for it, so it carries a price but no weight —
-	// same treatment as Enterprise, not a guess.
-	if (plan === "promax" || plan === "pro max") {
-		return { monthlyUsd: 500 };
+	if (plan === "promax" || plan === "pro max" || plan === "pro 50x" || plan === "pro 500") {
+		return { weight: 50, multiplier: "50x", monthlyUsd: 500 };
 	}
 	// Go, Free and Enterprise all reach here. The first two carry no Codex
 	// allotment worth weighting, and Enterprise is negotiated per contract, so
