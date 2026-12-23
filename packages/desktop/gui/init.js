@@ -28,7 +28,7 @@ module.exports = plugin.defineWindow((ctx) => {
 		registration?.Withdraw();
 		const title = I18n.T("quota");
 		registration = ctx.AddPanel({
-			id: TAB, title, width: 360, icon: "status",
+			id: TAB, title, width: 320, icon: "status",
 			mobile: { title, order: 50, kind: "menu", icon: "status" },
 			onFocus: redraw,
 			onClose: quota.close,
