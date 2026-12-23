@@ -16,6 +16,7 @@ import {
 import { createUsageAccountFingerprint, deduplicateUsageAccountIndices, fetchAccountSubscriptionDates, resolveCodexUsageAccountId, subscriptionAccountId } from "./lib/codex-usage.js";
 import type { RefreshErrorCode } from "./lib/refresh-error.js";
 import { getCodexTuiMaskEmail, getPerProjectAccounts, loadPluginConfig } from "./lib/config.js";
+import { getPlanWeight } from "./lib/plan-allotment.js";
 import { MODEL_FAMILIES } from "./lib/prompts/codex.js";
 import { isKeychainOptInEnabled, readFromKeychain } from "./lib/storage/keychain.js";
 import { withAccountStorageTransaction } from "./lib/storage/load-save.js";
@@ -301,7 +302,8 @@ export async function setupDesktopQuota(context: Plugin.Context, tools?: Desktop
 					accountTarget: accountTarget(index + 1, account),
 					isDelinquent: dates?.isDelinquent ?? null, subscriptionEndAt: dates?.activeUntilAt ?? null,
 					gracePeriodEndAt: dates?.gracePeriodEndAt ?? null,
-					planType, resetCredits: Number.isSafeInteger(knownCount) ? knownCount : null,
+					planType, planWeight: getPlanWeight(planType ?? account.planType),
+					resetCredits: Number.isSafeInteger(knownCount) ? knownCount : null,
 					resetTarget: resetCredentials(account) ? resetTarget(index + 1, fingerprint) : null,
 					fiveHour, weekly, updatedAt };
 			});
