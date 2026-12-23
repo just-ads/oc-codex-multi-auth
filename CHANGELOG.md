@@ -5,6 +5,11 @@ Dates use ISO format (`YYYY-MM-DD`).
 
 This repository's current stable release line is `6.x`. Full release notes live in [`docs/releases/`](docs/releases/). Conventions: entry headings are `## [x.y.z] - YYYY-MM-DD`; section headings come from `Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Internal`, and `Notes`; issue and pull-request references link as `[#N](https://github.com/ndycode/oc-codex-multi-auth/pull/N)`.
 
+## [6.40.3] - 2026-12-23
+
+Corrected personal Pro quota multipliers to 10x, 20x, and 50x relative to Plus. Rune now shows the total multiplier for enabled accounts and weights each quota window by the multipliers of enabled accounts with readings.
+[Full notes](docs/releases/v6.40.3.md).
+
 ## [6.40.2] - 2026-12-20
 
 Core, Server, and Desktop no longer install the OpenCode SDK as a runtime dependency. Server plus either Desktop channel now uses about 47 MB instead of 1 GB in a clean macOS installation.
