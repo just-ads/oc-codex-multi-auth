@@ -99,13 +99,13 @@ function panel(view, state, I18n, quota, accountsOpen) {
 			}),
 		}, [
 			ui.text(expanded ? "▾" : "▸", muted),
-			ui.text(summary.join(" · "), { size: 11, grow: 1, wrap: true, color: row.isDelinquent ? textColor : mutedColor }),
+			ui.text(summary.join(" · "), { size: 11, grow: 1, wrap: true, color: row.isDelinquent ? "status-warning" : mutedColor }),
 		])];
 		if (expanded) {
 			const field = (name, value, style = muted) => ui.row(line, [ui.text(t(name), muted), ui.text(value, style)]);
 			nodes.push(
 				field("subscription.overdue", t(row.isDelinquent === null ? "unknown" : row.isDelinquent ? "yes" : "no"),
-					row.isDelinquent ? { size: 11, color: textColor, weight: "semibold" } : muted),
+					row.isDelinquent ? { size: 11, color: "status-warning", weight: "semibold" } : muted),
 				field("subscription.ends", subscriptionDate(row.subscriptionEndAt)),
 				field("subscription.graceEnds", subscriptionDate(row.gracePeriodEndAt)),
 			);
