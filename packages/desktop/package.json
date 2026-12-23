@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-desktop",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Optional OpenCode Desktop quota panel for an existing Codex account pool",
   "type": "module",
   "license": "MIT",
