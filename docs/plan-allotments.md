@@ -16,9 +16,10 @@ Reference map from `plan_type` to plan name, seat weight, and monthly price, as 
 | `team` | ChatGPT Business | 1 | `1x` | 25 |
 | `business … standard` (e.g. `business_standard`) | ChatGPT Business Standard | 1 | `1x` | 25 |
 | `business … prolite` / `pro lite` / `premium` (e.g. `self_serve_business_prolite`) | ChatGPT Business Premium | 5 | `5x` | 125 |
+| `prolite`, `pro lite`, `pro 10x`, `pro 100` | ChatGPT Pro Lite | 10 | `10x` | 100 |
+| `pro 5x`, `pro legacy`, `legacy pro`, `legacy pro 5x`, `pro legacy 5x` | ChatGPT Pro (legacy $100 tier) | 10 | `10x` | 100 |
 | `pro`, `pro 20x`, `pro 200` | ChatGPT Pro | 20 | `20x` | 200 |
-| `prolite`, `pro lite` | ChatGPT Pro Lite | 5 | `5x` | 100 |
-| `pro 5x`, `pro 100`, `pro legacy`, `legacy pro`, `legacy pro 5x`, `pro legacy 5x` | ChatGPT Pro (legacy $100 tier) | 5 | `5x` | 100 |
+| `promax`, `pro max`, `pro 50x`, `pro 500` | ChatGPT Pro Max | 50 | `50x` | 500 |
 | `business` (bare) | Business workspace, seat unstated | — | — | — |
 | `free` | ChatGPT Free | — | — | — |
 | `go` | ChatGPT Go | — | — | — |
@@ -29,13 +30,13 @@ Explicit-match notes:
 
 - `team` is matched before the business matcher because both slugs are accepted for Business workspaces.
 - `self_serve_business_prolite` is the premium Business **seat** ($125), not the personal Pro Lite tier ($100) that shares the `prolite` token — the `business` word in the slug decides.
-- The `legacy`-spelled Pro aliases are matched before `pro` claims the bare word.
+- Historical $100 aliases such as `pro 5x` and `pro_legacy` carry the current 10x weight. Bare `pro` still means the $200 tier.
 - A bare `business` names the workspace, not a seat, and its two seats are 5x apart, so no ratio is stated.
 
 ## The math
 
-- The weight is OpenAI's published per-seat ratio against the 1x seat, taken from monthly price (Pro $200 vs Plus $20, marketed as 20x). It describes the *subscription*, not a measured token allowance.
-- Every pool figure is a **weighted mean** over the summed weights, not a plain average: a Pro seat spent to 50% gives up twenty times what a Business Standard seat does at 50%.
+- The weight reflects the published usage multiplier, not the monthly price ratio or a measured token allowance. Against Plus (1x), the [ChatGPT Pro tiers](https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers) offer 10x ($100), 20x ($200), and 50x ($500) for Codex, with no five-hour cap ([Tibo's announcement](https://x.com/thsottiaux/status/2119296267545419987)).
+- Every pool figure is a **weighted mean** over the summed weights, not a plain average: a $200 Pro seat spent to 50% gives up twenty times what a Business Standard seat does at 50%.
 - A plan with no ratio (`—` rows) counts as **one baseline seat** in the total (`DEFAULT_PLAN_WEIGHT = 1`) so it cannot remove the other accounts, and prints no `Nx` badge rather than asserting a `1x` OpenAI never published.
 
 ## Where it shows up
