@@ -1,6 +1,6 @@
 {
   "name": "@ads/oc-codex-multi-auth-tui",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "OpenCode terminal quota status and Codex account panels",
   "type": "module",
   "license": "MIT",
@@ -18,7 +18,7 @@
     "prepublishOnly": "npm --prefix ../.. run build"
   },
   "dependencies": {
-    "@ads/oc-codex-multi-auth-core": "1.6.2",
+    "@ads/oc-codex-multi-auth-core": "1.6.3",
     "@opencode-ai/plugin": "1.19.6",
     "@opencode-ai/sdk": "1.19.6",
     "@opencode/plugin": "2.4.3"
