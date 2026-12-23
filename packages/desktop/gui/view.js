@@ -20,16 +20,26 @@ function compareAccounts(left, right) {
 	return grace || compareDates(left.subscriptionEndAt, right.subscriptionEndAt) || left.index - right.index;
 }
 
-function total(data, window) {
-	let sum = 0;
-	let count = 0;
-	for (const row of data?.accounts ?? []) {
-		const value = row[window].remainingPercent;
-		if (value === null) continue;
-		sum += value;
-		count++;
+function poolTotals(data) {
+	const accounts = data?.accounts.filter((row) => row.enabled) ?? [];
+	// Older servers omit planWeight. Keep their equal-weight average without claiming a multiplier.
+	const weighted = data && accounts.every((row) => row.planWeight !== undefined);
+	function remaining(window) {
+		let sum = 0;
+		let weight = 0;
+		for (const row of accounts) {
+			const value = row[window].remainingPercent;
+			if (value === null) continue;
+			const ratio = weighted ? row.planWeight : 1;
+			sum += value * ratio;
+			weight += ratio;
+		}
+		return weight ? sum / weight : null;
 	}
-	return count ? sum / count : null;
+	return {
+		multiplier: weighted ? accounts.reduce((sum, row) => sum + row.planWeight, 0) : null,
+		fiveHour: remaining("fiveHour"), weekly: remaining("weekly"),
+	};
 }
 
 function percent(value) {
@@ -37,20 +47,24 @@ function percent(value) {
 }
 
 function header(view, state, I18n, compact, open) {
-	const fiveHour = total(state.data, "fiveHour");
-	const weekly = total(state.data, "weekly");
-	const label = I18n.T("header.description", { fiveHour: percent(fiveHour), weekly: percent(weekly) });
+	const { fiveHour, weekly, multiplier } = poolTotals(state.data);
+	const description = I18n.T("header.description", { fiveHour: percent(fiveHour), weekly: percent(weekly) });
+	const label = multiplier === null ? description : `${multiplier}x · ${description}`;
+	const metric = { size: 13, lineHeight: 20, tracking: -0.04, tabular: true, color: mutedColor };
 	function ring(key, value) {
 		return ui.row({ align: "center", gap: 4 }, [
 			ui.progressCircle({ size: 12, percentage: value ?? 0 }),
-			ui.text(`${I18n.T(key)} ${percent(value)}`, { ...muted, tabular: true }),
+			ui.text(`${I18n.T(key)} ${percent(value)}`, metric),
 		]);
 	}
+	const items = [];
+	if (multiplier !== null) items.push(ui.text(`${multiplier}x`, metric));
+	items.push(ring("window.fiveHourShort", fiveHour), ring(compact ? "window.weeklyCompact" : "window.weeklyShort", weekly));
 	return ui.row({
 		role: "button", label, help: label, focusable: true, onPress: view.Handler(open),
 		align: "center", gap: 8, px: 6, py: 4, radius: 6, cursor: "pointer", selected: state.panel,
 		hover: "surface-hover",
-	}, [ring("window.fiveHourShort", fiveHour), ring(compact ? "window.weeklyCompact" : "window.weeklyShort", weekly)]);
+	}, items);
 }
 
 function panel(view, state, I18n, quota, accountsOpen) {
@@ -60,6 +74,7 @@ function panel(view, state, I18n, quota, accountsOpen) {
 	const blocked = !!(state.manual || state.mutating);
 	const busy = blocked || !!state.automatic;
 	const data = state.data;
+	const totals = poolTotals(data);
 
 	function button(text, disabled, run, help) {
 		return ui.button({ text, help, label: help ?? text, variant: "ghost", size: "small", disabled,
@@ -70,7 +85,7 @@ function panel(view, state, I18n, quota, accountsOpen) {
 	}
 
 	function windowRow(key, row) {
-		const value = row ? row[key].remainingPercent : total(data, key);
+		const value = row ? row[key].remainingPercent : totals[key];
 		const resetAt = row?.[key].resetAt;
 		const cells = [
 			ui.text(t(`window.${key}`), { w: 50, size: 12, color: mutedColor }),

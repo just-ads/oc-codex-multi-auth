@@ -27,6 +27,7 @@ function account(row) {
 	return typeof row.active === "boolean" && typeof row.enabled === "boolean" &&
 		(row.accountTarget === null || text(row.accountTarget)) && (row.resetTarget === null || text(row.resetTarget)) &&
 		(row.displayName === undefined || text(row.displayName)) && (row.planType === null || text(row.planType)) &&
+		(row.planWeight === undefined || (Number.isSafeInteger(row.planWeight) && row.planWeight > 0)) &&
 		(row.isDelinquent === null || typeof row.isDelinquent === "boolean") &&
 		timestamp(row.subscriptionEndAt) && timestamp(row.gracePeriodEndAt) && timestamp(row.updatedAt) &&
 		(row.resetCredits === null || (Number.isSafeInteger(row.resetCredits) && row.resetCredits >= 0)) &&
