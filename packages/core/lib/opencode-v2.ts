@@ -448,10 +448,25 @@ async function setupScopedV2(
 						// One OAuth grant can back several seats. The access-token seat wins
 						// over a shared refresh token; never guess if both are ambiguous.
 						const account = matches.length === 1 ? matches[0] : exactMatches.length === 1 ? exactMatches[0] : undefined;
-						if (!account && exactMatches.length > 1) throw new Error("Codex refresh account is ambiguous; reconnect the account");
+						if (!account && (exactMatches.length > 1 || matches.length > 1)) throw new Error("Codex refresh account is ambiguous; reconnect the account");
+						const active = !account && pool ? pool.accounts[pool.activeIndex] : undefined;
+						const fallbackAccount = !account
+							? active && active.enabled !== false && active.refreshToken
+								? active
+								: pool?.accounts.find((candidate) => candidate.enabled !== false && candidate.refreshToken)
+							: undefined;
+						const target = account ?? fallbackAccount;
+						if (!target) {
+							if (pool && pool.accounts.length > 0 && pool.accounts.every((entry) => entry.enabled === false)) {
+								throw new Error("All pooled Codex accounts are disabled — re-enable one with the codex-enable tool or connect a new login with /connect");
+							}
+							throw new Error("Connect a Codex multi-account OAuth method with /connect first");
+						}
 						const result = await coordinatePersistedRefresh({
 							refreshToken: credential.refresh,
-							...(account ? { organizationId: account.organizationId, accountId: account.accountId, accountUserId: account.accountUserId } : {}),
+							organizationId: target.organizationId,
+							accountId: target.accountId,
+							accountUserId: target.accountUserId,
 						});
 						if (result.type !== "success") throw new Error("Codex token refresh failed");
 						return { ...credential, access: result.access, refresh: result.refresh, expires: result.expires };

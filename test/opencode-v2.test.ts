@@ -510,6 +510,30 @@ describe("V2 compatibility adapter", () => {
 		await cleanup();
 	});
 
+	it("falls back to an available pool account when the host credential is not in the pool", async () => {
+		const h = host();
+		const cleanup = await bindCore(h.context);
+		mocks.loadAccounts.mockResolvedValue({ activeIndex: 0, accounts: [
+			{ organizationId: "org", accountId: "workspace", accountUserId: "member", refreshToken: "pool-refresh" },
+		] });
+		mocks.refresh.mockResolvedValue({ type: "success", access: "pool-access", refresh: "pool-refresh", expires: 456 });
+		mocks.refresh.mockClear();
+		const refreshed = await h.methods[0]!.refresh({
+			type: "oauth", methodID: "codex-multi-0", access: "unidentifiable", refresh: "orphan-refresh", expires: 0,
+		});
+		expect(mocks.refresh).toHaveBeenCalledWith({
+			refreshToken: "orphan-refresh", organizationId: "org", accountId: "workspace", accountUserId: "member",
+		});
+		expect(refreshed).toMatchObject({ access: "pool-access", refresh: "pool-refresh", expires: 456 });
+		mocks.loadAccounts.mockResolvedValue({ activeIndex: 0, accounts: [
+			{ organizationId: "org", accountId: "workspace", accountUserId: "member", refreshToken: "pool-refresh", enabled: false },
+		] });
+		await expect(h.methods[0]!.refresh({
+			type: "oauth", methodID: "codex-multi-0", access: "unidentifiable", refresh: "orphan-refresh", expires: 0,
+		})).rejects.toThrow("All pooled Codex accounts are disabled");
+		await cleanup();
+	});
+
 	it("registers every runtime tool and retains validation, defaults, and metadata", async () => {
 		const h = host();
 		const registration = await registerV2Tools(h.context, createStorageScope(), {
